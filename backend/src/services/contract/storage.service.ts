@@ -38,7 +38,7 @@ export function storedFileOf(version: VersionFileFields): StoredFile | undefined
 function assertStorageConfigured() {
   if (!isCloudinaryConfigured) {
     throw AppError.internal(
-      'File storage is not configured. Set CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET.',
+      'Dịch vụ lưu trữ tệp chưa được cấu hình.',
     );
   }
 }

@@ -26,4 +26,4 @@ export const createUserBody = fields
 export const updateUserBody = fields
   .partial()
   .strict()
-  .refine((value) => Object.keys(value).length > 0, 'Provide at least one field');
+  .refine((value) => Object.keys(value).length > 0, 'Vui lòng cập nhật ít nhất một trường.');

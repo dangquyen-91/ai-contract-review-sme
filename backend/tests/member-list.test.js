@@ -45,36 +45,36 @@ test('UTCID04: an organization with only its Owner returns one member', async ()
 test('UTCID05: limit 101 is rejected', async () => {
   const response = await list(company.id, owner, '?limit=101');
   expect(response.status).toBe(400);
-  expect(errorOf(response)).toBe('Number must be less than or equal to 100');
+  expect(errorOf(response)).toBe('Giá trị không được vượt quá 100.');
 });
 
 test('UTCID06: page 0 is rejected', async () => {
   const response = await list(company.id, owner, '?page=0');
   expect(response.status).toBe(400);
-  expect(errorOf(response)).toBe('Number must be greater than or equal to 1');
+  expect(errorOf(response)).toBe('Giá trị phải từ 1 trở lên.');
 });
 
 test('UTCID07: the Owner cannot list members of another organization', async () => {
   const response = await list(other.company.id, owner);
   expect(response.status).toBe(403);
-  expect(errorOf(response)).toBe('Only the organization owner can manage invitations and members');
+  expect(errorOf(response)).toBe('Chỉ chủ tổ chức được quản lý lời mời và thành viên.');
   expect(response.body.data).toBeUndefined();
 });
 
 test('UTCID08: Staff cannot list members', async () => {
   const response = await list(company.id, active);
   expect(response.status).toBe(403);
-  expect(errorOf(response)).toBe('Requires role: owner');
+  expect(errorOf(response)).toBe('Bạn không có quyền thực hiện thao tác này.');
 });
 
 test('UTCID09: an invalid organization ID is rejected', async () => {
   const response = await list('abc', owner);
   expect(response.status).toBe(400);
-  expect(errorOf(response)).toBe('Invalid organization id');
+  expect(errorOf(response)).toBe('Mã tổ chức không hợp lệ.');
 });
 
 test('UTCID10: a request without a token is rejected', async () => {
   const response = await list(company.id);
   expect(response.status).toBe(401);
-  expect(errorOf(response)).toBe('Missing bearer token');
+  expect(errorOf(response)).toBe('Vui lòng đăng nhập để tiếp tục.');
 });

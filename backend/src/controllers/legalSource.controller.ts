@@ -28,7 +28,7 @@ const toLegalFile = (file: Express.Multer.File) => ({
 function uploadedFiles(req: Request) {
   const files = (req.files ?? {}) as Record<string, Express.Multer.File[] | undefined>;
   const main = files.file?.[0];
-  if (!main) throw AppError.badRequest('A file is required');
+  if (!main) throw AppError.badRequest('Vui lòng chọn tệp.');
   const reference = files.referenceFile?.[0];
   return { file: toLegalFile(main), referenceFile: reference ? toLegalFile(reference) : undefined };
 }

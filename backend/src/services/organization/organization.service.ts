@@ -29,9 +29,9 @@ export async function createOrganization(userId: string, input: CreateOrganizati
         { $set: { hasCompletedOnboarding: true }, $inc: { permissionsVersion: 1 } },
         { new: true, session },
       );
-      if (!user) throw AppError.notFound('User not found');
+      if (!user) throw AppError.notFound('Không tìm thấy tài khoản.');
       if (await MembershipModel.exists({ userId }).session(session)) {
-        throw AppError.conflict('User already belongs to an organization');
+        throw AppError.conflict('Tài khoản đã thuộc một tổ chức.');
       }
       const [organization] = await OrganizationModel.create([input], { session });
       await MembershipModel.create([{ userId, orgId: organization._id, role: 'owner' }], { session });
@@ -40,7 +40,7 @@ export async function createOrganization(userId: string, input: CreateOrganizati
     });
   } catch (error) {
     if ((error as { code?: number }).code === 11000) {
-      throw AppError.conflict('User already belongs to an organization');
+      throw AppError.conflict('Tài khoản đã thuộc một tổ chức.');
     }
     throw error;
   }
@@ -66,7 +66,7 @@ export async function listOrganizations(page: number, limit: number, filters: { 
 export async function getOrganization(organizationId: string, userOrganizationId: string) {
   ensureOrganizationAccess(organizationId, userOrganizationId);
   const organization = await OrganizationModel.findById(organizationId);
-  if (!organization) throw AppError.notFound('Organization not found');
+  if (!organization) throw AppError.notFound('Không tìm thấy tổ chức.');
   return organization;
 }
 
@@ -78,14 +78,14 @@ export async function updateOrganization(
   ensureOrganizationAccess(organizationId, userOrganizationId);
 
   if (input.industry && !(await IndustryModel.exists({ code: input.industry }))) {
-    throw AppError.badRequest(`Unknown industry: ${input.industry}`);
+    throw AppError.badRequest('Ngành kinh doanh không hợp lệ. Vui lòng chọn lại.');
   }
   const organization = await OrganizationModel.findByIdAndUpdate(
     organizationId,
     { $set: input },
     { new: true, runValidators: true },
   );
-  if (!organization) throw AppError.notFound('Organization not found');
+  if (!organization) throw AppError.notFound('Không tìm thấy tổ chức.');
   return organization;
 }
 
@@ -103,11 +103,11 @@ export async function deleteOrganization(
       { $inc: { __v: 1 } },
       { session, new: true },
     );
-    if (!organization) throw AppError.notFound('Organization not found');
+    if (!organization) throw AppError.notFound('Không tìm thấy tổ chức.');
     const hasContracts = await ContractModel.exists({ orgId: organizationId }).session(session);
     const memberCount = await countMembers(organizationId, session);
-    if (hasContracts) throw AppError.conflict('Organization still has contracts');
-    if (memberCount > 1) throw AppError.conflict('Organization still has other members');
+    if (hasContracts) throw AppError.conflict('Tổ chức vẫn còn hợp đồng. Vui lòng xóa hợp đồng trước.');
+    if (memberCount > 1) throw AppError.conflict('Tổ chức vẫn còn thành viên khác. Vui lòng xóa thành viên trước.');
     const detached = await MembershipModel.deleteOne(
       { userId, orgId: organizationId, role: 'owner' },
       { session },

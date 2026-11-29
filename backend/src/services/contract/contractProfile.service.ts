@@ -57,7 +57,7 @@ type ProfileDocument = HydratedDocument<ContractProfile>;
 export async function resolveContractProfile(code: string): Promise<ProfileDocument> {
   const profile = await ContractProfileModel.findOne({ $or: [{ code }, { aliases: code }] });
   if (!profile) {
-    throw AppError.badRequest(`Unknown contract type: ${code}`);
+    throw AppError.badRequest(`Loại hợp đồng không hợp lệ: ${code}`);
   }
   return profile;
 }
@@ -68,10 +68,10 @@ export async function validateContractContext(
 ) {
   if (context.ourParty && !profile.parties.some((p) => p.code === context.ourParty)) {
     const allowed = profile.parties.map((p) => p.code).join(', ');
-    throw AppError.badRequest(`ourParty must be one of: ${allowed}`);
+    throw AppError.badRequest(`Bên của bạn phải là một trong: ${allowed}`);
   }
   if (context.industry && !(await IndustryModel.exists({ code: context.industry }))) {
-    throw AppError.badRequest(`Unknown industry: ${context.industry}`);
+    throw AppError.badRequest('Ngành kinh doanh không hợp lệ. Vui lòng chọn lại.');
   }
 }
 
@@ -94,7 +94,7 @@ export async function buildReviewContext(contract: {
   industry?: string | null;
 }): Promise<ReviewContext> {
   if (!contract.type) {
-    throw AppError.conflict('Confirm the contract type before analyzing it', 'CONTRACT_NOT_CONFIRMED');
+    throw AppError.conflict('Vui lòng xác nhận loại hợp đồng trước khi rà soát.', 'CONTRACT_NOT_CONFIRMED');
   }
   const profile = await resolveContractProfile(contract.type);
   const industryCode =

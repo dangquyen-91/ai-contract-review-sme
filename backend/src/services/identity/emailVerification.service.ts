@@ -46,10 +46,10 @@ interface PendingAccount {
 const invitationBinding = (invitationToken?: string) =>
   invitationToken ? hashSecret(invitationToken) : '';
 const unavailable = () =>
-  AppError.badRequest('Verification request is no longer available. Start again.');
+  AppError.badRequest('Yêu cầu xác minh không còn hiệu lực. Vui lòng bắt đầu lại.');
 const invitationMismatch = () =>
-  AppError.badRequest('Invitation does not match this verification request');
-const tooManyAttempts = () => new AppError('Too many incorrect codes. Request a new code.', 429);
+  AppError.badRequest('Lời mời không khớp với yêu cầu xác minh này.');
+const tooManyAttempts = () => new AppError('Đã nhập sai mã quá nhiều lần. Vui lòng yêu cầu mã mới.', 429);
 
 export async function startEmailVerification(account: VerificationAccount) {
   return issue(account);
@@ -89,8 +89,8 @@ async function issue(account: VerificationAccount, previousChallengeId?: string)
   if (outcome.status !== 'issued') {
     if (outcome.status === 'stale') throw unavailable();
     throw outcome.status === 'cooldown'
-      ? new AppError('Please wait 60 seconds before requesting another code', 429)
-      : new AppError('Email verification limit reached. Try again in one hour.', 429);
+      ? new AppError('Vui lòng đợi 60 giây trước khi yêu cầu mã mới.', 429)
+      : new AppError('Đã hết lượt gửi mã. Vui lòng thử lại sau một giờ.', 429);
   }
 
   await sendEmail({
@@ -99,7 +99,7 @@ async function issue(account: VerificationAccount, previousChallengeId?: string)
     text: `Mã xác minh của bạn: ${outcome.code}\n\nMã có hiệu lực trong 10 phút. Không chia sẻ mã với người khác. Nếu bạn không yêu cầu, hãy bỏ qua email này.`,
   });
   if (!(await activateChallenge(POLICY, outcome.challengeId, outcome.code)))
-    throw AppError.conflict('A newer verification request exists. Use the latest code.');
+    throw AppError.conflict('Đã có mã xác minh mới hơn. Vui lòng dùng mã mới nhất.');
   return {
     verificationRequired: true as const,
     challengeId: outcome.challengeId,
@@ -122,10 +122,10 @@ export async function completeEmailVerification(
   if (attempt.status === 'wrong') {
     throw attempt.attempts >= MAX_ATTEMPTS
       ? tooManyAttempts()
-      : AppError.badRequest('Incorrect verification code');
+      : AppError.badRequest('Mã xác minh chưa đúng.');
   }
   if (attempt.status !== 'ok')
-    throw AppError.badRequest('Verification code expired or unavailable. Request a new code.');
+    throw AppError.badRequest('Mã xác minh đã hết hạn hoặc không còn hiệu lực. Vui lòng gửi lại mã.');
 
   const { email, data: pending } = attempt;
   const user = await mongoose.connection.transaction(async (session) => {
@@ -135,14 +135,14 @@ export async function completeEmailVerification(
         .select('+passwordHash')
         .session(session);
       if (!existing || existing.passwordHash !== pending.passwordHash)
-        throw AppError.unauthorized('Account changed. Sign in again.');
+        throw AppError.unauthorized('Tài khoản vừa thay đổi. Vui lòng đăng nhập lại.');
       existing.emailVerifiedAt = existing.emailVerifiedAt ?? new Date();
       existing.hasPassword = true;
       await existing.save({ session });
       return existing;
     }
     if (await UserModel.exists({ email }).session(session))
-      throw AppError.conflict('Email already registered');
+      throw AppError.conflict('Email này đã được đăng ký. Vui lòng đăng nhập.');
     const [created] = await UserModel.create(
       [
         {

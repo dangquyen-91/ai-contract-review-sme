@@ -1,6 +1,6 @@
 // Unit test cases for SUB-10 contractReviewQuote (UTCID01–UTCID15 in the test-case sheet).
 const {
-  start, stop, business, personal, addContract, addVersion, contractOf, addPurchase, openOrder, expectError,
+  start, stop, business, personal, addContract, addVersion, contractOf, addPaidReview, openOrder, expectError,
   SubscriptionPeriodModel,
 } = require('./helpers/billing');
 const { contractReviewQuote } = require('../dist/services/billing/contractReviewPurchase.service');
@@ -53,25 +53,25 @@ test('UTCID05: 6 pages cost two units', async () => {
 
 test('UTCID06: an unused purchase of this version covers the review', async () => {
   const { space, contract, version } = await review(3, 8);
-  const purchase = await addPurchase(space, contract, version._id);
+  await addPaidReview(contract, version._id);
   expect(await quote(space, contract)).toMatchObject({
     paidUnits: 2, shortfallUnits: 0, amount: 0, canPurchase: false, purchaseStatus: 'available',
-    carryPurchaseId: purchase.id, contractChat: { allowance: 20, available: 20 },
+    topsUpPaidReview: true, contractChat: { allowance: 20, available: 20 },
   });
 });
 
 test('UTCID07: an unused purchase of an earlier version is carried and only the extra unit is paid', async () => {
   const { space, contract, version } = await review(3, 8);
-  const purchase = await addPurchase(space, contract, version._id);
+  await addPaidReview(contract, version._id);
   await addVersion(contract, 13, 2);
   expect(await quote(space, contract)).toMatchObject({
-    units: 3, paidUnits: 2, shortfallUnits: 1, amount: 10000, canPurchase: true, carryPurchaseId: purchase.id,
+    units: 3, paidUnits: 2, shortfallUnits: 1, amount: 10000, canPurchase: true, topsUpPaidReview: true,
   });
 });
 
 test('UTCID08: a purchase that was already used cannot be bought again for the same version', async () => {
   const { space, contract, version } = await review(3, 8);
-  await addPurchase(space, contract, version._id, { status: 'consumed' });
+  await addPaidReview(contract, version._id, { status: 'consumed' });
   expect(await quote(space, contract)).toMatchObject({ paidUnits: 0, canPurchase: false, purchaseStatus: 'consumed' });
 });
 
@@ -105,7 +105,7 @@ test('UTCID13: a contract type that personal accounts cannot review is rejected'
   const contract = await addContract(space, { type: 'sales' });
   await addVersion(contract, 8);
   await expectError(quote(space, contract),
-    'Personal accounts can only review insurance, housing purchase, and labor contracts', 400);
+    'Tài khoản cá nhân chỉ rà soát được hợp đồng bảo hiểm, mua bán nhà ở và lao động.', 400);
 });
 
 test('UTCID14: a contract without a version is rejected', async () => {

@@ -90,7 +90,7 @@ async function withRedis<T>(work: () => Promise<T>): Promise<T> {
     logger.error('OTP challenge store is unavailable', {
       error: err instanceof Error ? err.message : String(err),
     });
-    throw new AppError('Service is temporarily unavailable, please try again later', 503);
+    throw new AppError('Dịch vụ đang tạm gián đoạn. Vui lòng thử lại sau.', 503);
   }
 }
 

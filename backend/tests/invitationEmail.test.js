@@ -53,7 +53,7 @@ test.each([401, 429, 500])(
     fetchMock.mockResolvedValue({ ok: false, status });
     await expect(sendInvitationEmail(input)).rejects.toMatchObject({
       statusCode: 502,
-      message: 'Could not send invitation email. Please try again.',
+      message: 'Không gửi được email mời. Vui lòng thử lại.',
     });
     expect(fetchMock).toHaveBeenCalledTimes(1);
   },
@@ -63,7 +63,7 @@ test('network timeout and unacknowledged requests cannot claim successful delive
   fetchMock.mockRejectedValueOnce(new Error('secret API key and invitation URL'));
   await expect(sendInvitationEmail(input)).rejects.toMatchObject({
     statusCode: 502,
-    message: 'Could not send invitation email. Please try again.',
+    message: 'Không gửi được email mời. Vui lòng thử lại.',
   });
   fetchMock.mockResolvedValueOnce({ ok: true, json: async () => ({}) });
   await expect(sendInvitationEmail(input)).rejects.toMatchObject({ statusCode: 502 });
@@ -75,7 +75,7 @@ test.each(['BREVO_API_KEY', 'BREVO_SENDER_EMAIL'])(
     const original = env[key];
     env[key] = '';
     try {
-      expect(ensureInvitationEmailConfigured).toThrow('Email delivery is not configured');
+      expect(ensureInvitationEmailConfigured).toThrow('Dịch vụ gửi email chưa được cấu hình.');
       await expect(sendInvitationEmail(input)).rejects.toMatchObject({ statusCode: 503 });
       expect(fetchMock).not.toHaveBeenCalled();
     } finally {

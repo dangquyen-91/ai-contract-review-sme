@@ -117,30 +117,30 @@ test('UTCID10: a page after the last one is empty but keeps the total', async ()
 test('UTCID11: limit 101 is rejected', async () => {
   const response = await list({ limit: 101 }, manager);
   expect(response.status).toBe(400);
-  expect(errorOf(response)).toBe('Number must be less than or equal to 100');
+  expect(errorOf(response)).toBe('Giá trị không được vượt quá 100.');
 });
 
 test('UTCID12: page 0 is rejected', async () => {
   const response = await list({ page: 0 }, manager);
   expect(response.status).toBe(400);
-  expect(errorOf(response)).toBe('Number must be greater than or equal to 1');
+  expect(errorOf(response)).toBe('Giá trị phải từ 1 trở lên.');
 });
 
 test('UTCID13: an Owner cannot list all organizations', async () => {
   const response = await list({}, owner);
   expect(response.status).toBe(403);
-  expect(errorOf(response)).toBe('Requires role: manager');
+  expect(errorOf(response)).toBe('Bạn không có quyền thực hiện thao tác này.');
   expect(response.body.data).toBeUndefined();
 });
 
 test('UTCID14: an Administrator cannot list all organizations', async () => {
   const response = await list({}, administrator);
   expect(response.status).toBe(403);
-  expect(errorOf(response)).toBe('Requires role: manager');
+  expect(errorOf(response)).toBe('Bạn không có quyền thực hiện thao tác này.');
 });
 
 test('UTCID15: a request without a token is rejected', async () => {
   const response = await list({});
   expect(response.status).toBe(401);
-  expect(errorOf(response)).toBe('Missing bearer token');
+  expect(errorOf(response)).toBe('Vui lòng đăng nhập để tiếp tục.');
 });

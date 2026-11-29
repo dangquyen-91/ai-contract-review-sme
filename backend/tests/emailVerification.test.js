@@ -235,7 +235,7 @@ test('email failure grants no access and resending can recover without starting 
   await allowResend(flow.email);
   sendEmail.mockRejectedValueOnce(
     new (require('../dist/errors/AppError').AppError)(
-      'Could not send email. Please try again.',
+      'Không gửi được email. Vui lòng thử lại.',
       502,
     ),
   );

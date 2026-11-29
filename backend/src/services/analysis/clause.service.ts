@@ -25,13 +25,13 @@ export async function segmentClauses(
 ) {
   const contract = await ContractModel.findOne({ _id: contractId, orgId });
   if (!contract) {
-    throw AppError.notFound('Contract not found');
+    throw AppError.notFound('Không tìm thấy hợp đồng.');
   }
 
   const versionWithText = await getCurrentVersionWithText(contractId);
   const extractedText = versionWithText.extractedText;
   if (versionWithText.extractionStatus !== 'completed' || !extractedText) {
-    throw AppError.badRequest('Contract text has not been extracted yet');
+    throw AppError.badRequest('Hợp đồng chưa được đọc nội dung.');
   }
 
   const reviewContext = await buildReviewContext(contract);
@@ -43,7 +43,7 @@ export async function segmentClauses(
     reviewId,
   });
   if (!claimed) {
-    throw AppError.conflict('Contract analysis is already running for this contract');
+    throw AppError.conflict('Hợp đồng đang được rà soát. Vui lòng chờ hoàn tất.');
   }
   await setContractStatus(contractId, orgId, 'processing');
 
@@ -137,7 +137,7 @@ export async function listClauses(
 ) {
   const contract = await ContractModel.findOne({ _id: contractId, orgId });
   if (!contract) {
-    throw AppError.notFound('Contract not found');
+    throw AppError.notFound('Không tìm thấy hợp đồng.');
   }
   const scope = await resolveResultReview(contractId, versionId, reviewId);
   if (!scope.reviewId) return [];

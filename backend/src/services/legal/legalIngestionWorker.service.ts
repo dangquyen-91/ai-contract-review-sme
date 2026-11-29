@@ -117,7 +117,7 @@ async function pauseForQuota(job: Job<LegalIngestionJobData>, delayMs: number, r
 
 async function runIngestion(job: Job<LegalIngestionJobData>): Promise<void> {
   const { legalSourceId } = job.data;
-  if (!isLlmConfigured) throw new UnrecoverableError('LLM is not configured. Set GEMINI_API_KEY.');
+  if (!isLlmConfigured) throw new UnrecoverableError('Dịch vụ AI chưa được cấu hình.');
 
   const started = await LegalSourceModel.updateOne(ownedBy(job), {
     $set: { 'ingestion.status': 'running', 'ingestion.startedAt': new Date() },

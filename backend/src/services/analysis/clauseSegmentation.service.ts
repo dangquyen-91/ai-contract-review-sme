@@ -42,7 +42,7 @@ const SUMMARY_RULE = `"summary" must be a short (1-3 sentences) plain-language e
 
 function buildSpec({ contractLabel, categories, redactor, signal }: SegmentationOptions): ClassificationSpec {
   if (!categories.some((c) => c.code === 'other')) {
-    throw AppError.internal('Clause categories must include "other".');
+    throw AppError.internal('Danh mục điều khoản phải có mục “Khác”.');
   }
   const categoryList = categories.map((c) => `  - ${c.code}: ${c.name} (${c.description})`).join('\n');
   return {
@@ -117,7 +117,7 @@ async function classifyBatch(
   const raw = await generateJson(buildSectionPrompt(spec, sections), schemas.response, spec.signal);
   const parsed = schemas.result.safeParse(raw);
   if (!parsed.success) {
-    throw AppError.internal('LLM returned an unexpected clause classification format.');
+    throw AppError.internal('AI trả về kết quả phân loại điều khoản không hợp lệ. Vui lòng thử lại.');
   }
   const ids = new Set(sections.map((s) => s.id));
   return parsed.data.sections.filter((s) => ids.has(s.sectionId));
@@ -238,7 +238,7 @@ async function segmentByMarkers(spec: ClassificationSpec, contractText: string):
 
   const parsed = schemas.result.safeParse(raw);
   if (!parsed.success) {
-    throw AppError.internal('LLM returned an unexpected clause segmentation format.');
+    throw AppError.internal('AI trả về kết quả tách điều khoản không hợp lệ. Vui lòng thử lại.');
   }
 
   const llmClauses = parsed.data.clauses;
@@ -251,7 +251,7 @@ async function segmentByMarkers(spec: ClassificationSpec, contractText: string):
     endOffset: toOriginalOffset(span.endOffset),
   }));
   if (spans.length === 0) {
-    throw AppError.internal('Could not locate any clause boundaries in the contract text.');
+    throw AppError.internal('Không xác định được các điều khoản trong nội dung hợp đồng.');
   }
   if (spans.length < llmClauses.length) {
     logger.warn(

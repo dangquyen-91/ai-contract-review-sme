@@ -105,5 +105,5 @@ test('UTCID15: a request without a token is rejected', async () => {
   const space = await business();
   const response = await call('get', `/organizations/${space.id}/subscription/quote?planCode=business_starter`);
   expect(response.status).toBe(401);
-  expect(errorOf(response)).toBe('Missing bearer token');
+  expect(errorOf(response)).toBe('Vui lòng đăng nhập để tiếp tục.');
 });

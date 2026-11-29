@@ -84,9 +84,9 @@ export async function getShareSummary(
   expectedUpdatedAt?: string,
 ) {
   const contract = await ContractModel.findOne({ _id: contractId, orgId });
-  if (!contract) throw AppError.notFound('Contract not found');
+  if (!contract) throw AppError.notFound('Không tìm thấy hợp đồng.');
   if (expectedUpdatedAt && new Date(expectedUpdatedAt).getTime() !== contract.updatedAt.getTime()) {
-    throw AppError.conflict('Contract changed. Reload the review result before sharing.');
+    throw AppError.conflict('Hợp đồng vừa thay đổi. Vui lòng tải lại kết quả rà soát trước khi chia sẻ.');
   }
   const version = await getCurrentVersionWithText(contractId);
   if (
@@ -94,7 +94,7 @@ export async function getShareSummary(
     version.summaryStatus !== 'completed' ||
     version.riskDetectionStatus !== 'completed'
   ) {
-    throw AppError.conflict('Complete the analysis before creating a share summary.');
+    throw AppError.conflict('Vui lòng hoàn tất rà soát trước khi tạo bản tóm tắt để chia sẻ.');
   }
   const findings = (
     await RiskFindingModel.find({
@@ -103,7 +103,7 @@ export async function getShareSummary(
       orgId,
     }).select('checkGroup outcome label title recommendations verification')
   ).filter((finding) => finding.verification?.verdict !== 'rejected');
-  if (!contract.type) throw AppError.conflict('Complete the analysis before creating a share summary.');
+  if (!contract.type) throw AppError.conflict('Vui lòng hoàn tất rà soát trước khi tạo bản tóm tắt để chia sẻ.');
   const profile = await resolveContractProfile(contract.type);
   return buildShareSummary({
     contractType: profile.name,

@@ -51,20 +51,20 @@ export function startClassificationWorker() {
 
 export async function retryClassification(orgId: string, contractId: string) {
   const contract = await ContractModel.findOne({ _id: contractId, orgId });
-  if (!contract) throw AppError.notFound('Contract not found');
+  if (!contract) throw AppError.notFound('Không tìm thấy hợp đồng.');
   if (contract.type) {
-    throw AppError.conflict('The contract type is already confirmed', 'CONTRACT_ALREADY_CONFIRMED');
+    throw AppError.conflict('Loại hợp đồng đã được xác nhận.', 'CONTRACT_ALREADY_CONFIRMED');
   }
   const version = await getCurrentVersion(contractId);
   if (version.extractionStatus !== 'completed') {
-    throw AppError.conflict('The contract text is not ready yet', 'EXTRACTION_NOT_READY');
+    throw AppError.conflict('Nội dung hợp đồng chưa sẵn sàng.', 'EXTRACTION_NOT_READY');
   }
   const reset = await ContractModel.updateOne(
     { _id: contractId, type: null, ...classificationClaimable() },
     { $set: { 'classification.status': 'pending' }, $unset: { 'classification.error': '' } },
   );
   if (!reset.matchedCount) {
-    throw AppError.conflict('Classification is already running or finished', 'CLASSIFICATION_NOT_RETRYABLE');
+    throw AppError.conflict('Hợp đồng đang hoặc đã được phân loại.', 'CLASSIFICATION_NOT_RETRYABLE');
   }
   await enqueueClassification(contractId);
 }

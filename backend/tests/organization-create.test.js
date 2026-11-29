@@ -1,4 +1,4 @@
-// Unit test cases for ORG-01 createOrganization (UTCID01–UTCID10 in the test-case sheet).
+// Unit test cases for ORG-01 createOrganization (UTCID01–UTCID15 in the test-case sheet).
 process.env.NODE_ENV = 'test';
 process.env.MONGODB_URI = 'mongodb://127.0.0.1/unused';
 process.env.JWT_ACCESS_SECRET = 'organization-create-access';
@@ -130,7 +130,7 @@ test('UTCID08: an Owner who already has an organization cannot create another', 
   const before = await OrganizationModel.countDocuments();
   const response = await create(owner, valid);
   expect(response.status).toBe(403);
-  expect(errorOf(response)).toBe('Requires role: user');
+  expect(errorOf(response)).toBe('Bạn không có quyền thực hiện thao tác này.');
   expect(await OrganizationModel.countDocuments()).toBe(before);
 });
 
@@ -138,7 +138,7 @@ test('UTCID09: a system account (Manager) cannot create an organization', async 
   const manager = await account('manager');
   const response = await create(manager, valid);
   expect(response.status).toBe(403);
-  expect(errorOf(response)).toBe('Requires role: user');
+  expect(errorOf(response)).toBe('Bạn không có quyền thực hiện thao tác này.');
 });
 
 test('UTCID10: the free trial is granted only once per owner', async () => {
@@ -160,4 +160,36 @@ test('UTCID10: the free trial is granted only once per owner', async () => {
   const newOrgId = second.body.data.id ?? second.body.data._id;
   expect(await SubscriptionPeriodModel.countDocuments({ key: `trial:${user.id}` })).toBe(1);
   expect(await SubscriptionPeriodModel.exists({ orgId: newOrgId })).toBeNull();
+});
+
+test('UTCID11: a request without an access token is rejected', async () => {
+  const before = await OrganizationModel.countDocuments();
+  const response = await request(app).post('/api/v1/organizations').send(valid);
+  expect(response.status).toBe(401);
+  expect(errorOf(response)).toBe('Vui lòng đăng nhập để tiếp tục.');
+  expect(await OrganizationModel.countDocuments()).toBe(before);
+});
+
+test.each([
+  ['UTCID12: Staff of an organization', 'staff'],
+  ['UTCID13: an Administrator', 'administrator'],
+  ['UTCID14: an Expert', 'expert'],
+])('%s cannot create an organization', async (_name, role) => {
+  const host = role === 'staff' ? await OrganizationModel.create({ name: 'Công ty đang làm việc' }) : null;
+  const user = await createAccount({ role, orgId: host?._id, name: 'Org creator', email: `org-create-${++sequence}@example.com` });
+  const before = await OrganizationModel.countDocuments();
+  const response = await create(user, valid);
+  expect(response.status).toBe(403);
+  expect(errorOf(response)).toBe('Bạn không có quyền thực hiện thao tác này.');
+  expect(await OrganizationModel.countDocuments()).toBe(before);
+});
+
+test('UTCID15: the address list offered by the form has all 34 provinces and 3321 wards', async () => {
+  const response = await request(app)
+    .get('/api/v1/organizations/address-options')
+    .set('Authorization', `Bearer ${(await account()).testSession.accessToken}`);
+  expect(response.status).toBe(200);
+  const { provinces } = response.body.data;
+  expect(provinces).toHaveLength(34);
+  expect(provinces.reduce((sum, province) => sum + province.wards.length, 0)).toBe(3321);
 });

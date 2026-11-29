@@ -53,7 +53,7 @@ const backend = http.createServer(async (req, res) => {
       return res.end('event: review\ndata: {"status":"completed"}\n\nevent: done\ndata: {"status":"completed"}\n\n');
     }
     if (req.method === "DELETE") {
-      if (organizationBlocked && /\/organizations\/[a-f\d]+$/.test(req.url)) { res.writeHead(409); return res.end(JSON.stringify({ success: false, error: { message: "Organization still has contracts" } })); }
+      if (organizationBlocked && /\/organizations\/[a-f\d]+$/.test(req.url)) { res.writeHead(409); return res.end(JSON.stringify({ success: false, error: { message: "Tổ chức vẫn còn hợp đồng. Vui lòng xóa hợp đồng trước." } })); }
       res.writeHead(204); return res.end();
     }
     return res.end(JSON.stringify({ success: true, data: { name: "Updated", planCode: "business_starter" } }));
@@ -193,7 +193,7 @@ async function main() {
   organizationBlocked = true;
   const blocked = await get(`/api/organizations/${id}`, { method: "DELETE", headers: { Cookie: "lawscan_access=workspace-owner" } });
   assert.equal(blocked.status, 409); assert.equal(blocked.headers.get("set-cookie"), null);
-  assert.equal((await blocked.json()).error.message, "Organization still has contracts");
+  assert.equal((await blocked.json()).error.message, "Tổ chức vẫn còn hợp đồng. Vui lòng xóa hợp đồng trước.");
 
   const plansResponse = await get("/api/plans");
   assert.equal(plansResponse.status, 200);

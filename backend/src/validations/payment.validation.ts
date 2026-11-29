@@ -30,7 +30,7 @@ export const createPaymentSchema = z.union([
     .strict(),
 ]);
 export const paymentParamsSchema = z.object({
-  id: z.string().regex(/^[a-f\d]{24}$/i, 'Invalid organization id'),
+  id: z.string().regex(/^[a-f\d]{24}$/i, 'Mã tổ chức không hợp lệ.'),
   orderCode: z.coerce.number().int().positive().max(Number.MAX_SAFE_INTEGER),
 });
 export const paymentListSchema = z.object({

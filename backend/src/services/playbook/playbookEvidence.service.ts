@@ -255,7 +255,7 @@ export async function askJson<T>(prompt: string, schema: Schema, parser: z.ZodTy
   for (let attempt = 1; ; attempt++) {
     const parsed = parser.safeParse(await generateJson(prompt, schema, signal));
     if (parsed.success) return parsed.data;
-    if (attempt >= 2) throw AppError.internal('LLM returned an unexpected playbook extraction format.');
+    if (attempt >= 2) throw AppError.internal('AI trả về kết quả kiểm tra không hợp lệ. Vui lòng thử lại.');
   }
 }
 

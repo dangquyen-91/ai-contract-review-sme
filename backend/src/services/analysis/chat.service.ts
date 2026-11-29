@@ -43,11 +43,11 @@ const showRedacted = (redactor: Redactor, text: string) => redactor.maskForDispl
 async function loadContractContext(orgId: string, contractId: string) {
   const contract = await ContractModel.findOne({ _id: contractId, orgId });
   if (!contract) {
-    throw AppError.notFound('Contract not found');
+    throw AppError.notFound('Không tìm thấy hợp đồng.');
   }
   const version = await getCurrentVersionWithText(contractId);
   if (version.segmentationStatus !== 'completed') {
-    throw AppError.badRequest('Contract clauses have not been segmented yet');
+    throw AppError.badRequest('Hợp đồng chưa được tách điều khoản.');
   }
   return { contract, version };
 }
@@ -255,7 +255,7 @@ export async function streamAboutContract(
       }
       emit(unmasker.flush());
       runSignal.throwIfAborted();
-      if (!answer) throw AppError.internal('LLM returned an empty response.');
+      if (!answer) throw AppError.internal('AI không trả về kết quả. Vui lòng thử lại.');
       const reply = redactor.mask(answer);
       await saveExchange(versionId, orgId, userId, message, reply, legal.sources);
       return { reply, legalSources: legal.sources, legalRetrievalStatus: legal.status, legalScope: legal.scope };
@@ -270,7 +270,7 @@ export async function streamAboutContract(
 export async function listChatMessages(orgId: string, contractId: string, versionId?: string) {
   const contract = await ContractModel.findOne({ _id: contractId, orgId });
   if (!contract) {
-    throw AppError.notFound('Contract not found');
+    throw AppError.notFound('Không tìm thấy hợp đồng.');
   }
   const version = await resolveVersion(contractId, versionId, true);
   const messages = await ChatMessageModel.find({ contractVersionId: version._id }).sort({ createdAt: 1, _id: 1 });

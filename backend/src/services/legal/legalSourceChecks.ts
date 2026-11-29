@@ -119,7 +119,7 @@ export function checkAnchors(sourceCode: string | null | undefined, chunks: Anch
 export function assertAnchors(check: AnchorCheck) {
   if (check.result !== 'failed') return;
   throw new AppError(
-    `${check.failures.length} article(s) do not contain the wording the review playbook relies on: ${check.failures
+    `Có ${check.failures.length} điều không chứa nội dung mà bộ tiêu chí rà soát cần dùng: ${check.failures
       .map((failure) => `Điều ${failure.article} ("${failure.verifyText}")`)
       .join(', ')}`,
     400,
@@ -182,21 +182,21 @@ export function checkCrossReference({ mainOrigin, mainArticles, reference }: Cro
 export function assertCrossReference(check: CrossCheck, acknowledged?: boolean) {
   if (check.result === 'missing_reference') {
     throw new AppError(
-      'The text comes from an unofficial site (origin.publisher other); send referenceFile, the same text taken from another source, with referenceOrigin',
+      'Văn bản lấy từ trang không chính thức. Vui lòng gửi kèm tệp tham chiếu cùng nội dung lấy từ nguồn khác và ghi rõ nguồn của tệp tham chiếu.',
       400,
       true,
       'LEGAL_REFERENCE_REQUIRED',
     );
   }
   if (check.sameFile) {
-    throw new AppError('referenceFile is the same file as file; send the text from another source', 400, true, 'LEGAL_REFERENCE_SAME_FILE');
+    throw new AppError('Tệp tham chiếu trùng với tệp chính. Vui lòng chọn tệp từ nguồn khác.', 400, true, 'LEGAL_REFERENCE_SAME_FILE');
   }
   if (check.referenceOrigin && !check.referenceOrigin.ok) {
-    throw new AppError(`referenceOrigin: ${check.referenceOrigin.message}`, 400, true, 'LEGAL_ORIGIN_REQUIRED');
+    throw new AppError(`Nguồn tệp tham chiếu: ${check.referenceOrigin.message}`, 400, true, 'LEGAL_ORIGIN_REQUIRED');
   }
   if (check.result === 'different' && !acknowledged) {
     throw new AppError(
-      `${check.differing} article(s) differ from the reference file; review them and send acknowledgeDifferences=true to keep this text`,
+      `Có ${check.differing} điều khác với tệp tham chiếu. Vui lòng kiểm tra và xác nhận nếu vẫn giữ nội dung này.`,
       409,
       true,
       'LEGAL_REFERENCE_DIFFERS',
@@ -209,5 +209,5 @@ export function crossCheckWarnings(check: CrossCheck): string[] {
   if (check.result !== 'different') return [];
   const named = check.differences.slice(0, MAX_NAMED_DIFFERENCES).map((d) => d.article).join(', ');
   const more = check.differing > MAX_NAMED_DIFFERENCES ? ', ...' : '';
-  return [`${check.differing} article(s) differ from the reference file and were kept on purpose: ${named}${more}`];
+  return [`Có ${check.differing} điều khác với tệp tham chiếu và đã được giữ lại có chủ đích: ${named}${more}`];
 }

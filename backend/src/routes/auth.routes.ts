@@ -37,7 +37,7 @@ const authLimiter = (keyField?: string) =>
     legacyHeaders: false,
     message: {
       success: false,
-      error: { message: 'Too many authentication requests. Please try again later.' },
+      error: { message: 'Bạn đã thử quá nhiều lần. Vui lòng thử lại sau.' },
     },
   });
 const verificationLimiter = rateLimit({
@@ -48,7 +48,7 @@ const verificationLimiter = rateLimit({
   legacyHeaders: false,
   message: {
     success: false,
-    error: { message: 'Too many verification requests. Please try again later.' },
+    error: { message: 'Bạn đã thử quá nhiều lần. Vui lòng thử lại sau.' },
   },
 });
 

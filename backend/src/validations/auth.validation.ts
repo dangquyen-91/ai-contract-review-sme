@@ -14,8 +14,8 @@ export const registerSchema = z.object({
   email: z.string().trim().email().max(254).toLowerCase(),
   password: z
     .string()
-    .min(12, 'Password must be at least 12 characters')
-    .refine((value) => Buffer.byteLength(value, 'utf8') <= 72, 'Password must not exceed 72 bytes')
+    .min(12, 'Mật khẩu cần ít nhất 12 ký tự.')
+    .refine((value) => Buffer.byteLength(value, 'utf8') <= 72, 'Mật khẩu không được vượt quá 72 byte.')
     .refine(
       (value) => !commonPasswords.has(value.toLowerCase()),
       'Mật khẩu này quá phổ biến. Hãy chọn mật khẩu khác.',
@@ -28,7 +28,7 @@ export const loginSchema = z.object({
   password: z
     .string()
     .min(1)
-    .refine((value) => Buffer.byteLength(value, 'utf8') <= 72, 'Password must not exceed 72 bytes'),
+    .refine((value) => Buffer.byteLength(value, 'utf8') <= 72, 'Mật khẩu không được vượt quá 72 byte.'),
   remember: z.boolean().optional(),
   invitationToken: invitationTokenSchema.optional(),
 });
@@ -48,17 +48,17 @@ export const googleLoginSchema = z.object({
   invitationToken: invitationTokenSchema.optional(),
 });
 export const resendVerificationSchema = z.object({
-  challengeId: z.string().regex(/^[a-f0-9]{64}$/, 'Invalid verification request'),
+  challengeId: z.string().regex(/^[a-f0-9]{64}$/, 'Yêu cầu xác minh không hợp lệ.'),
   invitationToken: invitationTokenSchema.optional(),
 });
 export const verifyEmailSchema = resendVerificationSchema.extend({
-  code: z.string().regex(/^\d{6}$/, 'Enter the 6-digit verification code'),
+  code: z.string().regex(/^\d{6}$/, 'Vui lòng nhập mã xác minh gồm 6 chữ số.'),
 });
 export const forgotPasswordSchema = z.object({
   email: z.string().trim().email().max(254).toLowerCase(),
 });
 export const resetPasswordSchema = z.object({
   challengeId: z.string().regex(/^[a-f0-9]{64}$/),
-  code: z.string().regex(/^\d{6}$/, 'Enter the 6-digit verification code'),
+  code: z.string().regex(/^\d{6}$/, 'Vui lòng nhập mã xác minh gồm 6 chữ số.'),
   password: registerSchema.shape.password,
 });

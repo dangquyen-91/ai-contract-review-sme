@@ -19,7 +19,7 @@ export async function GET(request: NextRequest, context: RouteContext<"/api/auth
   }
   if (action !== "google") return NextResponse.json({ success: false }, { status: 404 });
   const clientId = process.env.GOOGLE_CLIENT_ID;
-  if (!clientId) return NextResponse.json({ success: false, error: { message: "Google sign-in is not configured" } }, { status: 503 });
+  if (!clientId) return NextResponse.json({ success: false, error: { message: "Máy chủ chưa cấu hình đăng nhập Google. Vui lòng liên hệ quản trị viên." } }, { status: 503 });
   const nonce = randomBytes(32).toString("hex");
   const response = NextResponse.json({ success: true, data: { clientId, nonce } });
   response.headers.set("Cache-Control", "no-store");
@@ -80,7 +80,7 @@ export async function POST(request: NextRequest, context: RouteContext<"/api/aut
     if (action === "google") {
       const nonce = request.cookies.get("lawscan_google_nonce")?.value;
       if (!isSameOriginRequest(request) || !nonce || requestBody.nonce !== nonce) {
-        return NextResponse.json({ success: false, error: { message: "Google sign-in session expired. Reload this page." } }, { status: 403 });
+        return NextResponse.json({ success: false, error: { message: "Phiên đăng nhập Google đã hết hạn. Hãy tải lại trang và chọn tài khoản một lần nữa." } }, { status: 403 });
       }
     }
     let remember = isRefresh

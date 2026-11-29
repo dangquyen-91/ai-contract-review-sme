@@ -67,7 +67,7 @@ test('UTCID02: Staff of the same organization can read it', async () => {
 test("UTCID03: another organization's ID is forbidden", async () => {
   const response = await get(otherCompany.id, owner.testSession.accessToken);
   expect(response.status).toBe(403);
-  expect(errorOf(response)).toBe('Forbidden');
+  expect(errorOf(response)).toBe('Bạn không có quyền thực hiện thao tác này.');
   expect(response.body.data).toBeUndefined();
 });
 
@@ -75,33 +75,33 @@ test('UTCID04: a personal user without an organization is rejected', async () =>
   const personal = await account();
   const response = await get(company.id, personal.testSession.accessToken);
   expect(response.status).toBe(403);
-  expect(errorOf(response)).toBe('Organization setup required');
+  expect(errorOf(response)).toBe('Vui lòng tạo hoặc tham gia tổ chức trước.');
 });
 
 test('UTCID05: a system account (Manager) is rejected', async () => {
   const manager = await account('manager');
   const response = await get(company.id, manager.testSession.accessToken);
   expect(response.status).toBe(403);
-  expect(errorOf(response)).toBe('Organization setup required');
+  expect(errorOf(response)).toBe('Vui lòng tạo hoặc tham gia tổ chức trước.');
 });
 
 test('UTCID06: the Owner working in the personal workspace is rejected', async () => {
   const personalSession = await sessionOf(owner, true, 'personal');
   const response = await get(company.id, personalSession.accessToken);
   expect(response.status).toBe(403);
-  expect(errorOf(response)).toBe('Organization setup required');
+  expect(errorOf(response)).toBe('Vui lòng tạo hoặc tham gia tổ chức trước.');
 });
 
 test('UTCID07: an invalid organization ID is rejected', async () => {
   const response = await get('abc', owner.testSession.accessToken);
   expect(response.status).toBe(400);
-  expect(errorOf(response)).toBe('Invalid organization id');
+  expect(errorOf(response)).toBe('Mã tổ chức không hợp lệ.');
 });
 
 test('UTCID08: a request without a token is rejected', async () => {
   const response = await get(company.id);
   expect(response.status).toBe(401);
-  expect(errorOf(response)).toBe('Missing bearer token');
+  expect(errorOf(response)).toBe('Vui lòng đăng nhập để tiếp tục.');
 });
 
 test('UTCID09: an organization record that no longer exists returns not found', async () => {
@@ -110,5 +110,5 @@ test('UTCID09: an organization record that no longer exists returns not found', 
   await OrganizationModel.deleteOne({ _id: gone._id });
   const response = await get(gone.id, member.testSession.accessToken);
   expect(response.status).toBe(404);
-  expect(errorOf(response)).toBe('Organization not found');
+  expect(errorOf(response)).toBe('Không tìm thấy tổ chức.');
 });

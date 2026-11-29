@@ -16,7 +16,7 @@ const isProviderAnswer = (error: unknown) =>
 let client: PayOS | undefined;
 export function getPayOS() {
   if (!env.PAYOS_CLIENT_ID || !env.PAYOS_API_KEY || !env.PAYOS_CHECKSUM_KEY) {
-    throw new AppError('payOS is not configured', 503);
+    throw new AppError('Cổng thanh toán payOS chưa được cấu hình.', 503);
   }
   return (client ??= new PayOS({
     clientId: env.PAYOS_CLIENT_ID,
@@ -55,6 +55,6 @@ export async function verifyPaymentWebhook(body: Webhook) {
   try {
     return await payos.webhooks.verify(body);
   } catch {
-    throw AppError.badRequest('Invalid payOS webhook signature');
+    throw AppError.badRequest('Chữ ký webhook payOS không hợp lệ.');
   }
 }

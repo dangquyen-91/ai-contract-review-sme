@@ -173,23 +173,11 @@ export function useGoogleSignIn({
       router.refresh();
     } catch (err) {
       if (isActive()) {
-        const message = isApiClientError(err) ? err.message : "";
+        // The sign-in route and the backend return messages ready to show.
         setError(
-          message === "Google sign-in is not configured"
-            ? "Máy chủ chưa cấu hình đăng nhập Google. Vui lòng liên hệ quản trị viên."
-            : message ===
-                "Google sign-in session expired. Reload this page."
-              ? "Phiên đăng nhập Google đã hết hạn. Hãy tải lại trang và chọn tài khoản một lần nữa."
-              : message === "Invalid Google credential"
-                ? "Không xác thực được tài khoản Google. Hãy tải lại trang và đăng nhập lại."
-                : message.includes("invitation") ||
-                    message.includes("invited")
-                  ? "Hãy chọn đúng tài khoản Google có email nhận lời mời."
-                  : message.includes("existing account")
-                    ? "Email đã có tài khoản chưa xác minh. Hãy đăng nhập bằng mật khẩu bên dưới và xác minh OTP trước."
-                    : message.includes("email and password")
-                      ? "Email này cần xác minh bằng cách đăng nhập hoặc đăng ký với mật khẩu bên dưới."
-                      : "Không thể đăng nhập Google. Hãy thử lại hoặc tải lại trang.",
+          isApiClientError(err) && err.message
+            ? err.message
+            : "Không thể đăng nhập Google. Hãy thử lại hoặc tải lại trang.",
         );
         setBusy(false);
         onBusyChange(false);

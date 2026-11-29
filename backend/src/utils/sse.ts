@@ -49,7 +49,7 @@ export function openSseStream(res: Response): SseStream {
       }
       send('error', {
         status: isAppError ? err.statusCode : 500,
-        message: isAppError ? err.message : 'Internal server error',
+        message: isAppError ? err.message : 'Đã có lỗi xảy ra. Vui lòng thử lại sau.',
         // Lets clients react to known failures such as an exhausted quota.
         ...(isAppError && err.code ? { code: err.code } : {}),
       });

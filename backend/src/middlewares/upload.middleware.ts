@@ -50,7 +50,7 @@ export const contractFileUpload = checkedUpload(
     limits: uploadLimits,
     fileFilter: (_req, file, cb) => {
       if (!ALLOWED_MIME_TYPES.has(file.mimetype)) {
-        return cb(AppError.badRequest(`Unsupported file type: ${file.mimetype}`));
+        return cb(AppError.badRequest(`Định dạng tệp không được hỗ trợ: ${file.mimetype}`));
       }
       file.originalname = normalizeUploadFileName(file.originalname);
       cb(null, true);
@@ -76,7 +76,7 @@ export const legalDocUpload = checkedUpload(
     limits: { ...uploadLimits, files: 2, parts: 22 },
     fileFilter: (_req, file, cb) => {
       if (!LEGAL_DOC_MIME_TYPES.has(file.mimetype)) {
-        return cb(AppError.badRequest(`Unsupported file type: ${file.mimetype}`));
+        return cb(AppError.badRequest(`Định dạng tệp không được hỗ trợ: ${file.mimetype}`));
       }
       file.originalname = normalizeUploadFileName(file.originalname);
       cb(null, true);

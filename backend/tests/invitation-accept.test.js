@@ -1,4 +1,4 @@
-// Unit test cases for MEM-07 acceptInvitation (UTCID01–UTCID15 in the test-case sheet).
+// Unit test cases for MEM-07 acceptInvitation (UTCID01–UTCID20 in the test-case sheet).
 const {
   DAY, start, stop, account, ownerWithCompany, seedInvitation, call, errorOf, statusOf, membershipOf,
   UserModel, OrganizationModel, OrganizationInvitationModel,
@@ -7,7 +7,7 @@ const { sessionOf } = require('./helpers/accounts');
 
 const byToken = (token, user) => call('post', '/invitations/accept', user, { token });
 const byId = (invitation, user) => call('post', `/invitations/received/${invitation.id}/accept`, user);
-const UNUSABLE = 'Invitation is invalid, expired, revoked or already used';
+const UNUSABLE = 'Lời mời không hợp lệ, đã hết hạn, đã bị thu hồi hoặc đã được sử dụng.';
 async function invited(fields = {}, role = 'user', orgId) {
   const { company, owner } = await ownerWithCompany();
   const user = await account(role, orgId, { hasCompletedOnboarding: false });
@@ -60,7 +60,7 @@ test('UTCID05: an account with another email is rejected', async () => {
   const stranger = await account();
   const response = await byToken(token, stranger);
   expect(response.status).toBe(403);
-  expect(errorOf(response)).toBe('Sign in with the email address that received the invitation');
+  expect(errorOf(response)).toBe('Vui lòng đăng nhập bằng email đã nhận lời mời.');
   expect(await membershipOf(stranger)).toBeNull();
   expect(await statusOf(invitation)).toBe('pending');
 });
@@ -70,7 +70,7 @@ test('UTCID06: the invitation ID of another email is rejected', async () => {
   const stranger = await account();
   const response = await byId(invitation, stranger);
   expect(response.status).toBe(400);
-  expect(errorOf(response)).toBe('Invitation is no longer available');
+  expect(errorOf(response)).toBe('Lời mời không còn hiệu lực.');
   expect(await membershipOf(stranger)).toBeNull();
   expect(await statusOf(invitation)).toBe('pending');
 });
@@ -101,7 +101,7 @@ test('UTCID10: a current member of the same organization is rejected', async () 
   const { token, invitation } = await seedInvitation(company, owner, { email: staff.email });
   const response = await byToken(token, staff);
   expect(response.status).toBe(409);
-  expect(errorOf(response)).toBe('This user is already a member');
+  expect(errorOf(response)).toBe('Người dùng này đã là thành viên.');
   expect(await statusOf(invitation)).toBe('pending');
 });
 
@@ -110,7 +110,7 @@ test('UTCID11: a member of another organization is rejected', async () => {
   const { user, token, invitation } = await invited({}, 'staff', other.company._id);
   const response = await byToken(token, user);
   expect(response.status).toBe(409);
-  expect(errorOf(response)).toBe('This user already belongs to another organization');
+  expect(errorOf(response)).toBe('Người dùng này đã thuộc tổ chức khác.');
   expect((await membershipOf(user)).orgId).toEqual(other.company._id);
   expect(await statusOf(invitation)).toBe('pending');
 });
@@ -119,7 +119,7 @@ test('UTCID12: a system account is rejected', async () => {
   const { user, token, invitation } = await invited({}, 'manager');
   const response = await byToken(token, user);
   expect(response.status).toBe(409);
-  expect(errorOf(response)).toBe('Only personal accounts can join an organization');
+  expect(errorOf(response)).toBe('Chỉ tài khoản cá nhân mới tham gia được tổ chức.');
   expect(await statusOf(invitation)).toBe('pending');
 });
 
@@ -128,7 +128,7 @@ test('UTCID13: an invitation of a deleted organization is rejected', async () =>
   await OrganizationModel.deleteOne({ _id: company._id });
   const response = await byId(invitation, user);
   expect(response.status).toBe(409);
-  expect(errorOf(response)).toBe('Organization no longer exists');
+  expect(errorOf(response)).toBe('Tổ chức không còn tồn tại.');
   expect(await membershipOf(user)).toBeNull();
 });
 
@@ -136,14 +136,61 @@ test('UTCID14: a token with the wrong format is rejected', async () => {
   const { user } = await invited();
   const response = await byToken('a'.repeat(63), user);
   expect(response.status).toBe(400);
-  expect(errorOf(response)).toBe('Invalid invitation token');
+  expect(errorOf(response)).toBe('Liên kết lời mời không hợp lệ.');
 });
 
 test('UTCID15: a request without an access token is rejected', async () => {
   const { user, token, invitation } = await invited();
   const response = await byToken(token);
   expect(response.status).toBe(401);
-  expect(errorOf(response)).toBe('Missing bearer token');
+  expect(errorOf(response)).toBe('Vui lòng đăng nhập để tiếp tục.');
   expect((await UserModel.findById(user.id)).hasCompletedOnboarding).toBe(false);
   expect(await statusOf(invitation)).toBe('pending');
+});
+
+test('UTCID16: an account registered after the invitation was sent can still join', async () => {
+  const { company, owner } = await ownerWithCompany();
+  const { token, invitation } = await seedInvitation(company, owner);
+  const user = await account('user', undefined, { email: invitation.email });
+  expect((await byToken(token, user)).status).toBe(200);
+  expect((await membershipOf(user)).orgId).toEqual(company._id);
+});
+
+test('UTCID17: a former Owner whose organization was deleted can join another one', async () => {
+  const old = await ownerWithCompany('Công ty đã giải thể');
+  expect((await call('delete', `/organizations/${old.company.id}`, old.owner)).status).toBe(204);
+  old.owner.testSession = await sessionOf(old.owner);
+  const { company, owner } = await ownerWithCompany();
+  const { token, invitation } = await seedInvitation(company, owner, { email: old.owner.email });
+  const response = await byToken(token, old.owner);
+  expect(response.status).toBe(200);
+  expect(response.body.data.user).toMatchObject({ orgId: company.id, role: 'staff' });
+  expect(await statusOf(invitation)).toBe('accepted');
+});
+
+test('UTCID18: the same invitation accepted twice at the same time is used once', async () => {
+  const { company, user, token } = await invited();
+  const responses = await Promise.all([byToken(token, user), byToken(token, user)]);
+  expect(responses.filter((response) => response.status === 200)).toHaveLength(1);
+  expect((await membershipOf(user)).orgId).toEqual(company._id);
+});
+
+test('UTCID19: two invitations accepted at the same time join only one organization', async () => {
+  const { user, token, invitation } = await invited();
+  const other = await ownerWithCompany('Công ty cạnh tranh');
+  const second = await seedInvitation(other.company, other.owner, { email: user.email });
+  const responses = await Promise.all([byToken(token, user), byToken(second.token, user)]);
+  expect(responses.filter((response) => response.status === 200)).toHaveLength(1);
+  const statuses = [await statusOf(invitation), await statusOf(second.invitation)].sort();
+  expect(statuses).toEqual(['accepted', 'pending']);
+  const accepted = (await statusOf(invitation)) === 'accepted' ? invitation : second.invitation;
+  expect((await membershipOf(user)).orgId).toEqual(accepted.orgId);
+});
+
+test('UTCID20: accepting while the organization is deleted never leaves an orphan member', async () => {
+  const { company, owner, user, token, invitation } = await invited();
+  await Promise.all([byToken(token, user), call('delete', `/organizations/${company.id}`, owner)]);
+  const membership = await membershipOf(user);
+  if (membership) expect(await OrganizationModel.exists({ _id: membership.orgId })).toBeTruthy();
+  else expect(await statusOf(invitation)).not.toBe('accepted');
 });

@@ -55,7 +55,7 @@ async function countContracts(scopeId: string) {
 export async function getDashboard(actor: AccessTokenPayload) {
   if (!['owner', 'staff', 'user'].includes(actor.role)) throw AppError.forbidden();
   const personal = !actor.orgId && actor.role === 'user';
-  if (!actor.orgId && !personal) throw AppError.forbidden('Organization setup required');
+  if (!actor.orgId && !personal) throw AppError.forbidden('Vui lòng tạo hoặc tham gia tổ chức trước.');
   if (!personal && !['owner', 'staff'].includes(actor.role)) {
     throw AppError.forbidden('Chỉ Owner và Staff thuộc không gian tổ chức.');
   }

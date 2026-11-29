@@ -43,11 +43,6 @@ export const removeMemberHandler = asyncHandler(async (req, res) => {
   await recordAudit({ action: 'member.remove', actor: requestActor(req.user), orgId: req.params.id, target: { type: 'user', id: req.params.userId, label: member?.email ?? null } });
   res.status(204).send();
 });
-export const leaveOrganizationHandler = asyncHandler(async (req, res) => {
-  if (!req.user) throw AppError.unauthorized();
-  await service.leaveOrganization(req.user.sub, req.params.id);
-  res.status(204).send();
-});
 export const acceptInvitationHandler = asyncHandler(async (req, res) => {
   if (!req.user) throw AppError.unauthorized();
   const user = await service.acceptInvitation(req.user.sub, req.body.token);

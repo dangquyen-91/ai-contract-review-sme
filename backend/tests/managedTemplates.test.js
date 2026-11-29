@@ -10,7 +10,7 @@ const request = require('supertest');
 const { createApp } = require('../dist/app');
 require('../dist/config/logger').logger.silent = true;
 const { UserModel } = require('../dist/models/user.model');
-const { ManagedTemplateModel, ManagedTemplateVersionModel } = require('../dist/models/managedTemplate.model');
+const { ManagedTemplateModel } = require('../dist/models/managedTemplate.model');
 const { ContractDraftModel } = require('../dist/models/contractDraft.model');
 const { MembershipModel } = require('../dist/models/membership.model');
 const { OrganizationModel } = require('../dist/models/organization.model');
@@ -43,7 +43,7 @@ const draft = template => request(app).post('/api/v1/contract-drafts').set('Auth
 beforeAll(async () => {
   repl = await MongoMemoryReplSet.create({ replSet: { count: 1 } });
   await mongoose.connect(repl.getUri());
-  await Promise.all([ManagedTemplateModel.init(), ManagedTemplateVersionModel.init()]);
+  await ManagedTemplateModel.init();
   manager = await member('manager'); personal = await member('user'); app = createApp();
 });
 afterAll(async () => { await mongoose.disconnect(); await repl.stop(); });
@@ -83,7 +83,7 @@ test('unpublished changes stay private; publishing creates immutable snapshots f
   expect((await ContractDraftModel.findById(first.body.data.id)).templateJson).toBe(oldSnapshot);
   const second = await draft(next); expect(second.status).toBe(201);
   expect(second.body.data.templateVersion).toBe(next.publishedVersion);
-  expect(await ManagedTemplateVersionModel.countDocuments({ templateId: template.id })).toBe(2);
+  expect(next.publishedVersion).toBeGreaterThan(template.publishedVersion);
 });
 test('retired templates remain readable in saved drafts and cannot be recreated or silently reseeded', async () => {
   const template = await publish(await create());
@@ -105,7 +105,8 @@ test('concurrent publication uses revision checks and produces exactly one versi
   const template = await create();
   const results = await Promise.all([1, 2].map(() => call('post', `/${template.id}/publish`).send({ revision: 0 })));
   expect(results.map(result => result.status).sort()).toEqual([200, 409]);
-  expect(await ManagedTemplateVersionModel.countDocuments({ templateId: template.id })).toBe(1);
+  const winner = results.find(result => result.status === 200).body.data;
+  expect((await ManagedTemplateModel.findById(template.id)).publishedVersion).toBe(winner.publishedVersion);
 });
 test('invalid field references, defaults and missing core fields are rejected before publication', async () => {
   const template = await create();

@@ -74,7 +74,7 @@ test('UTCID03: completing onboarding again is harmless', async () => {
 test('UTCID04: a request without a token is rejected', async () => {
   const response = await complete();
   expect(response.status).toBe(401);
-  expect(response.body.error.message).toBe('Missing bearer token');
+  expect(response.body.error.message).toBe('Vui lòng đăng nhập để tiếp tục.');
 });
 
 test('UTCID05: a disabled account cannot complete onboarding', async () => {
@@ -82,7 +82,7 @@ test('UTCID05: a disabled account cannot complete onboarding', async () => {
   await UserModel.updateOne({ _id: user._id }, { $set: { isActive: false } });
   const response = await complete(user.testSession.accessToken);
   expect(response.status).toBe(401);
-  expect(response.body.error.message).toBe('User is inactive or no longer exists');
+  expect(response.body.error.message).toBe('Tài khoản đã bị khóa hoặc không còn tồn tại.');
   expect((await UserModel.findById(user.id)).hasCompletedOnboarding).toBe(false);
 });
 
@@ -91,5 +91,5 @@ test('UTCID06: a token issued before a password change is rejected', async () =>
   await UserModel.updateOne({ _id: user._id }, { $inc: { authVersion: 1, permissionsVersion: 1 } });
   const response = await complete(user.testSession.accessToken);
   expect(response.status).toBe(401);
-  expect(response.body.error.message).toBe('Account permissions changed. Refresh your access token.');
+  expect(response.body.error.message).toBe('Quyền của tài khoản vừa thay đổi. Vui lòng tải lại trang.');
 });

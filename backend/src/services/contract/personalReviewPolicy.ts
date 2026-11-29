@@ -5,16 +5,16 @@ export const BUSINESS_REVIEW_TYPES = ['sales', 'labor', 'service', 'office_lease
 
 export function assertPersonalReviewContract(type: string, ourParty?: string | null) {
   if (!PERSONAL_REVIEW_TYPES.some((allowedType) => allowedType === type)) {
-    throw AppError.badRequest('Personal accounts can only review insurance, housing purchase, and labor contracts');
+    throw AppError.badRequest('Tài khoản cá nhân chỉ rà soát được hợp đồng bảo hiểm, mua bán nhà ở và lao động.');
   }
   if (type === 'labor' && ourParty !== 'employee') {
-    throw AppError.badRequest('Personal labor contract reviews must use the employee perspective');
+    throw AppError.badRequest('Tài khoản cá nhân chỉ rà soát hợp đồng lao động ở vai trò người lao động.');
   }
 }
 
 export function assertBusinessReviewContract(type: string) {
   if (!BUSINESS_REVIEW_TYPES.some((allowedType) => allowedType === type)) {
-    throw AppError.badRequest('Business accounts can only review sales, labor, service, and office lease contracts');
+    throw AppError.badRequest('Tài khoản doanh nghiệp chỉ rà soát được hợp đồng mua bán, lao động, dịch vụ và thuê văn phòng.');
   }
 }
 
