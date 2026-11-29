@@ -17,7 +17,7 @@ export async function addJobWithTimeout<DataType>(
   let timer: NodeJS.Timeout | undefined;
   const timeout = new Promise<never>((_, reject) => {
     timer = setTimeout(
-      () => reject(new AppError('Background processing is unavailable, please try again later', 503)),
+      () => reject(new AppError('Hệ thống xử lý nền đang tạm gián đoạn. Vui lòng thử lại sau.', 503)),
       ENQUEUE_TIMEOUT_MS,
     );
   });

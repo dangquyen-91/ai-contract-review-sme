@@ -12,7 +12,7 @@ export async function generateJson(
   signal?: AbortSignal,
 ): Promise<unknown> {
   if (!client) {
-    throw AppError.internal('LLM is not configured. Set GEMINI_API_KEY.');
+    throw AppError.internal('Dịch vụ AI chưa được cấu hình.');
   }
 
   const response = await client.models.generateContent({
@@ -30,13 +30,13 @@ export async function generateJson(
 
   const text = response.text;
   if (!text) {
-    throw AppError.internal('LLM returned an empty response.');
+    throw AppError.internal('AI không trả về kết quả. Vui lòng thử lại.');
   }
 
   try {
     return JSON.parse(text);
   } catch {
-    throw AppError.internal('LLM returned a response that was not valid JSON.');
+    throw AppError.internal('AI trả về kết quả không hợp lệ. Vui lòng thử lại.');
   }
 }
 
@@ -46,7 +46,7 @@ export async function generateText(
   signal?: AbortSignal,
 ): Promise<string> {
   if (!client) {
-    throw AppError.internal('LLM is not configured. Set GEMINI_API_KEY.');
+    throw AppError.internal('Dịch vụ AI chưa được cấu hình.');
   }
 
   const response = await client.models.generateContent({
@@ -63,7 +63,7 @@ export async function generateText(
 
   const text = response.text;
   if (!text) {
-    throw AppError.internal('LLM returned an empty response.');
+    throw AppError.internal('AI không trả về kết quả. Vui lòng thử lại.');
   }
   return text;
 }
@@ -74,7 +74,7 @@ export async function* generateTextStream(
   signal?: AbortSignal,
 ): AsyncGenerator<string> {
   if (!client) {
-    throw AppError.internal('LLM is not configured. Set GEMINI_API_KEY.');
+    throw AppError.internal('Dịch vụ AI chưa được cấu hình.');
   }
 
   const stream = await client.models.generateContentStream({
@@ -139,7 +139,7 @@ export async function embedTexts(
   { taskType, outputDimensionality, signal, retryAttempts = 3 }: EmbedOptions,
 ): Promise<number[][]> {
   if (!client) {
-    throw AppError.internal('LLM is not configured. Set GEMINI_API_KEY.');
+    throw AppError.internal('Dịch vụ AI chưa được cấu hình.');
   }
 
   const vectors: number[][] = [];
@@ -160,7 +160,7 @@ export async function embedTexts(
 
     const embeddings = response.embeddings ?? [];
     if (embeddings.length !== batch.length || embeddings.some((e) => !e.values?.length)) {
-      throw AppError.internal('LLM returned an empty or incomplete embedding batch.');
+      throw AppError.internal('AI trả về kết quả không đầy đủ. Vui lòng thử lại.');
     }
     vectors.push(...embeddings.map((e) => e.values as number[]));
   }

@@ -1,5 +1,6 @@
+import { escapeRegExp } from './regex';
 
-import { escapeRegExp } from './regex';export interface ClauseSpan {
+export interface ClauseSpan {
   markerIndex: number;
   startOffset: number;
   endOffset: number;

@@ -7,7 +7,6 @@ const mongoose = require('mongoose');
 const {
   PlanModel, SubscriptionModel, SubscriptionPeriodModel, UsageRunModel, UsageTopUpModel,
 } = require('../../dist/models/subscription.model');
-const { ContractReviewPurchaseModel } = require('../../dist/models/contractReviewPurchase.model');
 const { PaymentModel } = require('../../dist/models/payment.model');
 const { ContractModel } = require('../../dist/models/contract.model');
 const { ContractVersionModel } = require('../../dist/models/contractVersion.model');
@@ -21,7 +20,7 @@ const nextNumber = () => 900000 + ++sequence;
 async function start() {
   await members.start();
   await seedTopUpPacks();
-  await Promise.all([ContractReviewPurchaseModel.init(), PaymentModel.init()]);
+  await PaymentModel.init();
 }
 
 /** A billing scope: `id` is the organization ID, or the user ID of a personal account. */
@@ -101,20 +100,26 @@ async function contractOf(space, pages = 8) {
   return { contract, version: await addVersion(contract, pages) };
 }
 
-const addPurchase = (space, contract, versionId, fields = {}) =>
-  ContractReviewPurchaseModel.create({
-    orgId: space.id,
-    userId: space.owner._id,
-    contractId: contract._id,
-    versionId,
-    orderCode: nextNumber(),
-    pageCount: 8,
-    units: 2,
-    amount: 20000,
-    chatAllowance: 20,
-    ...fields,
+/**
+ * Records a paid review of the version on the contract (2 units, 20.000 đ) with its 20 included
+ * chat questions, as a paid order does. Returns the contract.
+ */
+async function addPaidReview(contract, versionId, { chatAllowance = 20, chatUsed = 0, chatReserved = 0, ...review } = {}) {
+  await ContractModel.updateOne({ _id: contract._id }, {
+    $set: {
+      paidReview: { versionId, pageCount: 8, units: 2, amount: 20000, status: 'available', orderCodes: [nextNumber()], ...review },
+      reviewChat: { allowance: chatAllowance, used: chatUsed, reserved: chatReserved },
+    },
   });
-const purchaseById = (purchase) => ContractReviewPurchaseModel.findById(purchase._id).lean();
+  return contract;
+}
+/** The paid review of a contract with its included chat (allowance, used, reserved). */
+async function paidReviewOf(contract) {
+  const { paidReview, reviewChat } = await ContractModel.findById(contract._id).select('+paidReview +reviewChat').lean();
+  // Counters the service never set are zero, as reviewChatLeft reads them.
+  const chat = { chatAllowance: reviewChat?.allowance ?? 0, chatUsed: reviewChat?.used ?? 0, chatReserved: reviewChat?.reserved ?? 0 };
+  return paidReview && { ...paidReview, ...chat };
+}
 
 const usage = (space, kind, contract, fields = {}) => ({
   orgId: space.id,
@@ -132,7 +137,7 @@ const expectError = (promise, message, statusCode, code) =>
 
 module.exports = {
   ...members, start, mongoose, nextNumber, business, personal, addStaff, addPeriod, periodById, schedule, scheduledOf,
-  openOrder, addContract, addVersion, contractOf, addPurchase, purchaseById, usage, expectError,
+  openOrder, addContract, addVersion, contractOf, addPaidReview, paidReviewOf, usage, expectError,
   PlanModel, SubscriptionModel, SubscriptionPeriodModel, UsageRunModel, UsageTopUpModel,
-  ContractReviewPurchaseModel, PaymentModel, ContractModel, ContractVersionModel,
+  PaymentModel, ContractModel, ContractVersionModel,
 };

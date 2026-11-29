@@ -23,7 +23,7 @@ async function summarize(userId: string, workspace: WorkspaceRef) {
 /** The workspaces a user can switch between, with the plan and units left in each. */
 export async function listWorkspaces(userId: string) {
   const user = await UserModel.findOne({ _id: userId, isActive: true });
-  if (!user) throw AppError.unauthorized('User is inactive or no longer exists');
+  if (!user) throw AppError.unauthorized('Tài khoản đã bị khóa hoặc không còn tồn tại.');
   const access = await loadAccess(user);
   const workspaces: WorkspaceRef[] = [];
   if (PERSONAL_ROLES.includes(access.role))

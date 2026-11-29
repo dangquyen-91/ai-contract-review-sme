@@ -18,7 +18,7 @@ const httpUrlSchema = z
   .trim()
   .max(500)
   .url()
-  .refine((value) => /^https?:\/\//i.test(value), 'Use an http or https link');
+  .refine((value) => /^https?:\/\//i.test(value), 'Vui lòng dùng liên kết http hoặc https.');
 
 const originSchema = z
   .object({
@@ -92,7 +92,7 @@ const expiryAfterEffective = (v: { effectiveDate?: Date | null; expiryDate?: Dat
   !v.effectiveDate || !v.expiryDate || v.expiryDate > v.effectiveDate;
 
 const expiryAfterEffectiveError = {
-  message: 'expiryDate must be after effectiveDate',
+  message: 'Ngày hết hiệu lực phải sau ngày có hiệu lực.',
   path: ['expiryDate'],
 };
 
@@ -108,7 +108,7 @@ export const createLegalSourceSchema = z
       .max(60)
       .regex(
         LEGAL_SOURCE_CODE_PATTERN,
-        'Use lowercase letters, digits and underscores, e.g. commercial_law_2005',
+        'Chỉ dùng chữ thường, chữ số và dấu gạch dưới, ví dụ commercial_law_2005.',
       ),
     title: legalSourceFields.title,
     documentNumber: legalSourceFields.documentNumber.optional(),
@@ -158,7 +158,7 @@ export const updateLegalSourceSchema = z
   .strict()
   .refine(
     (v) => Object.values(v).some((value) => value !== undefined),
-    'Provide at least one field to update',
+    'Vui lòng cập nhật ít nhất một trường.',
   )
   .refine(expiryAfterEffective, expiryAfterEffectiveError);
 
@@ -185,7 +185,7 @@ export const replaceLegalSourceContentSchema = z.object({
 });
 
 export const legalSourceIdParamSchema = z.object({
-  id: z.string().regex(/^[a-f\d]{24}$/i, 'Invalid legal source id'),
+  id: z.string().regex(/^[a-f\d]{24}$/i, 'Mã văn bản pháp luật không hợp lệ.'),
 });
 
 export const legalSourceHistoryQuerySchema = z.object({

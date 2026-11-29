@@ -12,10 +12,10 @@ const omittedPart = /^(?:docProps\/|customXml\/|word\/comments|word\/people)/;
 
 function parseXml(xml: string) {
   if (/<!DOCTYPE|<!ENTITY/i.test(xml))
-    throw AppError.badRequest('Unsupported DOCX XML declarations');
+    throw AppError.badRequest('Tệp DOCX không hợp lệ.');
   return new DOMParser({
     errorHandler: () => {
-      throw AppError.badRequest('Invalid DOCX XML');
+      throw AppError.badRequest('Tệp DOCX không hợp lệ.');
     },
   }).parseFromString(xml, 'application/xml');
 }
@@ -30,9 +30,9 @@ export async function redactDocx(
   try {
     zip = await JSZip.loadAsync(buffer);
   } catch {
-    throw AppError.badRequest('Invalid DOCX file');
+    throw AppError.badRequest('Tệp DOCX không hợp lệ.');
   }
-  if (!zip.file('word/document.xml')) throw AppError.badRequest('Invalid DOCX document');
+  if (!zip.file('word/document.xml')) throw AppError.badRequest('Tệp DOCX không hợp lệ.');
 
   const files = Object.values(zip.files).filter((entry) => !entry.dir);
   let expandedSize = 0;
@@ -40,12 +40,12 @@ export async function redactDocx(
     const size = (entry as unknown as { _data?: { uncompressedSize?: number } })._data
       ?.uncompressedSize;
     if (size === undefined || size > 8 * 1024 * 1024 || (expandedSize += size) > 40 * 1024 * 1024) {
-      throw AppError.badRequest('DOCX is too complex for a redacted preview');
+      throw AppError.badRequest('Tệp DOCX quá phức tạp để tạo bản xem trước đã che thông tin.');
     }
     if (!allowedPart.test(entry.name) && !omittedPart.test(entry.name)) {
       // Images, embedded documents and alternative HTML can carry uninspectable data.
       throw AppError.badRequest(
-        'This DOCX contains images or embedded content. Use the redacted text view instead.',
+        'Tệp DOCX có hình ảnh hoặc nội dung nhúng. Vui lòng xem bản văn bản đã che thông tin.',
       );
     }
   }
@@ -60,7 +60,7 @@ export async function redactDocx(
           (document.documentElement.namespaceURI !== WORD_NS ||
             document.documentElement.localName !== 'document')
         ) {
-          throw AppError.badRequest('Invalid DOCX document root');
+          throw AppError.badRequest('Tệp DOCX không hợp lệ.');
         }
         if (
           Array.from(document.getElementsByTagNameNS('*', 't')).some(
@@ -68,7 +68,7 @@ export async function redactDocx(
           )
         ) {
           throw AppError.badRequest(
-            'DOCX contains unsupported drawing or equation text. Use the redacted text view instead.',
+            'Tệp DOCX có hình vẽ hoặc công thức chưa hỗ trợ. Vui lòng xem bản văn bản đã che thông tin.',
           );
         }
         // Remove hidden revision content and fields, comments, and personal editing attributes.
@@ -100,7 +100,7 @@ export async function redactDocx(
               )
             ) {
               throw AppError.badRequest(
-                'DOCX contains unsupported text content. Use the redacted text view instead.',
+                'Tệp DOCX có nội dung chưa hỗ trợ. Vui lòng xem bản văn bản đã che thông tin.',
               );
             }
           }
@@ -133,7 +133,7 @@ export async function redactDocx(
             const text = nodes.map((node) => node.textContent ?? '').join('');
             if (text !== text.normalize('NFC'))
               throw AppError.badRequest(
-                'DOCX has combining characters split across runs. Use the redacted text view instead.',
+                'Tệp DOCX có ký tự bị tách định dạng. Vui lòng xem bản văn bản đã che thông tin.',
               );
             return { nodes, text };
           },

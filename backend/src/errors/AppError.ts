@@ -23,15 +23,15 @@ export class AppError extends Error {
     return new AppError(message, 400, true, code);
   }
 
-  static unauthorized(message = 'Unauthorized') {
+  static unauthorized(message = 'Vui lòng đăng nhập để tiếp tục.') {
     return new AppError(message, 401);
   }
 
-  static forbidden(message = 'Forbidden', code?: string) {
+  static forbidden(message = 'Bạn không có quyền thực hiện thao tác này.', code?: string) {
     return new AppError(message, 403, true, code);
   }
 
-  static notFound(message = 'Resource not found', code?: string) {
+  static notFound(message = 'Không tìm thấy dữ liệu.', code?: string) {
     return new AppError(message, 404, true, code);
   }
 
@@ -39,7 +39,7 @@ export class AppError extends Error {
     return new AppError(message, 409, true, code, meta);
   }
 
-  static internal(message = 'Internal server error') {
+  static internal(message = 'Đã có lỗi xảy ra. Vui lòng thử lại sau.') {
     return new AppError(message, 500);
   }
 }

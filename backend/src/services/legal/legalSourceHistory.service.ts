@@ -97,7 +97,7 @@ export async function listLegalSourceHistory(legalSourceId: string, { page, limi
     LegalSourceEventModel.exists({ legalSourceId: filter.legalSourceId }),
   ]);
   if (!exists && !(await LegalSourceModel.exists({ _id: filter.legalSourceId }))) {
-    throw AppError.notFound('Legal source not found');
+    throw AppError.notFound('Không tìm thấy văn bản pháp luật.');
   }
   const actors = await actorsById(events.map((event) => event.actorId));
   const items = events.map((event) => ({

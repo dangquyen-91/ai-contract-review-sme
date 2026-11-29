@@ -105,7 +105,7 @@ test('UTCID06: an unknown industry is rejected', async () => {
   const { company, owner } = await ownerWithCompany();
   const response = await patch(company.id, owner, { industry: 'nonexistent-industry' });
   expect(response.status).toBe(400);
-  expect(errorOf(response)).toBe('Unknown industry: nonexistent-industry');
+  expect(errorOf(response)).toBe('Ngành kinh doanh không hợp lệ. Vui lòng chọn lại.');
   await unchanged(company);
 });
 
@@ -130,7 +130,7 @@ test('UTCID09: fields outside the allowed list are rejected', async () => {
   const { company, owner } = await ownerWithCompany();
   const response = await patch(company.id, owner, { name: 'Tên mới', isPersonal: true });
   expect(response.status).toBe(400);
-  expect(errorOf(response)).toMatch(/Unrecognized key/);
+  expect(errorOf(response)).toBe('Trường không được hỗ trợ: isPersonal.');
   await unchanged(company);
 });
 
@@ -138,7 +138,7 @@ test("UTCID10: the Owner cannot update another organization", async () => {
   const { owner } = await ownerWithCompany();
   const response = await patch(otherCompany.id, owner, { name: 'Chiếm quyền' });
   expect(response.status).toBe(403);
-  expect(errorOf(response)).toBe('Forbidden');
+  expect(errorOf(response)).toBe('Bạn không có quyền thực hiện thao tác này.');
   expect((await OrganizationModel.findById(otherCompany._id)).name).toBe('Công ty khác');
 });
 
@@ -147,6 +147,6 @@ test('UTCID11: Staff cannot update the organization', async () => {
   const staff = await account('staff', company._id);
   const response = await patch(company.id, staff, { name: 'Staff đổi tên' });
   expect(response.status).toBe(403);
-  expect(errorOf(response)).toBe('Requires role: owner');
+  expect(errorOf(response)).toBe('Bạn không có quyền thực hiện thao tác này.');
   await unchanged(company);
 });

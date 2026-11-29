@@ -1,6 +1,6 @@
 // Unit test cases for SUB-13 reserveUsage (UTCID01–UTCID15 in the test-case sheet).
 const {
-  start, stop, mongoose, business, personal, addPeriod, periodById, contractOf, addPurchase, purchaseById, usage, expectError,
+  start, stop, mongoose, business, personal, addPeriod, periodById, contractOf, addPaidReview, paidReviewOf, usage, expectError,
   UsageRunModel,
 } = require('./helpers/billing');
 const { reserveUsage, finishUsage } = require('../dist/services/billing/usage.service');
@@ -41,26 +41,26 @@ test('UTCID03: an organization in its trial can draft', async () => {
 
 test('UTCID04: a paid review is used before the plan', async () => {
   const { space, period, contract, version } = await proUser();
-  const purchase = await addPurchase(space, contract, version._id);
+  const purchase = await addPaidReview(contract, version._id);
   const { run } = await reserveUsage(usage(space, 'analysis', contract));
-  expect(await purchaseById(purchase)).toMatchObject({ status: 'reserved', runId: run._id });
+  expect(await paidReviewOf(purchase)).toMatchObject({ status: 'reserved', runId: run._id });
   expect((await periodById(period)).analysisReserved).toBe(0);
 });
 
 test('UTCID05: a paid review that is too small takes the missing unit from the plan', async () => {
   const { space, period, contract, version } = await proUser(13);
-  const purchase = await addPurchase(space, contract, version._id);
+  const purchase = await addPaidReview(contract, version._id);
   const { run } = await reserveUsage(usage(space, 'analysis', contract));
   expect(run).toMatchObject({ units: 3, planUnits: 1 });
-  expect((await purchaseById(purchase)).status).toBe('reserved');
+  expect((await paidReviewOf(purchase)).status).toBe('reserved');
   expect((await periodById(period)).analysisReserved).toBe(1);
 });
 
 test('UTCID06: chat included with a paid review is used before the plan', async () => {
   const { space, period, contract, version } = await proUser();
-  const purchase = await addPurchase(space, contract, version._id);
+  const purchase = await addPaidReview(contract, version._id);
   await reserveUsage(usage(space, 'chat', contract));
-  expect((await purchaseById(purchase)).chatReserved).toBe(1);
+  expect((await paidReviewOf(purchase)).chatReserved).toBe(1);
   expect((await periodById(period)).chatReserved).toBe(0);
 });
 

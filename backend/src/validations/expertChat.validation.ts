@@ -10,7 +10,7 @@ export const expertChatQuerySchema = z
     after: objectId.optional(),
   })
   .strict()
-  .refine((query) => !(query.before && query.after), 'Use either before or after');
+  .refine((query) => !(query.before && query.after), 'Chỉ dùng một trong hai tham số before hoặc after.');
 
 export const sendExpertMessageSchema = z
   .object({
@@ -23,7 +23,7 @@ export const sendExpertMessageSchema = z
       .max(2000)
       .refine(
         (value) => !value.startsWith(ENCRYPTED_PREFIX),
-        'Message starts with a reserved storage prefix',
+        'Tin nhắn bắt đầu bằng ký hiệu dành riêng cho hệ thống.',
       ),
   })
   .strict();

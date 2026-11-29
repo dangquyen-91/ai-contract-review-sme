@@ -1,4 +1,4 @@
-// Unit test cases for ORG-04 deleteOrganization (UTCID01–UTCID09 in the test-case sheet).
+// Unit test cases for ORG-04 deleteOrganization (UTCID01–UTCID10 in the test-case sheet).
 process.env.NODE_ENV = 'test';
 process.env.MONGODB_URI = 'mongodb://127.0.0.1/unused';
 process.env.JWT_ACCESS_SECRET = 'organization-delete-access';
@@ -79,7 +79,7 @@ test('UTCID02: the old access token stops working after the organization is dele
   expect((await remove(company.id, tokenOf(owner))).status).toBe(204);
   const again = await request(app).get('/api/v1/profile').set('Authorization', `Bearer ${tokenOf(owner)}`);
   expect(again.status).toBe(401);
-  expect(errorOf(again)).toBe('Account permissions changed. Refresh your access token.');
+  expect(errorOf(again)).toBe('Quyền của tài khoản vừa thay đổi. Vui lòng tải lại trang.');
 });
 
 test('UTCID03: an organization that still has contracts cannot be deleted', async () => {
@@ -87,7 +87,7 @@ test('UTCID03: an organization that still has contracts cannot be deleted', asyn
   await ContractModel.create({ ownerType: 'organization', orgId: company._id, uploadedBy: owner._id, title: 'Hợp đồng thuê' });
   const response = await remove(company.id, tokenOf(owner));
   expect(response.status).toBe(409);
-  expect(errorOf(response)).toBe('Organization still has contracts');
+  expect(errorOf(response)).toBe('Tổ chức vẫn còn hợp đồng. Vui lòng xóa hợp đồng trước.');
   await stillThere(company, owner);
 });
 
@@ -96,7 +96,7 @@ test('UTCID04: an organization that still has other members cannot be deleted', 
   await account('staff', company._id);
   const response = await remove(company.id, tokenOf(owner));
   expect(response.status).toBe(409);
-  expect(errorOf(response)).toBe('Organization still has other members');
+  expect(errorOf(response)).toBe('Tổ chức vẫn còn thành viên khác. Vui lòng xóa thành viên trước.');
   await stillThere(company, owner);
 });
 
@@ -105,7 +105,7 @@ test('UTCID05: the Owner cannot delete another organization', async () => {
   const other = await OrganizationModel.create({ name: 'Công ty khác' });
   const response = await remove(other.id, tokenOf(owner));
   expect(response.status).toBe(403);
-  expect(errorOf(response)).toBe('Forbidden');
+  expect(errorOf(response)).toBe('Bạn không có quyền thực hiện thao tác này.');
   await stillThere(other);
 });
 
@@ -114,7 +114,7 @@ test('UTCID06: Staff cannot delete the organization', async () => {
   const staff = await account('staff', company._id);
   const response = await remove(company.id, tokenOf(staff));
   expect(response.status).toBe(403);
-  expect(errorOf(response)).toBe('Requires role: owner');
+  expect(errorOf(response)).toBe('Bạn không có quyền thực hiện thao tác này.');
   await stillThere(company, owner);
 });
 
@@ -122,14 +122,14 @@ test('UTCID07: an invalid organization ID is rejected', async () => {
   const { owner } = await ownerWithCompany();
   const response = await remove('abc', tokenOf(owner));
   expect(response.status).toBe(400);
-  expect(errorOf(response)).toBe('Invalid organization id');
+  expect(errorOf(response)).toBe('Mã tổ chức không hợp lệ.');
 });
 
 test('UTCID08: a request without a token is rejected', async () => {
   const { company } = await ownerWithCompany();
   const response = await remove(company.id);
   expect(response.status).toBe(401);
-  expect(errorOf(response)).toBe('Missing bearer token');
+  expect(errorOf(response)).toBe('Vui lòng đăng nhập để tiếp tục.');
   await stillThere(company);
 });
 
@@ -138,6 +138,18 @@ test('UTCID09: an organization record that no longer exists returns not found', 
   await OrganizationModel.deleteOne({ _id: company._id });
   const response = await remove(company.id, tokenOf(owner));
   expect(response.status).toBe(404);
-  expect(errorOf(response)).toBe('Organization not found');
+  expect(errorOf(response)).toBe('Không tìm thấy tổ chức.');
   expect(await MembershipModel.exists({ userId: owner._id })).not.toBeNull();
+});
+
+test('UTCID10: after the deletion the refresh session continues as the same personal account', async () => {
+  const { company, owner } = await ownerWithCompany();
+  const other = await ownerWithCompany();
+  expect((await remove(company.id, tokenOf(owner))).status).toBe(204);
+  const refreshed = await request(app).post('/api/v1/auth/refresh').send({ refreshToken: owner.testSession.refreshToken });
+  expect(refreshed.status).toBe(200);
+  expect(refreshed.body.data.user).toMatchObject({ id: owner.id, role: 'user', orgId: null, hasCompletedOnboarding: true });
+  expect((await request(app).get('/api/v1/profile').set('Authorization', `Bearer ${refreshed.body.data.accessToken}`)).status).toBe(200);
+  expect((await remove(other.company.id, refreshed.body.data.accessToken)).status).toBe(403);
+  await stillThere(other.company, other.owner);
 });

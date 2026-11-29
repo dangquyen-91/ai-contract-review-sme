@@ -34,7 +34,7 @@ export function decryptField<T>(value: T): T | string {
     decipher.setAuthTag(tag);
     return Buffer.concat([decipher.update(ciphertext), decipher.final()]).toString('utf8');
   } catch {
-    throw new AppError('Stored data could not be decrypted. Check DATA_ENCRYPTION_KEY.', 500, false);
+    throw new AppError('Không giải mã được dữ liệu đã lưu.', 500, false);
   }
 }
 

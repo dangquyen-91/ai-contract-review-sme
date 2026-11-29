@@ -12,7 +12,7 @@ export function requireRole(...allowedRoles: UserRole[]) {
       return next(AppError.unauthorized());
     }
     if (!allowedRoles.includes(req.user.role)) {
-      return next(AppError.forbidden(`Requires role: ${allowedRoles.join(' or ')}`));
+      return next(AppError.forbidden('Bạn không có quyền thực hiện thao tác này.'));
     }
     next();
   };

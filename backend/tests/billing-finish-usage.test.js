@@ -1,6 +1,6 @@
 // Unit test cases for SUB-14 finishUsage (UTCID01–UTCID14 in the test-case sheet).
 const {
-  start, stop, missingId, personal, addPeriod, periodById, contractOf, addPurchase, purchaseById, usage, expectError,
+  start, stop, missingId, personal, addPeriod, periodById, contractOf, addPaidReview, paidReviewOf, usage, expectError,
   UsageRunModel,
 } = require('./helpers/billing');
 const { reserveUsage, finishUsage } = require('../dist/services/billing/usage.service');
@@ -10,7 +10,7 @@ async function reserved(kind, { pages = 8, purchased = false } = {}) {
   const space = await personal();
   const period = await addPeriod(space, 'personal_pro');
   const { contract, version } = await contractOf(space, pages);
-  const purchase = purchased ? await addPurchase(space, contract, version._id) : null;
+  const purchase = purchased ? await addPaidReview(contract, version._id) : null;
   const { run } = await reserveUsage(usage(space, kind, contract));
   return { space, period, purchase, run };
 }
@@ -41,14 +41,14 @@ test('UTCID02: a failed request gives the unit back', async () => {
 test('UTCID03: a successful paid review consumes the purchase and the extra plan unit', async () => {
   const s = await reserved('analysis', { pages: 13, purchased: true });
   await finish(s, true);
-  expect((await purchaseById(s.purchase)).status).toBe('consumed');
+  expect((await paidReviewOf(s.purchase)).status).toBe('consumed');
   expect(await periodById(s.period)).toMatchObject({ analysisUsed: 1, analysisReserved: 0 });
 });
 
 test('UTCID04: a failed paid review restores the purchase and the extra plan unit', async () => {
   const s = await reserved('analysis', { pages: 13, purchased: true });
   await finish(s, false);
-  const purchase = await purchaseById(s.purchase);
+  const purchase = await paidReviewOf(s.purchase);
   expect(purchase.status).toBe('available');
   expect(purchase.runId).toBeUndefined();
   expect(await periodById(s.period)).toMatchObject({ analysisUsed: 0, analysisReserved: 0 });
@@ -57,14 +57,14 @@ test('UTCID04: a failed paid review restores the purchase and the extra plan uni
 test('UTCID05: a successful question uses the included chat', async () => {
   const s = await reserved('chat', { purchased: true });
   await finish(s, true);
-  expect(await purchaseById(s.purchase)).toMatchObject({ chatUsed: 1, chatReserved: 0 });
+  expect(await paidReviewOf(s.purchase)).toMatchObject({ chatUsed: 1, chatReserved: 0 });
   expect((await periodById(s.period)).chatUsed).toBe(0);
 });
 
 test('UTCID06: a failed question gives the included chat back', async () => {
   const s = await reserved('chat', { purchased: true });
   await finish(s, false);
-  expect(await purchaseById(s.purchase)).toMatchObject({ chatUsed: 0, chatReserved: 0 });
+  expect(await paidReviewOf(s.purchase)).toMatchObject({ chatUsed: 0, chatReserved: 0 });
 });
 
 test('UTCID07: finishing a successful request again charges nothing more', async () => {

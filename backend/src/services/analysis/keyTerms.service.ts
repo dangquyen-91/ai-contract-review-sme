@@ -6,7 +6,7 @@ import { playbookFieldLabel } from '../playbook/playbook.service';
 
 export async function listKeyTerms(orgId: string, contractId: string, versionId?: string) {
   const contract = await ContractModel.findOne({ _id: contractId, orgId });
-  if (!contract) throw AppError.notFound('Contract not found');
+  if (!contract) throw AppError.notFound('Không tìm thấy hợp đồng.');
   const version = await resolveVersion(contractId, versionId);
   const terms = version.keyTerms ?? [];
   const clauseIds = terms.flatMap((t) => (t.clauseId ? [t.clauseId] : []));

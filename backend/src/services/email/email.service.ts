@@ -3,7 +3,7 @@ import { AppError } from '../../errors/AppError';
 
 export function ensureEmailConfigured() {
   if (!env.BREVO_API_KEY?.trim() || !env.BREVO_SENDER_EMAIL) {
-    throw new AppError('Email delivery is not configured', 503);
+    throw new AppError('Dịch vụ gửi email chưa được cấu hình.', 503);
   }
 }
 
@@ -30,6 +30,6 @@ export async function sendEmail(input: { to: string; subject: string; text: stri
     const result = (await response.json()) as { messageId?: string };
     if (!result.messageId) throw new Error('Email provider did not acknowledge request');
   } catch {
-    throw new AppError('Could not send email. Please try again.', 502);
+    throw new AppError('Không gửi được email. Vui lòng thử lại.', 502);
   }
 }

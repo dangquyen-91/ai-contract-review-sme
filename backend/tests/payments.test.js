@@ -22,7 +22,9 @@ const { OrganizationModel } = require('../dist/models/organization.model');
 const { UserModel } = require('../dist/models/user.model');
 const { ContractModel } = require('../dist/models/contract.model');
 const { ContractVersionModel } = require('../dist/models/contractVersion.model');
-const { ContractReviewPurchaseModel } = require('../dist/models/contractReviewPurchase.model');
+const { reviewChatLeft } = require('../dist/services/billing/contractCharge');
+/** The paid review and included chat stored on the contract of a test workspace. */
+const billingOf = async (w) => ContractModel.findById(w.contract.id).select('+paidReview +reviewChat').lean();
 const { getSubscription } = require('../dist/services/billing/subscription.service');
 const { reserveUsage, finishUsage } = require('../dist/services/billing/usage.service');
 const {
@@ -155,14 +157,14 @@ test('contract checkout and provider settlement are idempotent and never activat
   const response = await purchaseReview(w, 20000, key);
   expect(response.status).toBe(201);
   expect(response.body.data).toMatchObject({ purpose: 'contract_review', contractId: w.contract.id, versionId: w.version.id, pageCount: 8, reviewUnits: 2, amount: 20000, fulfilledAt: null });
-  expect(await ContractReviewPurchaseModel.countDocuments({ orgId: w.org.id })).toBe(0);
+  expect((await billingOf(w)).paidReview).toBeUndefined();
   expect((await purchaseReview(w, 20000, key)).body.data.orderCode).toBe(response.body.data.orderCode);
   expect((await purchaseReview(w, 30000, key)).status).toBe(409);
   const code = response.body.data.orderCode;
   paid(code);
   expect((await webhook(await event(code))).status).toBe(200);
   expect((await sync(w, code)).status).toBe(200);
-  expect(await ContractReviewPurchaseModel.countDocuments({ orgId: w.org.id })).toBe(1);
+  expect((await billingOf(w)).paidReview).toMatchObject({ status: 'available', orderCodes: [code] });
   expect((await reviewQuote(w)).body.data.purchaseStatus).toBe('available');
   expect((await getSubscription(w.owner.id, w.org.id))).toMatchObject({ plan: { code: 'personal_free' }, analysis: { used: 3, available: 0 } });
 });
@@ -171,7 +173,7 @@ test('paid contract reviews refund on failure, serialize concurrent requests and
   const w = await personalReview();
   await paidReview(w);
   const failed = await reserveUsage(reviewUsage(w));
-  expect(failed.run.reviewPurchaseId).toBeTruthy();
+  expect(failed.run.chargedToContract).toBe(true);
   expect(failed.run.periodId).toBeFalsy();
   await finishUsage(w.org.id, failed.run.id, false);
   expect((await reviewQuote(w)).body.data.purchaseStatus).toBe('available');
@@ -202,9 +204,8 @@ test('an expired paid-review lease restores the entitlement, which then moves to
   expect((await reviewQuote(w)).body.data).toMatchObject({ paidUnits: 2, amount: 0, canPurchase: false, purchaseStatus: 'available' });
   expect((await purchaseReview(w)).status).toBe(409);
   const moved = await reserveUsage({ ...reviewUsage(w), versionId: newVersion.id });
-  expect(moved.run.reviewPurchaseId).toBeTruthy();
-  const purchase = await ContractReviewPurchaseModel.findOne({ orgId: w.org.id });
-  expect(purchase.toObject()).toMatchObject({ status: 'reserved', versionId: newVersion._id });
+  expect(moved.run.chargedToContract).toBe(true);
+  expect((await billingOf(w)).paidReview).toMatchObject({ status: 'reserved', versionId: newVersion._id, runId: moved.run._id });
 });
 
 test('contract deletion is blocked during checkout or while purchased review remains unused', async () => {
@@ -809,7 +810,7 @@ test('a paid contract review includes chat about that contract, spent before the
   const startingPlan = await planChat();
 
   const failed = await reserveUsage(contractChat(w));
-  expect(failed.run.reviewPurchaseId).toBeTruthy();
+  expect(failed.run.chargedToContract).toBe(true);
   expect(failed.run.periodId).toBeFalsy();
   expect((await reviewQuote(w)).body.data.contractChat).toMatchObject({ reserved: 1, available: 19 });
   await finishUsage(w.org.id, failed.run.id, false);
@@ -819,9 +820,9 @@ test('a paid contract review includes chat about that contract, spent before the
   expect(await planChat()).toMatchObject({ used: startingPlan.used, reserved: 0 });
 
   // Once the included questions are spent, chat falls back to the plan quota.
-  await ContractReviewPurchaseModel.updateOne({ orgId: w.org.id }, { $set: { chatUsed: 20 } });
+  await ContractModel.updateOne({ _id: w.contract.id }, { $set: { 'reviewChat.used': 20 } });
   const fallback = await reserveUsage(contractChat(w));
-  expect(fallback.run.reviewPurchaseId).toBeFalsy();
+  expect(fallback.run.chargedToContract).toBeFalsy();
   expect(fallback.run.periodId).toBeTruthy();
   await finishUsage(w.org.id, fallback.run.id, true, { reply: 'ok' });
   expect(await planChat()).toMatchObject({ used: startingPlan.used + 1 });
@@ -834,16 +835,16 @@ test('included chat is restored when a lease expires and is not granted to purch
   const { UsageRunModel } = require('../dist/models/subscription.model');
   await UsageRunModel.updateOne({ _id: run.id }, { $set: { leaseExpiresAt: new Date(Date.now() - 1000) } });
   await getSubscription(w.owner.id, w.org.id);
-  expect((await ContractReviewPurchaseModel.findOne({ orgId: w.org.id })).toObject()).toMatchObject({ chatReserved: 0, chatUsed: 0 });
+  expect(reviewChatLeft((await billingOf(w)).reviewChat)).toMatchObject({ reserved: 0, used: 0, available: 20 });
 
   const legacy = await personalReview();
   await paidReview(legacy);
-  await ContractReviewPurchaseModel.collection.updateOne(
-    { orgId: new mongoose.Types.ObjectId(legacy.org.id) },
-    { $unset: { chatAllowance: '', chatUsed: '', chatReserved: '' } },
+  await ContractModel.collection.updateOne(
+    { _id: new mongoose.Types.ObjectId(legacy.contract.id) },
+    { $unset: { reviewChat: '' } },
   );
   const planned = await reserveUsage(contractChat(legacy));
-  expect(planned.run.reviewPurchaseId).toBeFalsy();
+  expect(planned.run.chargedToContract).toBeFalsy();
   expect(planned.run.periodId).toBeTruthy();
 });
 
@@ -859,12 +860,12 @@ test('a longer new version is paid for by its extra units only, then reviewed wi
   paid(topUp.body.data.orderCode);
   expect((await webhook(await event(topUp.body.data.orderCode))).status).toBe(200);
   expect((await webhook(await event(topUp.body.data.orderCode))).status).toBe(200);
-  const purchase = await ContractReviewPurchaseModel.findOne({ orgId: w.org.id });
-  expect(purchase.toObject()).toMatchObject({ versionId: longer._id, units: 3, amount: 30000, status: 'available' });
-  expect(await ContractReviewPurchaseModel.countDocuments({ orgId: w.org.id })).toBe(1);
+  const stored = (await billingOf(w)).paidReview;
+  expect(stored).toMatchObject({ versionId: longer._id, units: 3, amount: 30000, status: 'available' });
+  expect(stored.orderCodes).toEqual([expect.any(Number), topUp.body.data.orderCode]);
   const { run } = await reserveUsage({ ...reviewUsage(w), versionId: longer.id });
   expect(run).toMatchObject({ units: 3 });
-  expect(run.reviewPurchaseId.toString()).toBe(purchase.id);
+  expect(run.chargedToContract).toBe(true);
   // Once reviewed, the contract can be deleted again.
   await finishUsage(w.org.id, run.id, true, { reviewed: true });
   expect((await request(app).delete(`/api/v1/contracts/${w.contract.id}`).set('Authorization', auth(w.owner))).status).toBe(204);
@@ -877,7 +878,7 @@ test('re-reviewing a contract reviewed with a paid purchase uses plan units afte
   await finishUsage(w.org.id, run.id, true, { reviewed: true });
   await activatePaidSubscription({ orgId: w.org.id, planCode: 'personal_pro', amount: 99000, action: 'purchase', paymentReference: randomUUID() });
   const again = await reserveUsage(reviewUsage(w));
-  expect(again.run.reviewPurchaseId).toBeFalsy();
+  expect(again.run.chargedToContract).toBeFalsy();
   expect(again.run.periodId).toBeTruthy();
   expect((await getSubscription(w.owner.id, w.org.id)).analysis).toMatchObject({ reserved: 2, limit: 30 });
 });
@@ -908,7 +909,7 @@ test('a review uses the remaining Free units plus a paid shortfall, and failures
 
   const failed = await reserveUsage(reviewUsage(w));
   expect(failed.run).toMatchObject({ units: 4, planUnits: 3 });
-  expect(failed.run.reviewPurchaseId).toBeTruthy();
+  expect(failed.run.chargedToContract).toBe(true);
   expect(await analysis()).toMatchObject({ used: 0, reserved: 3, available: 0 });
   await finishUsage(w.org.id, failed.run.id, false);
   expect(await analysis()).toMatchObject({ used: 0, reserved: 0, available: 3 });
@@ -940,7 +941,7 @@ test('a paid shortfall that the plan can no longer cover is topped up instead of
   expect(topUp.status).toBe(201);
   paid(topUp.body.data.orderCode);
   await webhook(await event(topUp.body.data.orderCode));
-  expect((await ContractReviewPurchaseModel.findOne({ orgId: w.org.id })).toObject()).toMatchObject({ units: 3, amount: 30000, status: 'available' });
+  expect((await billingOf(w)).paidReview).toMatchObject({ units: 3, amount: 30000, status: 'available' });
   const { run } = await reserveUsage(reviewUsage(w));
   expect(run).toMatchObject({ units: 4, planUnits: 1 });
 });

@@ -63,7 +63,7 @@ export async function createContract({
 }: CreateContractParams) {
   const profile = input.type ? await resolveContractProfile(input.type) : undefined;
   if (profile) await validateContractContext(profile, input);
-  else if (input.ourParty) throw AppError.badRequest('ourParty requires a contract type');
+  else if (input.ourParty) throw AppError.badRequest('Vui lòng chọn loại hợp đồng trước khi chọn bên của bạn.');
 
   const fileHash = file ? fileHashOf(file.buffer) : undefined;
   if (fileHash && !input.allowDuplicate) {
@@ -404,7 +404,7 @@ export async function listContracts(
 export async function getContractById(orgId: string, id: string) {
   const contract = await ContractModel.findOne({ _id: id, orgId }).select('+paidReview');
   if (!contract) {
-    throw AppError.notFound('Contract not found');
+    throw AppError.notFound('Không tìm thấy hợp đồng.');
   }
   const currentVersion = await getCurrentVersion(id);
   const { paidReview, ...fields } = contract.toObject();
@@ -442,7 +442,7 @@ export async function deleteContract(orgId: string, id: string) {
     await lockSubscriptionOrganization(orgId, session);
     const contract = await ContractModel.findOne({ _id: id, orgId }).session(session);
     if (!contract) {
-      throw AppError.notFound('Contract not found');
+      throw AppError.notFound('Không tìm thấy hợp đồng.');
     }
 
     await assertContractDeletable(orgId, id, session);
@@ -492,7 +492,7 @@ export async function getContractText(
 ) {
   const contract = await ContractModel.findOne({ _id: id, orgId });
   if (!contract) {
-    throw AppError.notFound('Contract not found');
+    throw AppError.notFound('Không tìm thấy hợp đồng.');
   }
   const version = await resolveVersion(id, versionId, true);
   const text = version.extractedText ?? '';
@@ -520,12 +520,12 @@ export async function getContractText(
 
 export async function getRedactedContractDocx(orgId: string, id: string, versionId?: string) {
   const contract = await ContractModel.findOne({ _id: id, orgId });
-  if (!contract) throw AppError.notFound('Contract not found');
+  if (!contract) throw AppError.notFound('Không tìm thấy hợp đồng.');
   const version = await resolveVersion(id, versionId, true);
   if (version.mimeType !== DOCX_MIME)
-    throw AppError.badRequest('Redacted file preview is supported only for DOCX');
+    throw AppError.badRequest('Chỉ tệp DOCX mới xem trước được bản đã che thông tin.');
   const file = storedFileOf(version);
-  if (!file) throw AppError.notFound('This contract has no uploaded file');
+  if (!file) throw AppError.notFound('Hợp đồng này không có tệp gốc.');
   return {
     buffer: await redactDocx(
       await downloadContractFile(file),
@@ -539,12 +539,12 @@ export async function getRedactedContractDocx(orgId: string, id: string, version
 export async function getContractFileLink(orgId: string, id: string, versionId?: string) {
   const contract = await ContractModel.findOne({ _id: id, orgId });
   if (!contract) {
-    throw AppError.notFound('Contract not found');
+    throw AppError.notFound('Không tìm thấy hợp đồng.');
   }
   const version = await resolveVersion(id, versionId);
   const file = storedFileOf(version);
   if (!file) {
-    throw AppError.notFound('This contract has no uploaded file');
+    throw AppError.notFound('Hợp đồng này không có tệp gốc.');
   }
 
   return {

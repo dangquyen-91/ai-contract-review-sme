@@ -62,11 +62,11 @@ test('UTCID06: a disabled account is rejected', async () => {
   await UserModel.updateOne({ _id: user._id }, { $set: { isActive: false } });
   const response = await received(user);
   expect(response.status).toBe(401);
-  expect(errorOf(response)).toBe('User is inactive or no longer exists');
+  expect(errorOf(response)).toBe('Tài khoản đã bị khóa hoặc không còn tồn tại.');
 });
 
 test('UTCID07: a request without a token is rejected', async () => {
   const response = await received();
   expect(response.status).toBe(401);
-  expect(errorOf(response)).toBe('Missing bearer token');
+  expect(errorOf(response)).toBe('Vui lòng đăng nhập để tiếp tục.');
 });

@@ -4,7 +4,7 @@ const {
 } = require('./helpers/invitations');
 
 const decline = (id, user) => call('post', `/invitations/received/${id}/decline`, user);
-const GONE = 'Invitation is no longer available';
+const GONE = 'Lời mời không còn hiệu lực.';
 async function invited(fields = {}) {
   const { company, owner } = await ownerWithCompany();
   const user = await account();
@@ -61,7 +61,7 @@ test('UTCID07: an invitation that does not exist is rejected', async () => {
 test('UTCID08: an invalid invitation ID is rejected', async () => {
   const response = await decline('abc', await account());
   expect(response.status).toBe(400);
-  expect(errorOf(response)).toBe('Invalid');
+  expect(errorOf(response)).toBe('Định dạng không hợp lệ.');
 });
 
 test('UTCID09: a disabled account is rejected', async () => {
@@ -69,7 +69,7 @@ test('UTCID09: a disabled account is rejected', async () => {
   await UserModel.updateOne({ _id: user._id }, { $set: { isActive: false } });
   const response = await decline(invitation.id, user);
   expect(response.status).toBe(401);
-  expect(errorOf(response)).toBe('User is inactive or no longer exists');
+  expect(errorOf(response)).toBe('Tài khoản đã bị khóa hoặc không còn tồn tại.');
   expect(await statusOf(invitation)).toBe('pending');
 });
 
@@ -77,6 +77,6 @@ test('UTCID10: a request without a token is rejected', async () => {
   const { invitation } = await invited();
   const response = await decline(invitation.id);
   expect(response.status).toBe(401);
-  expect(errorOf(response)).toBe('Missing bearer token');
+  expect(errorOf(response)).toBe('Vui lòng đăng nhập để tiếp tục.');
   expect(await statusOf(invitation)).toBe('pending');
 });

@@ -20,7 +20,7 @@ beforeEach(() => {
 
 test('Partial preview retains organization-scoped contract access', async () => {
   ContractModel.findOne.mockResolvedValue(null);
-  await expect(getContractText('other-org', 'contract', true, 'partial')).rejects.toThrow('Contract not found');
+  await expect(getContractText('other-org', 'contract', true, 'partial')).rejects.toThrow('Không tìm thấy hợp đồng.');
   expect(ContractModel.findOne).toHaveBeenCalledWith({ _id: 'contract', orgId: 'other-org' });
   expect(resolveVersion).not.toHaveBeenCalled();
 });

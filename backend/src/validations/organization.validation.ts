@@ -68,7 +68,7 @@ export const updateOrganizationSchema = z
   }));
 
 export const organizationIdParamSchema = z.object({
-  id: z.string().regex(/^[a-f\d]{24}$/i, 'Invalid organization id'),
+  id: z.string().regex(/^[a-f\d]{24}$/i, 'Mã tổ chức không hợp lệ.'),
 });
 
 export type CreateOrganizationInput = z.infer<typeof createOrganizationSchema>;

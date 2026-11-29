@@ -19,13 +19,13 @@ export const createContractVersionSchema = z.object({
 });
 
 export const attachVersionSchema = z.object({
-  sourceContractId: z.string().regex(/^[a-f\d]{24}$/i, 'Invalid contract id'),
+  sourceContractId: z.string().regex(/^[a-f\d]{24}$/i, 'Mã hợp đồng không hợp lệ.'),
   note: z.string().trim().max(300).optional(),
 });
 
 export const versionParamSchema = z.object({
-  id: z.string().regex(/^[a-f\d]{24}$/i, 'Invalid contract id'),
-  versionId: z.string().regex(/^[a-f\d]{24}$/i, 'Invalid version id'),
+  id: z.string().regex(/^[a-f\d]{24}$/i, 'Mã hợp đồng không hợp lệ.'),
+  versionId: z.string().regex(/^[a-f\d]{24}$/i, 'Mã phiên bản không hợp lệ.'),
 });
 
 export const confirmContractProfileSchema = z.object({
@@ -58,20 +58,20 @@ export const listContractsQuerySchema = z.object({
 });
 
 export const contractIdParamSchema = z.object({
-  id: z.string().regex(/^[a-f\d]{24}$/i, 'Invalid contract id'),
+  id: z.string().regex(/^[a-f\d]{24}$/i, 'Mã hợp đồng không hợp lệ.'),
 });
 
 export const versionQuerySchema = z.object({
   versionId: z
     .string()
-    .regex(/^[a-f\d]{24}$/i, 'Invalid version id')
+    .regex(/^[a-f\d]{24}$/i, 'Mã phiên bản không hợp lệ.')
     .optional(),
 });
 
 export const resultQuerySchema = versionQuerySchema.extend({
   reviewId: z
     .string()
-    .regex(/^[a-f\d]{24}$/i, 'Invalid review id')
+    .regex(/^[a-f\d]{24}$/i, 'Mã lượt rà soát không hợp lệ.')
     .optional(),
 });
 
@@ -104,7 +104,7 @@ export type CreateContractInput = z.infer<typeof createContractSchema>;
 export type ListContractsQuery = z.infer<typeof listContractsQuerySchema>;
 
 export const findingParamSchema = contractIdParamSchema.extend({
-  findingId: z.string().regex(/^[a-f\d]{24}$/i, 'Invalid finding id'),
+  findingId: z.string().regex(/^[a-f\d]{24}$/i, 'Mã vấn đề không hợp lệ.'),
 });
 
 export const updateProposedRevisionBodySchema = z
@@ -113,5 +113,5 @@ export const updateProposedRevisionBodySchema = z
     reason: z.string().trim().min(1).max(2000).optional(),
   })
   .refine((v) => v.revisedText !== undefined || v.reason !== undefined, {
-    message: 'Provide revisedText and/or reason',
+    message: 'Vui lòng nhập nội dung sửa đổi hoặc lý do.',
   });

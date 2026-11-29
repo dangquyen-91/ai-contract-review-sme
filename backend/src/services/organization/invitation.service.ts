@@ -23,14 +23,14 @@ async function assertCanJoinOrganization(
 ) {
   if (!user) return;
   if (user.platformRole) {
-    throw AppError.conflict('Only personal accounts can join an organization');
+    throw AppError.conflict('Chỉ tài khoản cá nhân mới tham gia được tổ chức.');
   }
   const membership = await MembershipModel.findOne({ userId: user._id }).session(session ?? null);
   if (!membership) return;
   if (membership.orgId.toString() === targetOrgId) {
-    throw AppError.conflict('This user is already a member');
+    throw AppError.conflict('Người dùng này đã là thành viên.');
   }
-  throw AppError.conflict('This user already belongs to another organization');
+  throw AppError.conflict('Người dùng này đã thuộc tổ chức khác.');
 }
 
 async function requireOwner(userId: string, orgId: string, session?: ClientSession) {
@@ -39,10 +39,10 @@ async function requireOwner(userId: string, orgId: string, session?: ClientSessi
     findMembership(userId, orgId, session),
   ]);
   if (!user || membership?.role !== 'owner') {
-    throw AppError.forbidden('Only the organization owner can manage invitations and members');
+    throw AppError.forbidden('Chỉ chủ tổ chức được quản lý lời mời và thành viên.');
   }
   const org = await OrganizationModel.findById(orgId).session(session ?? null);
-  if (!org) throw AppError.notFound('Organization not found');
+  if (!org) throw AppError.notFound('Không tìm thấy tổ chức.');
   return org;
 }
 
@@ -53,13 +53,13 @@ export async function getPendingInvitation(token: string, email?: string, sessio
     expiresAt: { $gt: new Date() },
   }).session(session ?? null);
   if (!invitation)
-    throw AppError.badRequest('Invitation is invalid, expired, revoked or already used');
+    throw AppError.badRequest('Lời mời không hợp lệ, đã hết hạn, đã bị thu hồi hoặc đã được sử dụng.');
   if (invitation.role !== 'staff') throw AppError.badRequest('Tổ chức chỉ được mời Staff.');
   if (email !== undefined && invitation.email !== email.trim().toLowerCase()) {
-    throw AppError.forbidden('Sign in with the email address that received the invitation');
+    throw AppError.forbidden('Vui lòng đăng nhập bằng email đã nhận lời mời.');
   }
   const organization = await OrganizationModel.findById(invitation.orgId).session(session ?? null);
-  if (!organization) throw AppError.badRequest('The invited organization no longer exists');
+  if (!organization) throw AppError.badRequest('Tổ chức gửi lời mời không còn tồn tại.');
   return { invitation, organization };
 }
 
@@ -80,7 +80,7 @@ export async function createInvitation(
 ) {
   const organization = await requireOwner(userId, orgId);
   if (input.role !== 'staff') {
-    throw AppError.badRequest('Owners can only invite staff members');
+    throw AppError.badRequest('Chủ tổ chức chỉ được mời Staff.');
   }
   ensureInvitationEmailConfigured();
   const existing = await UserModel.findOne({ email: input.email }).select('platformRole');
@@ -120,7 +120,7 @@ export async function createInvitation(
   } catch (error) {
     if ((error as { code?: number }).code === 11000) {
       throw AppError.conflict(
-        'A pending invitation already exists. Revoke it before sending another.',
+        'Email này đã có lời mời đang chờ. Vui lòng thu hồi lời mời cũ trước khi gửi lại.',
       );
     }
     throw error;
@@ -178,7 +178,7 @@ export async function revokeInvitation(userId: string, orgId: string, invitation
     { $set: { status: 'revoked' } },
     { new: true },
   );
-  if (!invitation) throw AppError.conflict('Pending invitation not found');
+  if (!invitation) throw AppError.conflict('Không tìm thấy lời mời đang chờ.');
   return invitation;
 }
 
@@ -214,23 +214,10 @@ export async function removeMember(ownerId: string, orgId: string, memberId: str
     await lockSubscriptionOrganization(orgId, session);
     const membership = await findMembership(memberId, orgId, session);
     const member = membership ? await UserModel.findById(memberId).session(session) : null;
-    if (!membership || !member) throw AppError.notFound('Organization member not found');
+    if (!membership || !member) throw AppError.notFound('Không tìm thấy thành viên trong tổ chức.');
     if (member.id === ownerId || membership.role === 'owner') {
-      throw AppError.conflict('The organization owner cannot be removed');
+      throw AppError.conflict('Không thể xóa chủ tổ chức.');
     }
-    await detachMember(orgId, membership._id, member, session);
-  });
-}
-
-/** A staff member leaves the organization on their own; the owner must delete it instead. */
-export async function leaveOrganization(userId: string, orgId: string) {
-  await mongoose.connection.transaction(async (session) => {
-    await lockSubscriptionOrganization(orgId, session);
-    const membership = await findMembership(userId, orgId, session);
-    const member = membership ? await UserModel.findById(userId).session(session) : null;
-    if (!membership || !member) throw AppError.notFound('Bạn không còn là thành viên tổ chức này.');
-    if (membership.role === 'owner')
-      throw AppError.conflict('Chủ tổ chức không thể rời tổ chức. Hãy xóa tổ chức nếu không còn sử dụng.');
     await detachMember(orgId, membership._id, member, session);
   });
 }
@@ -283,7 +270,7 @@ export async function declineReceivedInvitation(userId: string, invitationId: st
     { _id: invitationId, email: user.email, status: 'pending', expiresAt: { $gt: new Date() } },
     { $set: { status: 'declined' } },
   );
-  if (result.modifiedCount !== 1) throw AppError.badRequest('Invitation is no longer available');
+  if (result.modifiedCount !== 1) throw AppError.badRequest('Lời mời không còn hiệu lực.');
 }
 
 export async function acceptInvitation(userId: string, token?: string, invitationId?: string) {
@@ -299,7 +286,7 @@ export async function acceptInvitation(userId: string, token?: string, invitatio
         }).session(session)
       : (await getPendingInvitation(token ?? '', user.email, session)).invitation;
     if (!invitation || invitation.role !== 'staff')
-      throw AppError.badRequest('Invitation is no longer available');
+      throw AppError.badRequest('Lời mời không còn hiệu lực.');
     await assertCanJoinOrganization(user, invitation.orgId.toString(), session);
     // Writing the organization serializes acceptance against organization deletion.
     const organization = await OrganizationModel.findOneAndUpdate(
@@ -307,7 +294,7 @@ export async function acceptInvitation(userId: string, token?: string, invitatio
       { $inc: { __v: 1 } },
       { session, new: true },
     );
-    if (!organization) throw AppError.conflict('Organization no longer exists');
+    if (!organization) throw AppError.conflict('Tổ chức không còn tồn tại.');
     await assertMemberCapacity(invitation.orgId.toString(), session);
     const consumed = await OrganizationInvitationModel.updateOne(
       {
@@ -318,7 +305,7 @@ export async function acceptInvitation(userId: string, token?: string, invitatio
       { $set: { status: 'accepted', acceptedBy: user._id, acceptedAt: new Date() } },
       { session },
     );
-    if (consumed.modifiedCount !== 1) throw AppError.conflict('Invitation is no longer available');
+    if (consumed.modifiedCount !== 1) throw AppError.conflict('Lời mời không còn hiệu lực.');
     try {
       await MembershipModel.create(
         [
@@ -333,7 +320,7 @@ export async function acceptInvitation(userId: string, token?: string, invitatio
       );
     } catch (error) {
       if ((error as { code?: number }).code === 11000) {
-        throw AppError.conflict('You already belong to an organization');
+        throw AppError.conflict('Bạn đã thuộc một tổ chức.');
       }
       throw error;
     }

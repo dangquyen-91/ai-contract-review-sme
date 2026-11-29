@@ -155,7 +155,7 @@ test.each(['manager', 'expert', 'user'])('a %s cannot use the admin operations',
   for (const path of ['/admin/ai-jobs', '/admin/ai-jobs/overview', '/admin/audit-log']) {
     const response = await call('get', path, someone);
     expect(response.status).toBe(403);
-    expect(errorOf(response)).toBe('Requires role: administrator');
+    expect(errorOf(response)).toBe('Bạn không có quyền thực hiện thao tác này.');
   }
 });
 

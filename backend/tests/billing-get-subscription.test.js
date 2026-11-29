@@ -123,11 +123,11 @@ test('UTCID12: the subscription of another organization is forbidden', async () 
 test('UTCID13: an invalid organization ID is rejected', async () => {
   const response = await get('abc', (await business()).owner);
   expect(response.status).toBe(400);
-  expect(errorOf(response)).toBe('Invalid organization id');
+  expect(errorOf(response)).toBe('Mã tổ chức không hợp lệ.');
 });
 
 test('UTCID14: a request without a token is rejected', async () => {
   const response = await get((await business()).id);
   expect(response.status).toBe(401);
-  expect(errorOf(response)).toBe('Missing bearer token');
+  expect(errorOf(response)).toBe('Vui lòng đăng nhập để tiếp tục.');
 });

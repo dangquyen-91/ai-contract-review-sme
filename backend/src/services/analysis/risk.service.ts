@@ -147,7 +147,7 @@ export async function listRiskFindings(
 ) {
   const contract = await ContractModel.findOne({ _id: contractId, orgId });
   if (!contract) {
-    throw AppError.notFound('Contract not found');
+    throw AppError.notFound('Không tìm thấy hợp đồng.');
   }
   const scope = await resolveResultReview(contractId, versionId, reviewId);
   if (!scope.reviewId) return [];
@@ -162,7 +162,7 @@ export async function listReviewFindings(reviewId: string) {
 async function loadFindingOfCurrentVersion(orgId: string, contractId: string, findingId: string) {
   const contract = await ContractModel.findOne({ _id: contractId, orgId });
   if (!contract) {
-    throw AppError.notFound('Contract not found');
+    throw AppError.notFound('Không tìm thấy hợp đồng.');
   }
   const version = await getCurrentVersion(contractId);
   const finding = await RiskFindingModel.findOne({
@@ -171,7 +171,7 @@ async function loadFindingOfCurrentVersion(orgId: string, contractId: string, fi
     contractVersionId: version._id,
   }).populate('expectedClauseTypeId');
   if (!finding) {
-    throw AppError.notFound('Risk finding not found');
+    throw AppError.notFound('Không tìm thấy vấn đề cần xem xét.');
   }
   return finding;
 }
@@ -184,7 +184,7 @@ export async function updateProposedRevision(
 ) {
   const finding = await loadFindingOfCurrentVersion(orgId, contractId, findingId);
   if (!finding.proposedRevision) {
-    throw AppError.notFound('This finding has no proposed revision');
+    throw AppError.notFound('Vấn đề này chưa có đề xuất sửa đổi.');
   }
 
   if (input.revisedText !== undefined) finding.proposedRevision.revisedText = input.revisedText;

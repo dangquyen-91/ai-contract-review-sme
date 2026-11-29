@@ -29,6 +29,6 @@ export async function sendInvitationEmail(input: {
       ].join('\n\n'),
     });
   } catch {
-    throw new AppError('Could not send invitation email. Please try again.', 502);
+    throw new AppError('Không gửi được email mời. Vui lòng thử lại.', 502);
   }
 }

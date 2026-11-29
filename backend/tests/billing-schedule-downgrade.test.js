@@ -100,7 +100,7 @@ test('UTCID12: an unknown plan code is rejected', async () => {
   const { space } = await proCompany();
   const response = await post(space, 'gold');
   expect(response.status).toBe(400);
-  expect(errorOf(response)).toMatch(/^Invalid enum value/);
+  expect(errorOf(response)).toBe('Giá trị không hợp lệ.');
   expect(await scheduledOf(space)).toBeUndefined();
 });
 
@@ -120,5 +120,5 @@ test('UTCID14: the Owner cannot act on another organization', async () => {
 
 test('UTCID15: a request without a token is rejected', async () => {
   const { space } = await proCompany();
-  await expectRejected(space, await post(space, 'business_starter', null), 401, 'Missing bearer token');
+  await expectRejected(space, await post(space, 'business_starter', null), 401, 'Vui lòng đăng nhập để tiếp tục.');
 });

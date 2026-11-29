@@ -2,7 +2,7 @@
 const { DAY, start, stop, ownerWithCompany, seedInvitation, call, errorOf, OrganizationModel, OrganizationInvitationModel } = require('./helpers/invitations');
 
 const preview = (body) => call('post', '/invitations/preview', null, body);
-const UNUSABLE = 'Invitation is invalid, expired, revoked or already used';
+const UNUSABLE = 'Lời mời không hợp lệ, đã hết hạn, đã bị thu hồi hoặc đã được sử dụng.';
 let company, owner;
 
 beforeAll(async () => {
@@ -47,7 +47,7 @@ test('UTCID06: an invitation of a deleted organization is rejected', async () =>
   await OrganizationModel.deleteOne({ _id: gone.company._id });
   const response = await preview({ token });
   expect(response.status).toBe(400);
-  expect(errorOf(response)).toBe('The invited organization no longer exists');
+  expect(errorOf(response)).toBe('Tổ chức gửi lời mời không còn tồn tại.');
 });
 
 test('UTCID07: an old invitation with a role other than Staff is rejected', async () => {
@@ -62,11 +62,11 @@ test('UTCID07: an old invitation with a role other than Staff is rejected', asyn
 test('UTCID08: a 63-character token is rejected', async () => {
   const response = await preview({ token: 'a'.repeat(63) });
   expect(response.status).toBe(400);
-  expect(errorOf(response)).toBe('Invalid invitation token');
+  expect(errorOf(response)).toBe('Liên kết lời mời không hợp lệ.');
 });
 
 test('UTCID09: a missing token is rejected', async () => {
   const response = await preview({});
   expect(response.status).toBe(400);
-  expect(errorOf(response)).toBe('Required');
+  expect(errorOf(response)).toBe('Thiếu thông tin bắt buộc.');
 });

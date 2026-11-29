@@ -89,5 +89,5 @@ test('UTCID09: the Owner of another organization cannot cancel', async () => {
 
 test('UTCID10: a request without a token is rejected', async () => {
   const space = await scheduledCompany();
-  await expectKept(space, await cancel(space, null), 401, 'Missing bearer token');
+  await expectKept(space, await cancel(space, null), 401, 'Vui lòng đăng nhập để tiếp tục.');
 });

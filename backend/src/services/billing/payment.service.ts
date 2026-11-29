@@ -523,7 +523,7 @@ export async function receivePaymentWebhook(body: Webhook) {
     data.amount <= 0 ||
     (order.paymentLinkId && data.paymentLinkId !== order.paymentLinkId)
   ) {
-    throw AppError.badRequest('Webhook does not match the stored purchase');
+    throw AppError.badRequest('Dữ liệu webhook không khớp với đơn hàng.');
   }
   if (order.fulfilledAt) return;
   // Reconcile total paid from payOS; webhook amount can be a partial transfer.
