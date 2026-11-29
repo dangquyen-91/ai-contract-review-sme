@@ -133,14 +133,14 @@ const usageRunSchema = new Schema(
     periodId: {
       type: Schema.Types.ObjectId,
       ref: 'SubscriptionPeriod',
-      required: function (this: { reviewPurchaseId?: unknown }) {
-        return !this.reviewPurchaseId;
+      required: function (this: { chargedToContract?: boolean }) {
+        return !this.chargedToContract;
       },
     },
-    reviewPurchaseId: { type: Schema.Types.ObjectId, ref: 'ContractReviewPurchase' },
+    chargedToContract: { type: Boolean },
     kind: { type: String, enum: ['analysis', 'chat', 'drafting'], required: true },
     units: { type: Number, default: 1, min: 1, required: true },
-    // Part of a paid review's units taken from the plan quota (reviewPurchaseId + periodId).
+    // Part of a paid review's units taken from the plan quota (chargedToContract + periodId).
     planUnits: { type: Number, default: 0, min: 0 },
     pageCount: { type: Number, min: 1 },
     versionId: { type: Schema.Types.ObjectId, ref: 'ContractVersion' },

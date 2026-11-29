@@ -4,7 +4,6 @@ import { AppError } from '../../errors/AppError';
 import { ChatMessageModel } from '../../models/chatMessage.model';
 import { ContractModel } from '../../models/contract.model';
 import { ContractDraftModel } from '../../models/contractDraft.model';
-import { ContractReviewPurchaseModel } from '../../models/contractReviewPurchase.model';
 import { ContractVersionModel } from '../../models/contractVersion.model';
 import { PaymentModel } from '../../models/payment.model';
 import { ReviewModel } from '../../models/review.model';
@@ -18,7 +17,7 @@ const reviewRunning = () =>
 async function assertVersionMovable(versionId: Types.ObjectId, session: ClientSession) {
   const [review, purchase, payment, chat, usage] = await Promise.all([
     ReviewModel.exists({ versionId }).session(session),
-    ContractReviewPurchaseModel.exists({ versionId }).session(session),
+    ContractModel.exists({ 'paidReview.versionId': versionId }).session(session),
     PaymentModel.exists({ versionId }).session(session),
     ChatMessageModel.exists({ contractVersionId: versionId }).session(session),
     UsageRunModel.exists({ versionId }).session(session),

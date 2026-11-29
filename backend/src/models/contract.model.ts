@@ -49,6 +49,31 @@ const classificationSchema = new Schema(
   { _id: false },
 );
 
+export const PAID_REVIEW_STATUSES = ['available', 'reserved', 'consumed'] as const;
+export type PaidReviewStatus = (typeof PAID_REVIEW_STATUSES)[number];
+
+const paidReviewSchema = new Schema(
+  {
+    versionId: { type: Types.ObjectId, ref: 'ContractVersion', required: true },
+    pageCount: { type: Number, required: true },
+    units: { type: Number, required: true },
+    amount: { type: Number, required: true },
+    status: { type: String, enum: PAID_REVIEW_STATUSES, default: 'available', required: true },
+    runId: { type: Types.ObjectId, ref: 'UsageRun' },
+    orderCodes: { type: [Number], required: true },
+  },
+  { _id: false },
+);
+
+const reviewChatSchema = new Schema(
+  {
+    allowance: { type: Number, default: 0, min: 0 },
+    used: { type: Number, default: 0, min: 0 },
+    reserved: { type: Number, default: 0, min: 0 },
+  },
+  { _id: false },
+);
+
 const contractSchema = new Schema(
   {
     ownerType: { type: String, enum: OWNER_TYPES, required: true, index: true },
@@ -60,6 +85,8 @@ const contractSchema = new Schema(
     industry: { type: String, index: true },
     status: { type: String, enum: CONTRACT_STATUSES, default: 'uploaded', index: true },
     classification: { type: classificationSchema, default: undefined },
+    paidReview: { type: paidReviewSchema, default: undefined, select: false },
+    reviewChat: { type: reviewChatSchema, default: undefined, select: false },
   },
   { timestamps: true },
 );

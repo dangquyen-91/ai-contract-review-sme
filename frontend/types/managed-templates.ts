@@ -20,7 +20,6 @@ export type ManagedTemplateSummary = {
 export type ManagedTemplate = ManagedTemplateSummary & {
   definition: TemplateDefinition;
   publishedDefinition: TemplateDefinition | null;
-  versions: { version: number; publishedAt: string }[];
 };
 export type ManagedTemplateList = {
   items: ManagedTemplateSummary[];

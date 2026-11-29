@@ -59,7 +59,6 @@ export function ManagedTemplateEditor(props: Props) {
     { key: "fields", label: `Ô thông tin (${definition.fields.length})` },
     { key: "sections", label: `Điều khoản (${definition.sections.length})` },
     { key: "published", label: "Bản đang phát hành" },
-    { key: "history", label: "Lịch sử phiên bản" },
     // Wide screens show the preview beside the editor instead.
     { key: "preview", label: "Xem trước", narrowOnly: true },
   ];
@@ -288,38 +287,6 @@ export function ManagedTemplateEditor(props: Props) {
                   )}
                 </>
               )}
-            </section>
-          )}
-          {tab === "history" && (
-            <section className="rounded-2xl border border-slate-200 bg-white p-6">
-              <h2 className="mb-4 text-lg font-semibold">
-                Các phiên bản đã phát hành
-              </h2>
-              {selected.versions.length ? (
-                <ul className="divide-y">
-                  {selected.versions.map((version) => (
-                    <li
-                      key={version.version}
-                      className="flex justify-between gap-4 py-3 text-sm"
-                    >
-                      <span>Phiên bản {version.version}</span>
-                      <span className="text-slate-500">
-                        {new Date(version.publishedAt).toLocaleString("vi-VN")}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="text-sm text-slate-500">
-                  {selected.publishedVersion
-                    ? `Mẫu nền phiên bản ${selected.publishedVersion}. Lịch sử thay đổi được ghi khi phát hành tiếp theo.`
-                    : "Chưa có phiên bản phát hành."}
-                </p>
-              )}
-              <p className="mt-4 text-xs leading-6 text-slate-500">
-                Hợp đồng đã tạo luôn giữ nội dung và phiên bản tại thời điểm mở
-                mẫu.
-              </p>
             </section>
           )}
         </div>

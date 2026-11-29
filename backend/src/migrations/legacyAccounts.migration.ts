@@ -14,7 +14,6 @@ import { ReviewModel } from '../models/review.model';
 import { ExpertReviewModel } from '../models/expertReview.model';
 import { ExpertActionModel } from '../models/expertAction.model';
 import { PaymentModel } from '../models/payment.model';
-import { ContractReviewPurchaseModel } from '../models/contractReviewPurchase.model';
 import {
   SubscriptionModel,
   SubscriptionPeriodModel,
@@ -67,7 +66,6 @@ const PERSONAL_SCOPED = [
   PaymentModel,
   SubscriptionPeriodModel,
   UsageRunModel,
-  ContractReviewPurchaseModel,
 ].map((model) => model.collection);
 // Personal drafts and their assistant proposals are stored without an orgId.
 const PERSONAL_UNSCOPED = [ContractDraftModel, DraftAssistantProposalModel].map(

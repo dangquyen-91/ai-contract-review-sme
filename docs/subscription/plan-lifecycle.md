@@ -24,4 +24,4 @@ Kỳ đã trả trước khi áp dụng quy tắc này (có thể nhiều kỳ c
 
 ## Rà soát dùng lẫn lượt gói và phần trả thêm
 
-Khi lượt gói không đủ cho một hợp đồng (tài khoản cá nhân), báo giá tính `planUnits` (lượt gói còn lại sẽ dùng), `paidUnits` (lượt đã trả trước cho hợp đồng) và `shortfallUnits`; chỉ thu `shortfallUnits × đơn giá`. Lần rà soát giữ cả hai nguồn (`UsageRun.planUnits` cùng `reviewPurchaseId`); thành công thì trừ cả hai, lỗi/hủy/hết thời gian thì hoàn cả hai. Nếu lượt gói bị dùng ở nơi khác trước khi rà soát, báo giá cho trả thêm phần thiếu mới thay vì bị kẹt.
+Khi lượt gói không đủ cho một hợp đồng (tài khoản cá nhân), báo giá tính `planUnits` (lượt gói còn lại sẽ dùng), `paidUnits` (lượt đã trả trước cho hợp đồng) và `shortfallUnits`; chỉ thu `shortfallUnits × đơn giá`. Lần rà soát giữ cả hai nguồn (`UsageRun.planUnits` cùng `chargedToContract`); thành công thì trừ cả hai, lỗi/hủy/hết thời gian thì hoàn cả hai. Nếu lượt gói bị dùng ở nơi khác trước khi rà soát, báo giá cho trả thêm phần thiếu mới thay vì bị kẹt.

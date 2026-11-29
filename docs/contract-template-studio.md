@@ -5,7 +5,7 @@
 Manager vào **Mẫu hợp đồng** tại `/management/contract-templates` để tạo mẫu từ một trong sáu loại được hỗ trợ, chỉnh tên, mô tả, căn cứ luật, ô điền và điều khoản. Một loại có thể có nhiều mẫu. Phạm vi vẫn là bốn loại doanh nghiệp và ba loại cá nhân (cùng dùng loại lao động).
 
 - Mẫu nền trong code khởi tạo danh mục DB lần đầu. Sau đó danh mục tạo hợp đồng đọc bản đã phát hành trong `ManagedTemplate`; khởi động lại không ghi đè bản Manager sửa hoặc khôi phục mẫu đã ngừng.
-- **Lưu nháp** giữ bản sửa riêng, không đổi nội dung đang cung cấp cho người dùng. **Phát hành** tạo phiên bản và lưu bản chụp trong `ManagedTemplateVersion` bằng transaction.
+- **Lưu nháp** giữ bản sửa riêng, không đổi nội dung đang cung cấp cho người dùng. **Phát hành** tăng số phiên bản và ghi bản chụp vào `publishedJson` của chính `ManagedTemplate`; không lưu lịch sử các bản đã phát hành trước.
 - Các ô nền bắt buộc, kiểu dữ liệu và giá trị nghiệp vụ được bảo vệ. Ô bổ sung phải được chèn vào điều khoản. Giá trị mặc định và cấu trúc hiển thị được kiểm tra trước khi lưu/phát hành.
 - Các thao tác sửa, phát hành, ngừng, xóa đều kiểm tra `revision`, tránh ghi đè thay đổi từ phiên làm việc khác. Khi xung đột có thể tải lại mẫu để lấy bản mới.
 - Chỉ mẫu chưa từng phát hành mới được xóa. Mẫu đã phát hành có thể ngừng sử dụng hoặc phát hành lại thành phiên bản mới. Hợp đồng đã tạo giữ nguyên bản chụp mẫu, kể cả khi mẫu nguồn đã ngừng.

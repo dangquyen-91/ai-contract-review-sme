@@ -16,7 +16,7 @@ import { REVIEW_PAGES_PER_UNIT } from './reviewCost';
 import { env } from '../../config/env';
 import { addSubscriptionMonth, vietnamCalendarMonth } from '../../utils/subscriptionPeriods';
 import { findBillingAccount } from './billingAccount.service';
-import { ContractReviewPurchaseModel } from '../../models/contractReviewPurchase.model';
+import { settleContractCharge } from './contractCharge';
 import { PaymentModel } from '../../models/payment.model';
 
 export const DEFAULT_PLANS = [
@@ -234,30 +234,8 @@ export async function resolveSubscription(orgId: string, session: ClientSession,
     leaseExpiresAt: { $lte: now },
   }).session(session);
   for (const run of expiredRuns) {
-    if (run.reviewPurchaseId && run.kind === 'chat')
-      await ContractReviewPurchaseModel.updateOne(
-        { _id: run.reviewPurchaseId },
-        { $inc: { chatReserved: -(run.units ?? 1) } },
-        { session },
-      );
-    else if (run.reviewPurchaseId) {
-      // Plan units that topped up the paid review are released too.
-      if (run.planUnits && run.periodId)
-        await SubscriptionPeriodModel.updateOne(
-          { _id: run.periodId },
-          { $inc: { analysisReserved: -run.planUnits } },
-          { session },
-        );
-      await ContractReviewPurchaseModel.updateOne(
-        {
-          _id: run.reviewPurchaseId,
-          status: 'reserved',
-          runId: run._id,
-        },
-        { $set: { status: 'available' }, $unset: { runId: '' } },
-        { session },
-      );
-    } else
+    if (run.chargedToContract) await settleContractCharge(run, false, session);
+    else
       await SubscriptionPeriodModel.updateOne(
         { _id: run.periodId },
         { $inc: { [`${run.kind}Reserved`]: -(run.units ?? 1) } },

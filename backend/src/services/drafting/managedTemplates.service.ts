@@ -1,9 +1,6 @@
 import mongoose from 'mongoose';
 import { AppError } from '../../errors/AppError';
-import {
-  ManagedTemplateModel,
-  ManagedTemplateVersionModel,
-} from '../../models/managedTemplate.model';
+import { ManagedTemplateModel } from '../../models/managedTemplate.model';
 import { CONTRACT_TEMPLATES, getTemplate, type ContractTemplate } from './templates';
 import { withGroups } from './templateFields';
 import { accountTemplate, assertTemplateScope } from './templatePolicy';
@@ -88,11 +85,7 @@ export async function listManagedTemplates(page: number, q: string) {
 export async function getManagedTemplate(id: string) {
   const record = await ManagedTemplateModel.findById(id);
   if (!record) throw AppError.notFound('Không tìm thấy mẫu hợp đồng.');
-  const versions = await ManagedTemplateVersionModel.find({ templateId: id })
-    .sort({ version: -1 })
-    .select('version publishedAt publishedBy')
-    .lean();
-  return { ...view(record), versions };
+  return view(record);
 }
 export async function createManagedTemplate(
   userId: string,
@@ -186,22 +179,6 @@ export async function publishManagedTemplate(userId: string, id: string, revisio
     // Re-validate the structured definition; contract drafts retain their own immutable snapshot.
     const version = Math.max(record.publishedVersion + 1, getTemplate(definition.code).version);
     const snapshot = JSON.stringify({ ...definition, version });
-    if (record.publishedJson)
-      await ManagedTemplateVersionModel.updateOne(
-        { templateId: id, version: record.publishedVersion },
-        {
-          $setOnInsert: {
-            templateId: id,
-            version: record.publishedVersion,
-            definitionJson: record.publishedJson,
-          },
-        },
-        { upsert: true, session },
-      );
-    await ManagedTemplateVersionModel.create(
-      [{ templateId: id, version, definitionJson: snapshot, publishedBy: userId }],
-      { session },
-    );
     record.publishedVersion = version;
     record.publishedJson = snapshot;
     record.draftJson = snapshot;
