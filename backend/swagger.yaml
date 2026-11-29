@@ -4498,6 +4498,7 @@ paths:
     get:
       tags: [Contracts]
       summary: List the chat history of a version (current by default), oldest first. New messages always go to the current version.
+      description: Assistant messages hide the personal data covered by the contract profile's redactionPolicy with the same partial masking as `GET /contracts/{id}/text?redacted=true&redactionMode=partial` (for example "Cá nhân 1", "•••• ••• 678"), including messages saved before this rule. User messages are returned as typed.
       parameters:
         - $ref: '#/components/parameters/VersionIdQuery'
       responses:
@@ -4520,7 +4521,7 @@ paths:
       summary: Ask a follow-up question about the contract
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
-      description: Requires clauses to be segmented. The answer is grounded in the contract's clauses, summary, risk findings (with their legal basis) and analysisFocus, the last 10 chat messages, and up to 4 legal excerpts found for the question in the legal knowledge base. The legal search runs after the chat credit is reserved. Both the question and the answer are saved. Rate-limited (AI cost control).
+      description: Requires clauses to be segmented. The answer is grounded in the contract's clauses, summary, risk findings (with their legal basis) and analysisFocus, the last 10 chat messages, and up to 4 legal excerpts found for the question in the legal knowledge base. The legal search runs after the chat credit is reserved. Both the question and the answer are saved. The answer never reveals the personal data covered by the contract profile's redactionPolicy. It is returned with partial masking (names as "Cá nhân 1", phones keep their last 3 digits, accounts their last 4, IDs and birth dates fully hidden) and saved with placeholders such as `[PERSON_1]`. Rate-limited (AI cost control).
       requestBody:
         required: true
         content:
@@ -4568,7 +4569,7 @@ paths:
         - $ref: '#/components/parameters/IdempotencyKey'
       description: |
         Use `fetch` (not `EventSource`). Events:
-        - `token` `{ "text": string }` - next chunk of the answer
+        - `token` `{ "text": string }` - next chunk of the answer, with personal data already masked as in POST /chat
         - `done` `{ reply, legalSources, legalRetrievalStatus, legalScope, runId, replayed }` (see ChatReply) - the exchange is saved and chat quota finalized
         - `error` `{ "status": number, "message": string }`
         A `: ping` comment line is sent every 15s to keep proxies from closing an idle connection - SSE clients must ignore lines starting with `:`. Closing the connection cancels the LLM call; if the answer had already finished generating, it is still saved.
