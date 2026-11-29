@@ -14,14 +14,27 @@ const demoId = (key: string) =>
   );
 
 export const DEMO_ORGANIZATION_ID = demoId('organization');
+// `key` fixes the account ID; the original six use their role so existing IDs never change.
+// `joinable` accounts start as personal users for the organization demo: they create or
+// join an organization through the app, so reruns leave their membership alone.
 export const DEMO_ACCOUNTS = [
-  { role: 'administrator', email: 'admin@demo.lawscan.test', name: 'Demo Administrator' },
-  { role: 'owner', email: 'owner@demo.lawscan.test', name: 'Demo Owner' },
-  { role: 'staff', email: 'staff@demo.lawscan.test', name: 'Demo Staff' },
-  { role: 'expert', email: 'expert@demo.lawscan.test', name: 'Demo Expert' },
-  { role: 'manager', email: 'manager@demo.lawscan.test', name: 'Demo Manager' },
-  { role: 'user', email: 'user@demo.lawscan.test', name: 'Demo User' },
-] as const satisfies ReadonlyArray<{ role: RoleCode; email: string; name: string }>;
+  { key: 'administrator', role: 'administrator', email: 'admin@demo.lawscan.test', name: 'Demo Administrator', joinable: false },
+  { key: 'owner', role: 'owner', email: 'owner@demo.lawscan.test', name: 'Demo Owner', joinable: false },
+  { key: 'staff', role: 'staff', email: 'staff@demo.lawscan.test', name: 'Demo Staff', joinable: false },
+  { key: 'expert', role: 'expert', email: 'expert@demo.lawscan.test', name: 'Demo Expert', joinable: false },
+  { key: 'manager', role: 'manager', email: 'manager@demo.lawscan.test', name: 'Demo Manager', joinable: false },
+  { key: 'user', role: 'user', email: 'user@demo.lawscan.test', name: 'Demo User', joinable: false },
+  { key: 'founder', role: 'user', email: 'founder@demo.lawscan.test', name: 'Demo Founder', joinable: true },
+  { key: 'invitee', role: 'user', email: 'invitee@demo.lawscan.test', name: 'Demo Invitee', joinable: true },
+  { key: 'founder2', role: 'user', email: 'founder2@demo.lawscan.test', name: 'Demo Founder 2', joinable: true },
+  { key: 'invitee2', role: 'user', email: 'invitee2@demo.lawscan.test', name: 'Demo Invitee 2', joinable: true },
+] as const satisfies ReadonlyArray<{
+  key: string;
+  role: RoleCode;
+  email: string;
+  name: string;
+  joinable: boolean;
+}>;
 
 export async function seedDemoAccounts(password: string) {
   registerSchema.shape.password.parse(password);
@@ -47,7 +60,7 @@ export async function seedDemoAccounts(password: string) {
 
     const accounts = [];
     for (const definition of DEMO_ACCOUNTS) {
-      const userId = demoId(definition.role);
+      const userId = demoId(definition.key);
       let user = await UserModel.findOne({
         $or: [{ _id: userId }, { email: definition.email }],
       }).session(session);
@@ -88,7 +101,9 @@ export async function seedDemoAccounts(password: string) {
         );
       }
       const membership = await MembershipModel.findOne({ userId }).session(session);
-      if (definition.role === 'owner' || definition.role === 'staff') {
+      if (definition.joinable) {
+        // Joinable accounts get their membership through the app during the demo.
+      } else if (definition.role === 'owner' || definition.role === 'staff') {
         if (
           membership &&
           (!membership.orgId.equals(DEMO_ORGANIZATION_ID) || membership.role !== definition.role)
