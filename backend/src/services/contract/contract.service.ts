@@ -32,7 +32,6 @@ import { redactionPolicyFor } from './redactionPolicy.service';
 import { createRedactor, SensitiveDataType } from '../ai/redaction.service';
 import { DOCX_MIME, redactDocx } from './docxRedaction.service';
 import { reviewCost } from '../billing/reviewCost';
-import { ContractReviewPurchaseModel } from '../../models/contractReviewPurchase.model';
 import { PaymentModel } from '../../models/payment.model';
 import { lockSubscriptionOrganization } from '../billing/subscription.service';
 import { contractDisplayNames } from './contractDisplayNames';
@@ -358,7 +357,7 @@ export async function listContracts(
       },
     },
     { $set: { latestReviewId: { $ifNull: [{ $arrayElemAt: ['$_latestReview._id', 0] }, null] }, expertVerification: { $ifNull: [{ $arrayElemAt: ['$_verification', 0] }, null] } } },
-    { $project: { _latestReview: 0, _verification: 0 } },
+    { $project: { _latestReview: 0, _verification: 0, paidReview: 0, reviewChat: 0 } },
   ];
 
   if (query.verificationStatus) {
@@ -403,23 +402,19 @@ export async function listContracts(
 }
 
 export async function getContractById(orgId: string, id: string) {
-  const contract = await ContractModel.findOne({ _id: id, orgId });
+  const contract = await ContractModel.findOne({ _id: id, orgId }).select('+paidReview');
   if (!contract) {
     throw AppError.notFound('Contract not found');
   }
   const currentVersion = await getCurrentVersion(id);
-  const purchase = await ContractReviewPurchaseModel.findOne({
-    orgId,
-    contractId: id,
-    versionId: currentVersion.id,
-  }).select('status');
+  const { paidReview, ...fields } = contract.toObject();
   return contractDisplayNames({
-    ...contract.toObject(),
+    ...fields,
     currentVersion: currentVersion.toObject(),
     reviewBilling: {
       ...reviewCost(currentVersion),
       versionId: currentVersion.id,
-      purchaseStatus: purchase?.status ?? null,
+      purchaseStatus: String(paidReview?.versionId) === currentVersion.id ? paidReview!.status : null,
     },
   });
 }
@@ -431,10 +426,10 @@ async function assertContractDeletable(
 ) {
   if (
     (await PaymentModel.exists({ orgId, contractId, isOpen: true }).session(session)) ||
-    (await ContractReviewPurchaseModel.exists({
+    (await ContractModel.exists({
+      _id: contractId,
       orgId,
-      contractId,
-      status: { $in: ['available', 'reserved'] },
+      'paidReview.status': { $in: ['available', 'reserved'] },
     }).session(session))
   )
     throw AppError.conflict(

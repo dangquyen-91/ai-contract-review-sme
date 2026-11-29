@@ -31,12 +31,6 @@ erDiagram
     PAYMENT |o--o| SUB_PERIOD : ""
     CONTRACT |o--o{ PAYMENT : ""
     CONTRACT_VER |o--o{ PAYMENT : ""
-    PAYMENT ||--o| REVIEW_PURCHASE : ""
-    ORGANIZATION ||--o{ REVIEW_PURCHASE : ""
-    USER ||--o{ REVIEW_PURCHASE : ""
-    CONTRACT ||--o{ REVIEW_PURCHASE : ""
-    CONTRACT_VER ||--o{ REVIEW_PURCHASE : ""
-    REVIEW_PURCHASE |o--o| USAGE_RUN : ""
     SUB_PERIOD |o--o{ USAGE_RUN : ""
     ORGANIZATION ||--o{ USAGE_RUN : ""
     USER ||--o{ USAGE_RUN : ""
@@ -200,7 +194,8 @@ erDiagram
         ObjectId versionId FK
         ObjectId draftId FK
         ObjectId periodId FK
-        ObjectId reviewPurchaseId FK
+        Boolean chargedToContract
+        Number planUnits
         String kind
         Number units
         Number pageCount
@@ -223,6 +218,7 @@ erDiagram
         ObjectId versionId FK
         Number pageCount
         Number reviewUnits
+        Boolean topsUpPaidReview
         Number unitPrice
         String action
         Number amount
@@ -240,20 +236,6 @@ erDiagram
         String providerError
     }
 
-    REVIEW_PURCHASE {
-        ObjectId _id PK
-        ObjectId orgId FK
-        ObjectId userId FK
-        ObjectId contractId FK
-        ObjectId versionId FK
-        Number orderCode FK, UK
-        Number pageCount
-        Number units
-        Number amount
-        String status
-        ObjectId runId FK
-    }
-
     CONTRACT {
         ObjectId _id PK
         String ownerType
@@ -265,6 +247,8 @@ erDiagram
         String industry FK
         String status
         Classification classification "embedded"
+        PaidReview paidReview "embedded"
+        ReviewChat reviewChat "embedded"
     }
 
     CONTRACT_VER {
@@ -630,7 +614,6 @@ erDiagram
 | SUB_PERIOD | SubscriptionPeriod | Plans & Payments | Implemented | A usage period with limits and usage counters |
 | USAGE_RUN | UsageRun | Plans & Payments | Implemented | One reservation/charge of analysis, chat or drafting credits |
 | PAYMENT | Payment | Plans & Payments | Implemented | Payment order via PayOS, for a plan or for reviewing one contract version |
-| REVIEW_PURCHASE | ContractReviewPurchase | Plans & Payments | Implemented | Paid review of one contract version by a personal account, used by one analysis run |
 | CONTRACT | Contract | Contracts & Analysis | Implemented | Contract uploaded by a user |
 | CONTRACT_VER | ContractVersion | Contracts & Analysis | Implemented | One version of a contract file and its processing results |
 | CLAUSE | Clause | Contracts & Analysis | Implemented | Clause segmented from the contract text by one review |
@@ -658,21 +641,21 @@ erDiagram
 
 - **Types follow the mongoose models:** every entity is a MongoDB collection keyed by `ObjectId _id`; field names are the camelCase names used in code; `Number` covers both integers and decimals (VND amounts are whole numbers); `Mixed` is free-form data. A type marked `"embedded"` (e.g. `LegalBasis[]`, `ReviewResult`) is a sub-document stored inside the parent, not a separate collection.
 - **Every entity has `createdAt` / `updatedAt` timestamps** — not repeated in each entity.
-- **Links matched by code, not by `ObjectId`:** `CONTRACT.type` matches `CT_PROFILE.code` or one of its aliases; `CONTRACT.industry` and `ORGANIZATION.industry` match `INDUSTRY.code`; `CT_PROFILE` points to `LEGAL_SOURCE` and `CLAUSE_TYPE` via code lists; `PAYMENT.planCode`, `SUBSCRIPTION.scheduledDowngrade.planCode` and `SUB_PERIOD.plan.code` match `PLAN.code`; `USER.platformRole` and `MEMBERSHIP.role` match `ROLE.code`; `REVIEW_PURCHASE.orderCode` matches `PAYMENT.orderCode`. These fields are marked `FK` but hold a `String` (or `Number`) code. Changing a code in a catalog entity breaks these links.
+- **Links matched by code, not by `ObjectId`:** `CONTRACT.type` matches `CT_PROFILE.code` or one of its aliases; `CONTRACT.industry` and `ORGANIZATION.industry` match `INDUSTRY.code`; `CT_PROFILE` points to `LEGAL_SOURCE` and `CLAUSE_TYPE` via code lists; `PAYMENT.planCode`, `SUBSCRIPTION.scheduledDowngrade.planCode` and `SUB_PERIOD.plan.code` match `PLAN.code`; `USER.platformRole` and `MEMBERSHIP.role` match `ROLE.code`; `CONTRACT.paidReview.orderCodes` match `PAYMENT.orderCode`. These fields are marked `FK` but hold a `String` (or `Number`) code. Changing a code in a catalog entity breaks these links.
 - **SUB_PERIOD snapshots the full plan details** (`plan`: code, price, limits) at grant time — changing price/limits on PLAN does not affect running periods.
 - **N:N relationships drawn without a junction table:** `CT_PROFILE` with `LEGAL_SOURCE` / `CLAUSE_TYPE` is stored as code lists inside `CT_PROFILE`; `RISK_FINDING` with `LEGAL_CHUNK` is stored as `legalKnowledgeChunkIds` inside each `RISK_FINDING.legalBasis` item; `CONTRACT_DRAFT` with `LEGAL_SOURCE` is stored as `legalSourceIds`. Only `RISK_CITATION` is a real link entity, with an extra relevance score.
-- **Embedded sub-documents:** extraction progress/quality, redaction summary and key terms on `CONTRACT_VER`; automatic classification on `CONTRACT`; legal basis, proposed revision and latest expert decision (`verification`) on `RISK_FINDING`; finding snapshots (`before`/`after`) on `EXPERT_ACTION`; legal coverage snapshot on `CONTRACT_VER` and `REVIEW.result`; stage statuses and result snapshot on `REVIEW`; cited legal sources on `CHAT_MESSAGE`; origin (publisher, URL) on `LEGAL_SOURCE`, `RISK_CITATION` and `CHAT_MESSAGE.legalSources`; coverage, ingestion progress, uploaded parts (with cleanup, extraction and cross-check results) and replaced parts on `LEGAL_SOURCE`; address details on `ORGANIZATION`; parent headings on `LEGAL_CHUNK`; parties and industry rules on `CT_PROFILE`; scheduled downgrade on `SUBSCRIPTION`; plan snapshot on `SUB_PERIOD`.
+- **Embedded sub-documents:** extraction progress/quality, redaction summary and key terms on `CONTRACT_VER`; automatic classification, the paid review (`paidReview`) and its included chat counters (`reviewChat`) on `CONTRACT`; legal basis, proposed revision and latest expert decision (`verification`) on `RISK_FINDING`; finding snapshots (`before`/`after`) on `EXPERT_ACTION`; legal coverage snapshot on `CONTRACT_VER` and `REVIEW.result`; stage statuses and result snapshot on `REVIEW`; cited legal sources on `CHAT_MESSAGE`; origin (publisher, URL) on `LEGAL_SOURCE`, `RISK_CITATION` and `CHAT_MESSAGE.legalSources`; coverage, ingestion progress, uploaded parts (with cleanup, extraction and cross-check results) and replaced parts on `LEGAL_SOURCE`; address details on `ORGANIZATION`; parent headings on `LEGAL_CHUNK`; parties and industry rules on `CT_PROFILE`; scheduled downgrade on `SUBSCRIPTION`; plan snapshot on `SUB_PERIOD`.
 - **`CONTRACT_VER.keyTerms[].clauseId` points to `CLAUSE`** of the same version — not drawn as a separate line to keep the diagram readable.
-- **`orgId` is repeated on CLAUSE, RISK_FINDING, REVIEW, CHAT_MESSAGE, USAGE_RUN, EXPERT_REVIEW, EXPERT_ACTION, REVIEW_PURCHASE and DRAFT_PROPOSAL** to scope data per account; the diagram only draws the main ownership relationships.
+- **`orgId` is repeated on CLAUSE, RISK_FINDING, REVIEW, CHAT_MESSAGE, USAGE_RUN, EXPERT_REVIEW, EXPERT_ACTION and DRAFT_PROPOSAL** to scope data per account; the diagram only draws the main ownership relationships.
 - **Accounts and memberships:** a user belongs to at most one organization through `MEMBERSHIP` (`userId` is unique), with role `owner` or `staff`; each organization has exactly one owner. Platform staff (administrator, manager, expert) have `USER.platformRole` and no membership. A user with neither is a personal account.
-- **`orgId` is the account scope key, not always an organization:** for a personal account, `orgId` on CONTRACT, SUBSCRIPTION, SUB_PERIOD, USAGE_RUN, PAYMENT, REVIEW_PURCHASE, REVIEW, CLAUSE, RISK_FINDING and CHAT_MESSAGE holds the user's `_id`. `CONTRACT.ownerType` and `SUBSCRIPTION.accountType` say which one it is. The diagram draws the organization line; a personal-owner line is drawn only for SUBSCRIPTION (CONTRACT is linked to USER through `uploadedBy`). CONTRACT_DRAFT and DRAFT_PROPOSAL use `orgId = null` for personal drafts.
+- **`orgId` is the account scope key, not always an organization:** for a personal account, `orgId` on CONTRACT, SUBSCRIPTION, SUB_PERIOD, USAGE_RUN, PAYMENT, REVIEW, CLAUSE, RISK_FINDING and CHAT_MESSAGE holds the user's `_id`. `CONTRACT.ownerType` and `SUBSCRIPTION.accountType` say which one it is. The diagram draws the organization line; a personal-owner line is drawn only for SUBSCRIPTION (CONTRACT is linked to USER through `uploadedBy`). CONTRACT_DRAFT and DRAFT_PROPOSAL use `orgId = null` for personal drafts.
 - **Results are stored per review:** each REVIEW writes its own CLAUSE and RISK_FINDING rows (`reviewId`), so the results of older reviews of the same version are kept.
 - **Two kinds of risk finding:** `clause_risk` is tied to one `CLAUSE`; `missing_clause` has no `CLAUSE` and points to the missing clause type (`expectedClauseTypeId`).
 - **Expert verification:** experts are LawScan platform accounts with no `orgId`; organizations and personal accounts both send requests to one shared queue, and every request records the requester's consent to share (`consentedAt`, `consentedBy`). At most 1 `EXPERT_REVIEW` per `REVIEW`; while it is `requested` or `in_progress`, the contract cannot start or retry a review, because a new review replaces the findings. `RISK_FINDING.verification` is a copy of the latest `EXPERT_ACTION` for fast reads; `EXPERT_ACTION` keeps the full history, and its `riskFindingId` may point to a finding that a remove action deleted, which is why each action keeps snapshots. When an expert finishes an attempt, one `EXPERT_WORK_RECORD` is written per `attempt`, so reopening the request never erases or replaces the previous expert's work. Rejected findings stay stored but are left out of chat context, share summaries and the overall risk level recomputed on approval.
 - **At most 1 running review per contract** (`REVIEW.activeLock`) and at most 1 reserved analysis credit per contract; **at most 1 open payment order per organization** (`PAYMENT.isOpen`); **1 subscription record per account** (`SUBSCRIPTION.orgId` is unique); **at most 1 review purchase per account and contract version**.
 - **Each REVIEW holds exactly 1 USAGE_RUN of kind analysis**; chats also go through USAGE_RUN (kind chat), but CHAT_MESSAGE does not store a link to the charged run.
 - **How credits are charged today:** an analysis run takes `units` computed from the page count of the reviewed version (`pageCount`, `versionId`) out of `SUB_PERIOD.analysisLimit`; a chat run takes 1 unit. A drafting run (kind drafting) points to CONTRACT_DRAFT through `draftId` and has no contract.
-- **Paying per contract (personal accounts only):** when the plan has too few analysis units, a personal user can pay for one contract version (PAYMENT with `purpose = contract_review`, `contractId`, `versionId`, `pageCount`, `reviewUnits`). Once paid, a REVIEW_PURCHASE is created (`available`); the next analysis run of that version uses it instead of the plan (`USAGE_RUN.reviewPurchaseId`, no `periodId`), moving it to `reserved` and then `consumed`.
+- **Paying per contract (personal accounts only):** when the plan has too few analysis units, a personal user can pay for one contract version (PAYMENT with `purpose = contract_review`, `contractId`, `versionId`, `pageCount`, `reviewUnits`). Once paid, `CONTRACT.paidReview` is set (`available`) and `CONTRACT.reviewChat.allowance` grows by the included chat questions; the next analysis run uses it instead of the plan (`USAGE_RUN.chargedToContract`, with `periodId` only for the plan units that cover the rest), moving it to `reserved` and then `consumed`. An unused paid review moves to a newer version; a longer version is topped up by an order with `topsUpPaidReview`.
 - **Contract drafting:** `CONTRACT_DRAFT.templateCode` (labor, service, sales) names a template built into the application, not a collection. `revision` goes up on every save so two editors cannot overwrite each other; `DRAFT_PROPOSAL.baseRevision` records which revision a suggestion was made against. An approved draft is published as a new CONTRACT (`contractId`). Deleting a draft only sets `deletedAt` / `deletedBy`.
 - **RISK_CITATION keeps a copy** of `citationLabel`, `sourceTitle`, `articleRef` and `chunkText`, so a citation can be shown without loading the legal chunk.
 - **OTP sessions are not collections:** email verification and password reset codes are kept in Redis with an expiry time, so they do not appear in this ERD.

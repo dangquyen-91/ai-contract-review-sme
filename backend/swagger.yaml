@@ -3781,7 +3781,7 @@ paths:
       summary: Turn a just-uploaded contract into the next version of this contract
       description: |
         Moves the only version of the source contract into this contract as version n+1 (keeping its stored file and extracted text), then deletes the source contract. Used when an upload made as a new contract is really a revised version of an existing one.
-        The source must have exactly one version that has no review, payment, review purchase, usage record or chat. The target must not be unsupported, archived or under review, and must not already hold an identical file. The target's status returns to uploaded.
+        The source must have exactly one version that has no review, payment, paid review, usage record or chat. The target must not be unsupported, archived or under review, and must not already hold an identical file. The target's status returns to uploaded.
       requestBody:
         required: true
         content:
@@ -3840,7 +3840,7 @@ paths:
       summary: Split the latest version off into a new contract
       description: |
         Used when a file was uploaded as a new version of the wrong contract. Creates a new contract of the same owner whose version 1 is this version, and queues classification for it once its text is extracted. The original contract's status is recomputed from its remaining latest version.
-        Only the latest version of a contract with at least two versions can be split off, and only while it has no review, payment, review purchase, usage record or chat.
+        Only the latest version of a contract with at least two versions can be split off, and only while it has no review, payment, paid review, usage record or chat.
       responses:
         '201':
           description: The newly created contract

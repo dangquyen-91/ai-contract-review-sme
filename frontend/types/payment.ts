@@ -39,7 +39,7 @@ export type ContractReviewQuote = {
   // Remaining plan units this review will use, and the units left to pay.
   planUnits?: number;
   shortfallUnits?: number;
-  carryPurchaseId?: string | null;
+  topsUpPaidReview?: boolean;
   contractChat?: { allowance: number; used: number; reserved: number; available: number };
 };
 

@@ -160,7 +160,7 @@ export async function createPayment(
         // Units this purchase will hold once paid: earlier paid units plus the shortfall.
         reviewUnits: reviewQuote.paidUnits + reviewQuote.shortfallUnits,
         unitPrice: reviewQuote.unitPrice,
-        ...(reviewQuote.carryPurchaseId ? { carryPurchaseId: reviewQuote.carryPurchaseId } : {}),
+        ...(reviewQuote.topsUpPaidReview ? { topsUpPaidReview: true } : {}),
       }
     : input;
   const orderCode = randomInt(1_000_000_000_000, 10_000_000_000_000);

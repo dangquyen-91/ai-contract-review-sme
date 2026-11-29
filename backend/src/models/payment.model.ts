@@ -35,8 +35,8 @@ const schema = new Schema(
     versionId: { type: Schema.Types.ObjectId, ref: 'ContractVersion' },
     pageCount: Number,
     reviewUnits: Number,
-    // Unused paid review of an earlier version that this order tops up.
-    carryPurchaseId: { type: Schema.Types.ObjectId, ref: 'ContractReviewPurchase' },
+    // The order tops up the contract's unused paid review of an earlier version.
+    topsUpPaidReview: { type: Boolean },
     unitPrice: Number,
     action: { type: String, enum: PAYMENT_ACTIONS, required: true },
     amount: { type: Number, required: true, min: 1 },
