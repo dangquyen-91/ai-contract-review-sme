@@ -12,6 +12,7 @@ import { ListContractsQuery } from '../validations/contract.validation';
 import { contractReviewQuote } from '../services/billing/contractReviewPurchase.service';
 import { findVersionMatch } from '../services/contract/versionMatch.service';
 import { attachAsVersion, detachVersion } from '../services/contract/versionTransfer.service';
+import { contractTitle, recordActivity } from '../services/audit/activity.service';
 
 export const contractReviewQuoteHandler = asyncHandler(async (req, res) => {
   const user = getContractUser(req);
@@ -33,6 +34,7 @@ export const createContractHandler = asyncHandler(async (req: Request, res: Resp
     waitForExtraction: !respondAsync,
   });
 
+  await recordActivity(req.user, 'contract.upload', { type: 'contract', id: String(contract._id), label: contract.title });
   if (respondAsync) res.set('Preference-Applied', 'respond-async');
   ok(res, contract, respondAsync ? 202 : 201);
 });
@@ -111,7 +113,9 @@ export const retryClassificationHandler = asyncHandler(async (req: Request, res:
 
 export const deleteContractHandler = asyncHandler(async (req: Request, res: Response) => {
   const user = getContractUser(req);
+  const title = await contractTitle(req.params.id);
   await contractService.deleteContract(user.orgId, req.params.id);
+  await recordActivity(req.user, 'contract.delete', { type: 'contract', id: req.params.id, label: title });
   res.status(204).send();
 });
 

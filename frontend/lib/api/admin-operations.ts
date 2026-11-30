@@ -13,8 +13,10 @@ export const adminOperationsApi = {
   },
   cancelAiJob: (id: string) =>
     apiRequest<{ id: string; status: AiJob["status"] | null }>({ url: `/admin/ai-jobs/${id}/cancel`, method: "POST" }),
-  async auditLog(page: number, limit: number, filters: AuditFilters, signal?: AbortSignal): Promise<AuditEventList> {
-    const response = await apiClient.get<Page<AuditEvent>>("/admin/audit-log", { params: { page, limit, ...present(filters) }, signal });
+  /** The platform audit log, or with `organizationId` the activity log an Owner reads. */
+  async auditLog(page: number, limit: number, filters: AuditFilters, signal?: AbortSignal, organizationId?: string): Promise<AuditEventList> {
+    const url = organizationId ? `/organizations/${organizationId}/activity` : "/admin/audit-log";
+    const response = await apiClient.get<Page<AuditEvent>>(url, { params: { page, limit, ...present(filters) }, signal });
     return { items: response.data.data, ...response.data.meta };
   },
 };

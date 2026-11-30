@@ -1,4 +1,4 @@
-import type { FilterQuery } from 'mongoose';
+import { Types, type FilterQuery } from 'mongoose';
 import { logger } from '../../config/logger';
 import { AUDIT_GROUPS, AuditAction, AuditEvent, AuditEventModel } from '../../models/auditEvent.model';
 import { OrganizationModel } from '../../models/organization.model';
@@ -43,12 +43,17 @@ export type AuditFilters = {
   search?: string;
   from?: Date;
   to?: Date;
+  // Only the events of one workspace, in these groups: an Owner sees the activity of the organization.
+  orgId?: string;
+  groups?: readonly string[];
 };
 
 /** Audit events, newest first, with the actor's current name and email. */
 export async function listAuditEvents(page: number, limit: number, filters: AuditFilters = {}) {
   const query: FilterQuery<AuditEvent> = {};
   if (filters.group) query.action = new RegExp(`^${filters.group}\\.`);
+  else if (filters.groups) query.action = new RegExp(`^(${filters.groups.join('|')})\\.`);
+  if (filters.orgId) query.orgId = new Types.ObjectId(filters.orgId);
   if (filters.from || filters.to)
     query.createdAt = { ...(filters.from ? { $gte: filters.from } : {}), ...(filters.to ? { $lt: filters.to } : {}) };
   const search = filters.search?.trim();

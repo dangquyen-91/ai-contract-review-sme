@@ -9,7 +9,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useAuditLog } from "@/hooks/admin/use-audit-log";
 import { usePaginationPage } from "@/hooks/shared/use-pagination-page";
 import { actorLabel, auditActionLabel, auditGroupLabels, auditTone } from "@/lib/admin/audit-labels";
-import type { AuditEvent, AuditFilters, AuditGroup } from "@/types/admin-operations";
+import { organizationActivityGroups, type AuditEvent, type AuditFilters, type AuditGroup } from "@/types/admin-operations";
 import { NativeSelect, nativeFieldClass } from "@/components/ui/native-select";
 import { ListPagination } from "@/components/management/list-pagination";
 import { formatVietnamDateTime } from "@/lib/format/date-time";
@@ -17,8 +17,9 @@ import styles from "@/styles/user_management/user-management.module.css";
 import { AuditEventDialog } from "./audit-event-dialog";
 
 const PAGE_SIZE = 20;
-const groups = Object.entries(auditGroupLabels) as [AuditGroup, string][];
-const groupParser = parseAsStringLiteral(groups.map(([value]) => value));
+const allGroups = Object.entries(auditGroupLabels) as [AuditGroup, string][];
+const organizationGroups = allGroups.filter(([value]) => (organizationActivityGroups as readonly string[]).includes(value));
+const groupParser = parseAsStringLiteral(allGroups.map(([value]) => value));
 const dateClass = `${nativeFieldClass} w-[9.5rem]`;
 const toneClass = {
   neutral: "bg-slate-50 text-slate-700 ring-slate-200",
@@ -36,14 +37,19 @@ function ActionBadge({ action }: { action: string }) {
 
 const targetText = (event: AuditEvent) => event.target.label ?? (event.target.id ? `#${event.target.id}` : "—");
 
-export function AuditLogViewer() {
+/**
+ * The platform audit log for Administrators, or with `organizationId` the activity log of
+ * one organization for its Owner: who did what, on which contract, and when.
+ */
+export function AuditLogViewer({ organizationId }: { organizationId?: string } = {}) {
+  const groups = organizationId ? organizationGroups : allGroups;
   const [page, setPage] = usePaginationPage();
   const [group, setGroup] = useQueryState("group", groupParser.withOptions({ history: "push" }));
   const [searchInput, setSearchInput] = useState("");
   const [rest, setRest] = useState<Omit<AuditFilters, "group">>({ search: "", from: "", to: "" });
   const filters: AuditFilters = { ...rest, group: group ?? "" };
   const [selected, setSelected] = useState<AuditEvent | null>(null);
-  const list = useAuditLog(page, PAGE_SIZE, filters);
+  const list = useAuditLog(page, PAGE_SIZE, filters, organizationId);
   const hasFilters = Boolean(filters.group || filters.search || filters.from || filters.to);
   const applyFilters = ({ group: nextGroup, ...change }: Partial<AuditFilters>) => {
     if (nextGroup !== undefined) void setGroup(nextGroup || null);
@@ -62,7 +68,7 @@ export function AuditLogViewer() {
   }, [list.data, page, setPage]);
 
   return (
-    <section className={styles.workspace} aria-label="Nhật ký quản trị">
+    <section className={styles.workspace} aria-label={organizationId ? "Nhật ký hoạt động" : "Nhật ký quản trị"}>
       <header className={styles.heading}>
         <div className={styles.headingCopy}>
           <span className={styles.headingIcon}><ShieldCheck size={20} aria-hidden="true" /></span>
@@ -71,7 +77,11 @@ export function AuditLogViewer() {
               Sự kiện{" "}
               <span className={styles.count}>{list.data ? list.data.total.toLocaleString("vi-VN") : "—"}</span>
             </h2>
-            <p>Ai đã làm gì, với đối tượng nào và lúc nào. Nhật ký chỉ được xem, không thể sửa hoặc xóa.</p>
+            <p>
+              {organizationId
+                ? "Thành viên đã làm gì với hợp đồng, bản nháp và gói của tổ chức, vào lúc nào. Nhật ký chỉ được xem, không thể sửa hoặc xóa."
+                : "Ai đã làm gì, với đối tượng nào và lúc nào. Nhật ký chỉ được xem, không thể sửa hoặc xóa."}
+            </p>
           </div>
         </div>
       </header>
@@ -100,7 +110,7 @@ export function AuditLogViewer() {
               value={filters.group}
               onChange={(event) => applyFilters({ group: event.target.value as AuditFilters["group"] })}
             >
-              <option value="">Mọi nhóm thao tác</option>
+              <option value="">{organizationId ? "Mọi hoạt động" : "Mọi nhóm thao tác"}</option>
               {groups.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </NativeSelect>
             <input
@@ -168,7 +178,7 @@ export function AuditLogViewer() {
                     <TableCell><ActionBadge action={event.action} /></TableCell>
                     <TableCell className="max-w-65 whitespace-normal">
                       <span className="block wrap-break-word">{targetText(event)}</span>
-                      {event.organization && <span className="text-xs text-slate-500">{event.organization.name}</span>}
+                      {event.organization && !organizationId && <span className="text-xs text-slate-500">{event.organization.name}</span>}
                     </TableCell>
                     <TableCell>
                       <Button variant="outline" size="sm" onClick={() => setSelected(event)}>Xem</Button>

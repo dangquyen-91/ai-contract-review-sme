@@ -57,9 +57,16 @@ export type AuditGroup =
   | "member"
   | "organization"
   | "subscription"
+  | "plan"
   | "payment"
   | "account"
-  | "ai_job";
+  | "ai_job"
+  | "contract"
+  | "review"
+  | "draft"
+  | "verification";
+/** Groups an organization Owner sees in the activity log. */
+export const organizationActivityGroups = ["contract", "review", "draft", "verification", "member", "invitation", "subscription", "payment"] as const satisfies readonly AuditGroup[];
 
 export type AuditEvent = {
   id: string;

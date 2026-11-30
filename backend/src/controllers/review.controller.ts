@@ -9,6 +9,7 @@ import * as contractService from '../services/contract/contract.service';
 import { assertAccountReviewPolicy } from '../services/contract/personalReviewPolicy';
 import { subscribeToReview } from '../services/review/reviewWorker.service';
 import { getIdempotencyKey } from '../validations/subscription.validation';
+import { contractTitle, recordActivity } from '../services/audit/activity.service';
 
 const STREAM_POLL_MS = 5000;
 
@@ -27,13 +28,17 @@ export const startReviewHandler = asyncHandler(async (req: Request, res: Respons
     analysisFocus: req.body?.analysisFocus,
     billing: req.body?.billing,
   });
+  if (!replayed) await recordActivity(req.user, 'review.start', { type: 'contract', id: req.params.id, label: contract.title });
   res.set('Location', `/api/v1/reviews/${review._id}`);
   ok(res, { ...review, replayed }, replayed ? 200 : 202);
 });
 
 export const cancelReviewHandler = asyncHandler(async (req: Request, res: Response) => {
   const user = getContractUser(req);
-  ok(res, await reviewService.cancelReview(user.orgId, req.params.reviewId));
+  const result = await reviewService.cancelReview(user.orgId, req.params.reviewId);
+  const contractId = (result as { contractId?: unknown }).contractId;
+  await recordActivity(req.user, 'review.cancel', { type: 'contract', id: contractId ? String(contractId) : null, label: await contractTitle(contractId) });
+  ok(res, result);
 });
 
 export const retryReviewHandler = asyncHandler(async (req: Request, res: Response) => {

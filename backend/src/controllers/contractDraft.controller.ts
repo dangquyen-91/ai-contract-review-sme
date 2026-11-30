@@ -7,6 +7,10 @@ import { readStudioReference } from '../services/drafting/studioReference.servic
 import { listStudioLaws, previewStudioLaw } from '../services/drafting/studioLegalSources.service';
 import { studioLawQuerySchema } from '../validations/studio.validation';
 
+import { recordActivity } from '../services/audit/activity.service';
+
+const draftTarget = (draft: { id?: unknown; _id?: unknown; title?: string | null }) => ({ type: 'draft', id: String(draft.id ?? draft._id), label: draft.title ?? null });
+
 export const templateCatalogHandler = asyncHandler(async (req, res) => {
   ok(res, await service.templateCatalog(req.user!));
 });
@@ -26,11 +30,15 @@ export const listDraftsHandler = asyncHandler(async (req, res) => {
 });
 
 export const createDraftHandler = asyncHandler(async (req, res) => {
-  ok(res, await service.createDraft(req.user!, req.body), 201);
+  const draft = await service.createDraft(req.user!, req.body);
+  await recordActivity(req.user, 'draft.create', draftTarget(draft));
+  ok(res, draft, 201);
 });
 
 export const importDraftHandler = asyncHandler(async (req, res) => {
-  ok(res, await service.importDraft(req.user!, req.body, req.file), 201);
+  const draft = await service.importDraft(req.user!, req.body, req.file);
+  await recordActivity(req.user, 'draft.create', draftTarget(draft), { imported: true });
+  ok(res, draft, 201);
 });
 
 export const getDraftHandler = asyncHandler(async (req, res) => {
@@ -38,7 +46,10 @@ export const getDraftHandler = asyncHandler(async (req, res) => {
 });
 
 export const deleteDraftHandler = asyncHandler(async (req, res) => {
-  ok(res, await service.deleteDraft(req.user!, req.params.id, req.body.revision));
+  const before = await service.getDraft(req.user!, req.params.id).catch(() => null);
+  const result = await service.deleteDraft(req.user!, req.params.id, req.body.revision);
+  await recordActivity(req.user, 'draft.delete', { type: 'draft', id: req.params.id, label: before?.title ?? null });
+  ok(res, result);
 });
 
 export const pinDraftHandler = asyncHandler(async (req, res) => {
@@ -93,24 +104,21 @@ export const actOnProposalHandler = asyncHandler(async (req, res) => {
 });
 
 export const decideDraftHandler = asyncHandler(async (req, res) => {
-  ok(
-    res,
-    await service.decideDraft(
-      req.user!,
-      req.params.id,
-      req.body.revision,
-      req.body.action,
-      req.body.note,
-    ),
-  );
+  const draft = await service.decideDraft(req.user!, req.params.id, req.body.revision, req.body.action, req.body.note);
+  if ((draft as { status?: string }).status === 'approved') await recordActivity(req.user, 'draft.complete', draftTarget(draft));
+  ok(res, draft);
 });
 
 export const publishDraftHandler = asyncHandler(async (req, res) => {
-  ok(res, await service.publishDraft(req.user!, req.params.id, req.body.revision));
+  const published = await service.publishDraft(req.user!, req.params.id, req.body.revision);
+  const before = await service.getDraft(req.user!, req.params.id).catch(() => null);
+  await recordActivity(req.user, 'draft.publish', { type: 'draft', id: req.params.id, label: before?.title ?? null });
+  ok(res, published);
 });
 
 export const exportDraftHandler = asyncHandler(async (req, res) => {
   const result = await service.exportDraft(req.user!, req.params.id);
+  await recordActivity(req.user, 'draft.export', { type: 'draft', id: req.params.id, label: result.title }, { format: req.query.format === 'print' ? 'print' : 'docx' });
   if (req.query.format === 'print') {
     ok(res, {
       title: result.title,
