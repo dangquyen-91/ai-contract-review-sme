@@ -4,7 +4,7 @@ export type UsageKind = 'analysis' | 'chat' | 'drafting';
 type CounterField = `${UsageKind}Used` | `${UsageKind}Reserved` | `${UsageKind}Bonus`;
 type LimitField = `${UsageKind}Limit`;
 type UsagePeriod = Partial<Record<CounterField, number | null>> & {
-  plan: Partial<Record<LimitField, number | null>>;
+  plan: Partial<Record<LimitField, number | null>> & { price?: number | null };
 };
 
 const usageLabels = {
@@ -46,7 +46,12 @@ export function assertUsageAvailable(period: UsagePeriod, kind: UsageKind, units
   const { available } = readUsageCounter(period, kind);
   if (units > available) {
     throw AppError.forbidden(
-      `Không đủ lượt ${usageLabels[kind]}. Cần ${units} lượt, còn ${available} lượt trong kỳ. Vui lòng mua thêm lượt, nâng cấp gói hoặc chờ kỳ tiếp theo.`,
+      // Top-up packs are sold to paid plans only; a free plan has to upgrade.
+      `Không đủ lượt ${usageLabels[kind]}. Cần ${units} lượt, còn ${available} lượt trong kỳ. ${
+        (period.plan.price ?? 0) > 0
+          ? 'Vui lòng mua thêm lượt, nâng cấp gói hoặc chờ kỳ tiếp theo.'
+          : 'Gói miễn phí không mua thêm lượt được. Vui lòng nâng cấp gói hoặc chờ kỳ tiếp theo.'
+      }`,
       quotaErrorCodes[kind],
     );
   }

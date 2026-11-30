@@ -164,6 +164,7 @@ export function ContractDetailView({ contractId, context }: { contractId: string
       <div ref={reviewTimelineRef} className="scroll-mt-6">
         <ReviewProgressStrip
           role={data.role}
+          accountId={data.contractScopeId ?? data.organization.id}
           blocked={reviewBlocked}
           review={reviewProgress}
           reviewing={reviewing}

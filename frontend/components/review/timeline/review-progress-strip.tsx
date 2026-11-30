@@ -10,6 +10,8 @@ type Step = { label: string; state: StepState };
 
 export function ReviewProgressStrip(props: TimelineInput & {
   role: string;
+  // Billing account, to offer the right way out when the units run out.
+  accountId?: string;
   onRetry: () => void;
   onCancel?: () => void;
   cancelling?: boolean;
@@ -52,7 +54,7 @@ export function ReviewProgressStrip(props: TimelineInput & {
       />
       {((props.blocked && !busy) || showError) && (
         <div className="px-5 pb-5 sm:px-7">
-          {props.blocked && !busy && <ReviewBlockedNotice reason={props.blocked} role={props.role} />}
+          {props.blocked && !busy && <ReviewBlockedNotice reason={props.blocked} role={props.role} accountId={props.accountId} />}
           {showError && (
             <div role="alert" className="mt-4 rounded-lg border border-[#edc4cd] bg-[#fff5f6] p-3 text-ui leading-6 text-[#a53348]">
               <p className="m-0">{props.error}</p>

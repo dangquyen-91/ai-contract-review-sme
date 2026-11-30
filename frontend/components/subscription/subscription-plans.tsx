@@ -1,7 +1,6 @@
 "use client";
 
 import { SubscriptionCatalogCard } from "./subscription-catalog-card";
-import { PersonalContractReviewOption } from "./personal-contract-review-option";
 import { describePlan } from "@/lib/subscription/subscription-plans";
 import { Button } from "@/components/ui/button";
 import { useSubscriptionPlans } from "@/hooks/subscription/use-subscription-plans";
@@ -99,7 +98,6 @@ export function SubscriptionPlans({
           })}
         </div>
       )}
-      {audience === "personal" && <PersonalContractReviewOption accountId={accountId} />}
     </section>
   );
 }

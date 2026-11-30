@@ -55,7 +55,11 @@ export async function contractReviewQuote(userId: string, orgId: string, contrac
     amount: shortfallUnits * env.PERSONAL_REVIEW_PRICE_PER_UNIT,
     currency: 'VND',
     availableUnits: subscription.analysis.available,
-    canPurchase: !spent && shortfallUnits > 0,
+    // Reviews are no longer sold one contract at a time: a free plan upgrades, a paid
+    // plan buys a top-up pack. Paid reviews already stored on a contract are still used.
+    canPurchase: false,
+    upgradeRequired: !spent && shortfallUnits > 0,
+    paidPlan: (subscription.plan?.price ?? 0) > 0,
     purchaseStatus: spent ? paidReview!.status : paidSource && shortfallUnits === 0 ? 'available' : null,
     openOrderCode: blocking?.orderCode ?? null,
     replacesOrderCode: pending && !blocking ? pending.orderCode : null,

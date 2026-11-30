@@ -1,6 +1,8 @@
-// Unit test cases for SUB-10 contractReviewQuote (UTCID01–UTCID15 in the test-case sheet).
+// Unit test cases for SUB-10 contractReviewQuote (UTCID01–UTCID16 in the test-case sheet).
+// Reviews are no longer sold per contract: a shortfall asks a free plan to upgrade and a paid
+// plan to buy a top-up pack. Paid reviews already stored on a contract are still used.
 const {
-  start, stop, business, personal, addContract, addVersion, contractOf, addPaidReview, openOrder, expectError,
+  start, stop, business, personal, addContract, addVersion, contractOf, addPaidReview, openOrder, addPeriod, expectError,
   SubscriptionPeriodModel,
 } = require('./helpers/billing');
 const { contractReviewQuote } = require('../dist/services/billing/contractReviewPurchase.service');
@@ -29,16 +31,16 @@ test('UTCID01: enough free units means nothing to pay', async () => {
   });
 });
 
-test('UTCID02: without free units every unit is paid', async () => {
+test('UTCID02: without free units the free plan has to upgrade', async () => {
   const { space, contract } = await review(3, 8);
   expect(await quote(space, contract)).toMatchObject({
-    units: 2, planUnits: 0, shortfallUnits: 2, unitPrice: 10000, amount: 20000, currency: 'VND', canPurchase: true, includedChat: 20,
+    units: 2, planUnits: 0, shortfallUnits: 2, canPurchase: false, upgradeRequired: true, paidPlan: false,
   });
 });
 
-test('UTCID03: the remaining free unit is used first and only the rest is paid', async () => {
+test('UTCID03: one free unit left for a two-unit review still needs an upgrade', async () => {
   const { space, contract } = await review(2, 8);
-  expect(await quote(space, contract)).toMatchObject({ planUnits: 1, shortfallUnits: 1, amount: 10000, canPurchase: true });
+  expect(await quote(space, contract)).toMatchObject({ planUnits: 1, shortfallUnits: 1, canPurchase: false, upgradeRequired: true });
 });
 
 test('UTCID04: 5 pages cost one unit', async () => {
@@ -60,12 +62,12 @@ test('UTCID06: an unused purchase of this version covers the review', async () =
   });
 });
 
-test('UTCID07: an unused purchase of an earlier version is carried and only the extra unit is paid', async () => {
+test('UTCID07: an unused purchase of an earlier version is carried; the extra unit needs an upgrade', async () => {
   const { space, contract, version } = await review(3, 8);
   await addPaidReview(contract, version._id);
   await addVersion(contract, 13, 2);
   expect(await quote(space, contract)).toMatchObject({
-    units: 3, paidUnits: 2, shortfallUnits: 1, amount: 10000, canPurchase: true, topsUpPaidReview: true,
+    units: 3, paidUnits: 2, shortfallUnits: 1, canPurchase: false, upgradeRequired: true, topsUpPaidReview: true,
   });
 });
 
@@ -120,4 +122,11 @@ test('UTCID15: an unknown page count is rejected', async () => {
   await expectError(quote(space, contract),
     'Chưa xác định được số trang hợp lệ. Chờ đọc tệp hoàn tất hoặc tải lại dưới dạng PDF; chưa trừ lượt.',
     409, 'REVIEW_PAGE_COUNT_UNAVAILABLE');
+});
+
+test('UTCID16: a paid plan out of units is pointed to a top-up pack instead of an upgrade', async () => {
+  const space = await personal();
+  await addPeriod(space, 'personal_pro', { analysisUsed: 30 });
+  const { contract } = await contractOf(space, 8);
+  expect(await quote(space, contract)).toMatchObject({ planUnits: 0, shortfallUnits: 2, canPurchase: false, upgradeRequired: true, paidPlan: true });
 });

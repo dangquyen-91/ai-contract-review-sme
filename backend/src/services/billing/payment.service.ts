@@ -3,7 +3,6 @@ import mongoose, { HydratedDocument } from 'mongoose';
 import type { PaymentLink, Webhook } from '@payos/node';
 import { env } from '../../config/env';
 import { AppError } from '../../errors/AppError';
-import { ContractModel } from '../../models/contract.model';
 import {
   PaymentAction,
   PaymentModel,
@@ -18,10 +17,7 @@ import {
   requireSubscriptionAccess,
 } from './subscription.service';
 import * as provider from './payos.service';
-import {
-  contractReviewQuote,
-  activateContractReviewPurchase,
-} from './contractReviewPurchase.service';
+import { activateContractReviewPurchase } from './contractReviewPurchase.service';
 import { activateTopUp, quoteTopUp } from './topUp.service';
 import { recordAudit } from '../audit/audit.service';
 
@@ -49,7 +45,7 @@ const isReviewPurchase = (
   'purpose' in input && input.purpose === 'contract_review';
 const reference = (orderCode: number) => `payos:${orderCode}`;
 
-function view(order: Payment) {
+export function view(order: Payment) {
   return {
     orderCode: order.orderCode,
     orgId: order.orgId,
@@ -86,17 +82,19 @@ export async function createPayment(
   provider.getPayOS();
   const previous = await PaymentModel.findOne({ orgId, idempotencyKey });
   if (previous) return repeat(previous, input);
-  const reviewQuote = isReviewPurchase(input)
-    ? await contractReviewQuote(userId, orgId, input.contractId)
-    : null;
+  if (isReviewPurchase(input))
+    throw AppError.conflict(
+      'LawScan không còn bán lượt rà soát theo từng hợp đồng. Hãy nâng cấp gói hoặc mua thêm lượt cho gói trả phí.',
+      'CONTRACT_REVIEW_PURCHASE_CLOSED',
+    );
   const topUp = isTopUp(input) ? await quoteTopUp(orgId, input.packCode) : null;
   const plan =
-    !isReviewPurchase(input) && !isTopUp(input)
+    !isTopUp(input)
       ? await PlanModel.findOne({ code: input.planCode }).lean()
       : null;
   // The server decides the plan action and price; the client's action must agree.
   const planQuote =
-    !isReviewPurchase(input) && !isTopUp(input)
+    !isTopUp(input)
       ? await quotePlanCheckout(userId, orgId, input.planCode)
       : null;
   if (planQuote) {
@@ -124,23 +122,9 @@ export async function createPayment(
         'Giá gói mua thêm lượt đã thay đổi. Hãy kiểm tra lại trước khi thanh toán.',
         'TOP_UP_PRICE_CHANGED',
       );
-  } else if (isReviewPurchase(input)) {
-    if (
-      !reviewQuote?.canPurchase ||
-      reviewQuote.versionId !== input.versionId ||
-      reviewQuote.amount !== input.expectedAmount
-    )
-      throw AppError.conflict(
-        'Phí hoặc phiên bản hợp đồng đã thay đổi. Hãy kiểm tra lại trước khi thanh toán.',
-        'REVIEW_QUOTE_CHANGED',
-      );
   } else if (!plan || plan.price <= 0) throw AppError.badRequest('Vui lòng chọn gói trả phí.');
-  const amount = reviewQuote?.amount ?? topUp?.pack.price ?? planQuote!.amount!;
-  const itemName = reviewQuote
-    ? 'Rà soát hợp đồng LawScan'
-    : topUp
-      ? `LawScan ${topUp.pack.name}`
-      : plan!.name;
+  const amount = topUp?.pack.price ?? planQuote!.amount!;
+  const itemName = topUp ? `LawScan ${topUp.pack.name}` : plan!.name;
   const purchase = topUp
     ? {
         purpose: 'top_up',
@@ -150,32 +134,11 @@ export async function createPayment(
         topUpUnits: topUp.pack.units,
         subscriptionPeriodId: topUp.periodId,
       }
-    : reviewQuote
-    ? {
-        purpose: 'contract_review',
-        action: 'purchase',
-        contractId: reviewQuote.contractId,
-        versionId: reviewQuote.versionId,
-        pageCount: reviewQuote.pageCount,
-        // Units this purchase will hold once paid: earlier paid units plus the shortfall.
-        reviewUnits: reviewQuote.paidUnits + reviewQuote.shortfallUnits,
-        unitPrice: reviewQuote.unitPrice,
-        ...(reviewQuote.topsUpPaidReview ? { topsUpPaidReview: true } : {}),
-      }
     : input;
   const orderCode = randomInt(1_000_000_000_000, 10_000_000_000_000);
   await releaseAbandonedOrder(orgId, idempotencyKey);
   const { order, created } = await mongoose.connection.transaction(async (session) => {
     await lockSubscriptionOrganization(orgId, session);
-    if (
-      reviewQuote &&
-      !(await ContractModel.exists({
-        _id: reviewQuote.contractId,
-        orgId,
-        uploadedBy: userId,
-      }).session(session))
-    )
-      throw AppError.notFound('Hợp đồng không còn tồn tại.');
     const existing = await PaymentModel.findOne({ orgId, idempotencyKey }).session(session);
     if (existing) return { order: existing, created: false };
     if (await PaymentModel.exists({ orgId, isOpen: true }).session(session)) {

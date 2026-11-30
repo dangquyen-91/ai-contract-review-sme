@@ -1,14 +1,10 @@
 import { apiClient, apiRequest } from "./client";
-import type { PaymentAction, PaymentHistory, PaymentOrder, ContractReviewQuote, ManagedPayment, ManagedPaymentFilters, ManagedPaymentList } from "@/types/payment";
+import type { PaymentAction, PaymentHistory, PaymentOrder, ContractReviewQuote, ManagedPayment, ManagedPaymentFilters, ManagedPaymentList, PaymentReceipt, InvoiceRequest } from "@/types/payment";
 import type { PlanCode, TopUpPack } from "@/types/subscription";
 
 const base = (orgId: string) => `/organizations/${orgId}/payments`;
 export const paymentsApi = {
   reviewQuote: (contractId: string) => apiRequest<ContractReviewQuote>({ url: `/contracts/${contractId}/review-payment` }),
-  createReview: (accountId: string, quote: ContractReviewQuote, key: string) => apiRequest<PaymentOrder>({
-    url: base(accountId), method: "POST", data: { purpose: "contract_review", action: "purchase", contractId: quote.contractId, versionId: quote.versionId, expectedAmount: quote.amount },
-    headers: { "Idempotency-Key": key }, timeout: 35_000,
-  }),
   createTopUp: (accountId: string, pack: TopUpPack, key: string) => apiRequest<PaymentOrder>({
     url: base(accountId), method: "POST", data: { purpose: "top_up", action: "purchase", packCode: pack.code, expectedAmount: pack.price },
     headers: { "Idempotency-Key": key }, timeout: 35_000,
@@ -19,6 +15,9 @@ export const paymentsApi = {
     apiRequest<PaymentOrder>({ url: base(orgId), method: "POST", data: input, headers: { "Idempotency-Key": key }, timeout: 35_000 }),
   sync: (orgId: string, code: number) => apiRequest<PaymentOrder>({ url: `${base(orgId)}/${code}/sync`, method: "POST", timeout: 35_000 }),
   cancel: (orgId: string, code: number) => apiRequest<PaymentOrder>({ url: `${base(orgId)}/${code}/cancel`, method: "POST", timeout: 35_000 }),
+  receipt: (orgId: string, code: number, signal?: AbortSignal) => apiRequest<PaymentReceipt>({ url: `${base(orgId)}/${code}/receipt`, signal }),
+  requestInvoice: (orgId: string, code: number, email: string) =>
+    apiRequest<PaymentReceipt>({ url: `${base(orgId)}/${code}/invoice-request`, method: "POST", data: { email } }),
 };
 
 /** Read-only payment history across every account, for Managers. */
@@ -30,4 +29,7 @@ export const managedPaymentsApi = {
     );
     return { items: response.data.data, ...response.data.meta };
   },
+  /** Records the VAT invoice issued for an Owner request. */
+  markInvoiceIssued: (orderCode: number, invoiceNumber: string) =>
+    apiRequest<InvoiceRequest>({ url: `/manager/payments/${orderCode}/invoice`, method: "PATCH", data: { invoiceNumber } }),
 };

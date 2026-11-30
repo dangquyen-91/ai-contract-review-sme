@@ -40,12 +40,28 @@ export type ContractReviewQuote = {
   planUnits?: number;
   shortfallUnits?: number;
   topsUpPaidReview?: boolean;
+  // Units are missing: a free plan has to upgrade, a paid plan can buy a top-up pack.
+  upgradeRequired?: boolean;
+  paidPlan?: boolean;
   contractChat?: { allowance: number; used: number; reserved: number; available: number };
 };
 
 export type ManagedPaymentStatus = "fulfilled" | "activating" | "pending" | "cancelled" | "expired" | "failed";
 export type ManagedPaymentPurpose = "subscription" | "top_up" | "contract_review";
-export type ManagedPaymentFilters = { status: ManagedPaymentStatus | ""; purpose: ManagedPaymentPurpose | ""; search: string };
+export type ManagedPaymentInvoice = "requested" | "issued";
+export type ManagedPaymentFilters = { status: ManagedPaymentStatus | ""; purpose: ManagedPaymentPurpose | ""; search: string; invoice?: ManagedPaymentInvoice | "" };
+/** A VAT invoice the Owner asked for, made out to the organization details of that moment. */
+export type InvoiceRequest = {
+  requestedAt: string; email: string; buyerName: string; taxCode: string; address: string;
+  issuedAt: string | null; invoiceNumber: string | null;
+};
+/** The receipt of a paid order; it is not a VAT invoice. */
+export type PaymentReceipt = {
+  order: PaymentOrder;
+  buyer: { type: "organization" | "personal"; name: string; taxCode: string | null; address: string | null; email: string | null };
+  invoice: InvoiceRequest | null;
+  canRequestInvoice: boolean;
+};
 /** One order in the Manager's read-only history; no payment link or QR code. */
 export type ManagedPayment = Pick<
   PaymentOrder,
@@ -55,5 +71,6 @@ export type ManagedPayment = Pick<
   account: { id: string; type: "organization" | "personal"; name: string };
   createdBy: { name: string; email: string } | null;
   createdAt: string;
+  invoiceRequest?: InvoiceRequest | null;
 };
 export type ManagedPaymentList = { items: ManagedPayment[]; page: number; limit: number; total: number; totalPages: number };
