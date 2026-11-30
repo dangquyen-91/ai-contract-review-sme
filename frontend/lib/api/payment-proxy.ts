@@ -3,7 +3,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { isSameOriginRequest } from "@/lib/api/request-origin";
 import { backendApiUrl } from "@/lib/api/backend";
 
-export async function proxyPayment(request: NextRequest, orgId: string, orderCode?: string, action?: "sync" | "cancel") {
+export type PaymentAction = "sync" | "cancel" | "receipt" | "invoice-request";
+
+export async function proxyPayment(request: NextRequest, orgId: string, orderCode?: string, action?: PaymentAction) {
   const session = await getApiSession();
   if (session.error) return session.error;
   const token = session.accessToken;
@@ -25,7 +27,7 @@ export async function proxyPayment(request: NextRequest, orgId: string, orderCod
     }
     const upstream = await fetch(backendApiUrl(`/organizations/${orgId}/payments${suffix}${query}`), {
       method: request.method, headers,
-      ...(request.method === "POST" && !orderCode ? { body: await request.text() } : {}),
+      ...(request.method === "POST" && (!orderCode || action === "invoice-request") ? { body: await request.text() } : {}),
       signal: AbortSignal.timeout(30_000), cache: "no-store",
     });
     return NextResponse.json(await upstream.json(), { status: upstream.status });

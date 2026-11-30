@@ -2,6 +2,8 @@ import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import {
   createPaymentHandler,
+  getPaymentReceiptHandler,
+  requestInvoiceHandler,
   listPaymentsHandler,
   getPaymentHandler,
   syncPaymentHandler,
@@ -10,6 +12,7 @@ import {
 import {
   createPaymentSchema,
   paymentParamsSchema,
+  invoiceRequestSchema,
   paymentListSchema,
 } from '../validations/payment.validation';
 import {
@@ -28,6 +31,7 @@ import {
   organizationAddressOptionsHandler,
 } from '../controllers/organization.controller';
 import { requireAuth } from '../middlewares/auth.middleware';
+import { listOrganizationActivityHandler } from '../controllers/activity.controller';
 import { requireRole } from '../middlewares/rbac.middleware';
 import { validate } from '../middlewares/validate.middleware';
 import { invitationEmailLimiter } from '../middlewares/rateLimit.middleware';
@@ -78,6 +82,17 @@ router.get(
   validate({ params: paymentParamsSchema }),
   getPaymentHandler,
 );
+router.get(
+  '/:id/payments/:orderCode/receipt',
+  validate({ params: paymentParamsSchema }),
+  getPaymentReceiptHandler,
+);
+router.post(
+  '/:id/payments/:orderCode/invoice-request',
+  paymentLimiter,
+  validate({ params: paymentParamsSchema, body: invoiceRequestSchema }),
+  requestInvoiceHandler,
+);
 router.post(
   '/:id/payments/:orderCode/sync',
   paymentLimiter,
@@ -101,6 +116,8 @@ router.get(
   planQuoteHandler,
 );
 router.get('/:id/usage', validate({ params: organizationIdParamSchema }), getSubscriptionHandler);
+// Who did what in the organization, for its Owner.
+router.get('/:id/activity', validate({ params: organizationIdParamSchema }), listOrganizationActivityHandler);
 router.post(
   '/:id/subscription/downgrade',
   validate({ params: organizationIdParamSchema, body: downgradeSchema }),

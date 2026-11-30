@@ -7,11 +7,14 @@ import { searchPattern } from '../../utils/regex';
 /** Statuses as people read them, not the raw provider states. */
 export const PAYMENT_HISTORY_STATUSES = ['fulfilled', 'activating', 'pending', 'cancelled', 'expired', 'failed'] as const;
 export const PAYMENT_HISTORY_PURPOSES = ['subscription', 'top_up', 'contract_review'] as const;
+/** VAT invoices the Owner asked for: still to issue, or issued. */
+export const PAYMENT_HISTORY_INVOICES = ['requested', 'issued'] as const;
 
 export type PaymentHistoryFilters = {
   status?: (typeof PAYMENT_HISTORY_STATUSES)[number] | '';
   purpose?: (typeof PAYMENT_HISTORY_PURPOSES)[number] | '';
   search?: string;
+  invoice?: (typeof PAYMENT_HISTORY_INVOICES)[number] | '';
 };
 
 const statusQuery: Record<(typeof PAYMENT_HISTORY_STATUSES)[number], FilterQuery<Payment>> = {
@@ -40,6 +43,8 @@ export async function listAllPayments(page: number, limit: number, filters: Paym
   if (filters.status) Object.assign(query, statusQuery[filters.status]);
   if (filters.purpose === 'subscription') query.purpose = { $in: ['subscription', null] };
   else if (filters.purpose) query.purpose = filters.purpose;
+  if (filters.invoice === 'requested') Object.assign(query, { invoiceRequest: { $ne: null }, 'invoiceRequest.issuedAt': null });
+  else if (filters.invoice === 'issued') query['invoiceRequest.issuedAt'] = { $ne: null };
   const search = filters.search?.trim();
   if (search && /^\d{1,16}$/.test(search)) query.orderCode = Number(search);
   else if (search) {
@@ -88,6 +93,17 @@ export async function listAllPayments(page: number, limit: number, filters: Paym
       createdAt: order.createdAt,
       paidAt: order.paidAt ?? null,
       fulfilledAt: order.fulfilledAt ?? null,
+      invoiceRequest: order.invoiceRequest
+        ? {
+            requestedAt: order.invoiceRequest.requestedAt,
+            email: order.invoiceRequest.email,
+            buyerName: order.invoiceRequest.buyerName,
+            taxCode: order.invoiceRequest.taxCode,
+            address: order.invoiceRequest.address,
+            issuedAt: order.invoiceRequest.issuedAt ?? null,
+            invoiceNumber: order.invoiceRequest.invoiceNumber ?? null,
+          }
+        : null,
     };
   });
   return { items, total };

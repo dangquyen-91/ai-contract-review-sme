@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getApiSession } from "@/lib/auth/api-session";
 import { backendApiUrl } from "@/lib/api/backend";
 
-const forwarded = ["page", "limit", "status", "purpose", "search"];
+const forwarded = ["page", "limit", "status", "purpose", "search", "invoice"];
 
 export async function GET(request: NextRequest) {
   const session = await getApiSession();
