@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -9,6 +10,7 @@ import { verificationErrorMessage } from "@/lib/review/expert-verification";
 import { RequestVerificationDialog } from "./request-verification-dialog";
 import { VerificationStatus } from "./verification-status";
 import { useVerificationResultSync } from "@/hooks/expert-verification/use-verification-result-sync";
+import { routes } from "@/config/routes";
 
 export function ReviewVerification({ contractId, title, complete, findingCount, role, versionId }: {
   contractId: string;
@@ -48,11 +50,31 @@ export function ReviewVerification({ contractId, title, complete, findingCount, 
   const loadError = runs.error || query.error;
   const canSend = complete && Boolean(reviewId) && !loading && !loadError && !runs.isFetching && !query.isFetching && (!verification || verification.status === "returned");
   const staleError = Boolean(loadError && verification);
+  // Expert verification is a plan benefit; the free plan is offered an upgrade instead.
+  const planLocked = query.data?.expertSupport === false;
+  // Only the payer can upgrade: the Owner of an organization, or a personal account.
+  const canUpgrade = role === "owner" || role === "user";
 
   return (
     <div className="space-y-2 pt-4">
       {verification ? (
         <VerificationStatus title={title} verification={verification} refreshing={query.isFetching} error={loadError ? "Chưa cập nhật được trạng thái; thông tin hiển thị là lần tải gần nhất. Hãy thử cập nhật lại." : undefined} onRefresh={() => { void query.refetch(); }} onResend={openDialog} />
+      ) : planLocked && !loading && !loadError ? (
+        <div className="flex flex-col items-start justify-between gap-3 rounded-lg border border-border bg-muted/40 px-3 py-3 sm:flex-row sm:items-center">
+          <div className="min-w-0">
+            <p className="m-0 text-ui font-medium text-card-foreground">Chuyên gia pháp lý xác minh kết quả</p>
+            <p role="status" className="mb-0 mt-1 text-ui-meta leading-5 text-muted-foreground">
+              {canUpgrade
+                ? "Gói hiện tại chưa có chuyên gia hỗ trợ. Nâng cấp lên gói Pro hoặc gói doanh nghiệp để nhờ chuyên gia kiểm tra kết quả AI."
+                : "Gói của tổ chức chưa có chuyên gia hỗ trợ. Hãy liên hệ chủ tổ chức để nâng cấp gói."}
+            </p>
+          </div>
+          {canUpgrade && (
+            <Button variant="outline" size="sm" asChild>
+              <Link href={routes.subscription}><ShieldCheck aria-hidden="true" />Xem gói có chuyên gia</Link>
+            </Button>
+          )}
+        </div>
       ) : (
         <div className="flex flex-col items-start justify-between gap-3 rounded-lg border border-border bg-muted/40 px-3 py-3 sm:flex-row sm:items-center">
           <div className="min-w-0">

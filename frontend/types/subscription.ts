@@ -12,6 +12,8 @@ export type SubscriptionPlan = {
   draftingLimit: number;
   chatLimit: number;
   memberLimit: number;
+  // A legal expert can verify the AI review results.
+  expertSupport?: boolean;
 };
 
 // `limit` includes purchased top-up units (`bonus`) on top of the plan's own `planLimit`.

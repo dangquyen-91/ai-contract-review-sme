@@ -11,6 +11,7 @@ export function latestVerifiableRun(runs: ContractReviewRun[], versionId?: strin
 export function verificationErrorMessage(error: unknown) {
   if (!isApiClientError(error)) return "Chưa xử lý được yêu cầu. Vui lòng thử lại.";
   const messages: Record<string, string> = {
+    EXPERT_PLAN_REQUIRED: "Gói hiện tại chưa có chuyên gia hỗ trợ xác minh. Nâng cấp gói để gửi yêu cầu.",
     NO_EXPERT: "Hiện chưa có chuyên gia LawScan nhận xác minh. Bạn có thể thử lại sau.",
     REVIEW_NOT_VERIFIABLE: "AI cần hoàn tất đầy đủ trước khi gửi chuyên gia kiểm tra.",
     REVIEW_OUTDATED: "Kết quả này không còn là bản mới nhất. Hãy mở lại kết quả mới rồi gửi yêu cầu.",
