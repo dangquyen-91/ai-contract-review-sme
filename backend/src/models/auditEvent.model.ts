@@ -16,6 +16,9 @@ export const AUDIT_ACTIONS = [
   'legal_source.delete',
   'legal_source.reparse',
   'legal_source.replace',
+  // Manager: plan and top-up pack prices and limits
+  'plan.update',
+  'plan.update_top_up',
   // Owner: organization, members and plan
   'invitation.create',
   'invitation.revoke',
@@ -26,13 +29,28 @@ export const AUDIT_ACTIONS = [
   // Payments settled by payOS
   'payment.fulfilled',
   'payment.activation_failed',
+  'payment.invoice_requested',
+  'payment.invoice_issued',
+  // Members of an organization, shown to its Owner as the activity log
+  'contract.upload',
+  'contract.delete',
+  'review.start',
+  'review.cancel',
+  'draft.create',
+  'draft.complete',
+  'draft.export',
+  'draft.publish',
+  'draft.delete',
+  'verification.request',
   // Account security
   'account.password_change',
   // Administrator: AI operations
   'ai_job.cancel',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
-export const AUDIT_GROUPS = ['user', 'template', 'legal_source', 'invitation', 'member', 'organization', 'subscription', 'payment', 'account', 'ai_job'] as const;
+export const AUDIT_GROUPS = ['user', 'template', 'legal_source', 'invitation', 'member', 'organization', 'subscription', 'plan', 'payment', 'account', 'ai_job', 'contract', 'review', 'draft', 'verification'] as const;
+/** Groups an organization Owner sees in the activity log of the organization. */
+export const ORGANIZATION_ACTIVITY_GROUPS = ['contract', 'review', 'draft', 'verification', 'member', 'invitation', 'subscription', 'payment'] as const;
 
 const schema = new Schema(
   {

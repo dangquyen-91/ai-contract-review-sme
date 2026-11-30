@@ -77,6 +77,21 @@ export function PaymentOrderCard({
               {badge.label}
             </span>
           </div>
+          {order.paidAt && (
+            <Button
+              asChild
+              variant="ghost"
+              size="sm"
+              className="h-8 shrink-0 rounded-lg px-2 text-[11px] text-[#7488a5] shadow-none hover:bg-[#f2f6fd] hover:text-[#0066ff]"
+            >
+              <Link
+                href={`/thanh-toan/bien-nhan?orderCode=${order.orderCode}`}
+                aria-label={`Biên nhận đơn ${order.orderCode}`}
+              >
+                Biên nhận
+              </Link>
+            </Button>
+          )}
           <Button
             asChild
             variant="ghost"

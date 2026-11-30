@@ -6,6 +6,8 @@ import * as verificationService from '../services/review/verification.service';
 import { AddFindingInput, DecideFindingInput } from '../validations/verification.validation';
 import { ExpertWorkQuery } from '../validations/verification.validation';
 import { listExpertWork } from '../services/review/expertWork.service';
+import { hasExpertSupport } from '../services/billing/subscription.service';
+import { contractTitle, recordActivity } from '../services/audit/activity.service';
 
 export const listExpertWorkHandler = asyncHandler(async (req: Request, res: Response) => {
   ok(res, await listExpertWork(req.user!.sub, req.query as unknown as ExpertWorkQuery));
@@ -13,12 +15,16 @@ export const listExpertWorkHandler = asyncHandler(async (req: Request, res: Resp
 
 export const getVerificationHandler = asyncHandler(async (req: Request, res: Response) => {
   const user = getContractUser(req);
-  ok(res, await verificationService.getVerification(user.orgId, req.params.reviewId));
+  const result = await verificationService.getVerification(user.orgId, req.params.reviewId);
+  // Lets the page offer an upgrade instead of a request the plan does not include.
+  ok(res, { ...result, expertSupport: await hasExpertSupport(user.orgId) });
 });
 
 export const requestVerificationHandler = asyncHandler(async (req: Request, res: Response) => {
   const user = getContractUser(req);
-  ok(res, await verificationService.requestVerification(user.orgId, user.sub, req.params.reviewId, req.body.note, req.body.shareOriginalFile), 201);
+  const verification = await verificationService.requestVerification(user.orgId, user.sub, req.params.reviewId, req.body.note, req.body.shareOriginalFile);
+  await recordActivity(req.user, 'verification.request', { type: 'contract', id: String(verification.contractId), label: await contractTitle(verification.contractId) });
+  ok(res, verification, 201);
 });
 
 export const getExpertOriginalFileHandler = asyncHandler(async (req: Request, res: Response) => {

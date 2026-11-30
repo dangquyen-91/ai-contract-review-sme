@@ -30,6 +30,7 @@ export const DEFAULT_PLANS = [
     draftingLimit: 3,
     chatLimit: 10,
     memberLimit: 1,
+    expertSupport: false,
   },
   {
     code: 'personal_pro',
@@ -41,6 +42,7 @@ export const DEFAULT_PLANS = [
     draftingLimit: 30,
     chatLimit: 200,
     memberLimit: 1,
+    expertSupport: true,
   },
   {
     code: 'business_starter',
@@ -52,6 +54,7 @@ export const DEFAULT_PLANS = [
     draftingLimit: 50,
     chatLimit: 500,
     memberLimit: 5,
+    expertSupport: true,
   },
   {
     code: 'business_pro',
@@ -63,6 +66,7 @@ export const DEFAULT_PLANS = [
     draftingLimit: 150,
     chatLimit: 1500,
     memberLimit: 15,
+    expertSupport: true,
   },
 ] as const;
 
@@ -82,6 +86,7 @@ export const BUSINESS_TRIAL_PLAN = {
   chatLimit: 30,
   draftingLimit: 5,
   memberLimit: FREE_BUSINESS_MEMBER_LIMIT,
+  expertSupport: true,
 } as const;
 
 /** Grants the one-time trial to a newly created organization; returns false if already used. */
@@ -173,6 +178,32 @@ export async function seedPlans() {
     );
   }
   await migratePersonalDraftingBenefits();
+  await migrateExpertSupport();
+}
+
+/**
+ * Plans and periods stored before expert support became a plan benefit get the default
+ * of their plan once. A value already set, for example by a Manager, is kept.
+ */
+export async function migrateExpertSupport() {
+  for (const plan of [...DEFAULT_PLANS, BUSINESS_TRIAL_PLAN]) {
+    await PlanModel.updateOne(
+      { code: plan.code, expertSupport: { $exists: false } },
+      { $set: { expertSupport: plan.expertSupport } },
+    );
+    await SubscriptionPeriodModel.updateMany(
+      { 'plan.code': plan.code, 'plan.expertSupport': { $exists: false } },
+      { $set: { 'plan.expertSupport': plan.expertSupport } },
+    );
+  }
+}
+
+/** Whether the plan the account uses now includes expert verification. */
+export async function hasExpertSupport(orgId: string, now = new Date()) {
+  return mongoose.connection.transaction(async (session) => {
+    const { period } = await resolveSubscription(orgId, session, now);
+    return period?.plan.expertSupport === true;
+  });
 }
 
 // Grant the new personal benefit once, without resetting usage, replacing

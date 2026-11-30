@@ -4,16 +4,21 @@ import Link from "next/link";
 import {
   ArrowUpRight,
   CalendarDays,
+  FilePen,
   FileSearch,
+  Files,
+  type LucideIcon,
   MessagesSquare,
+  ShieldCheck,
   Sparkles,
+  UserCog,
   UserRound,
   Users,
   WalletCards,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import type { DisplaySubscriptionPlan } from "@/lib/subscription/subscription-plans";
+import type { DisplaySubscriptionPlan, PlanFeatureKind } from "@/lib/subscription/subscription-plans";
 
 export function SubscriptionCatalogCard({
   plan,
@@ -31,12 +36,16 @@ export function SubscriptionCatalogCard({
   const personal = plan.audience === "personal";
   const free = plan.price === 0;
   const highlighted = plan.recommended || plan.code === "personal_pro";
-  const FeatureIcons = [
-    FileSearch,
-    MessagesSquare,
-    personal ? UserRound : Users,
-    WalletCards,
-  ];
+  const featureIcons: Record<PlanFeatureKind, LucideIcon> = {
+    review: FileSearch,
+    chat: MessagesSquare,
+    drafting: FilePen,
+    contracts: Files,
+    members: personal ? UserRound : Users,
+    team: UserCog,
+    scope: WalletCards,
+    expert: ShieldCheck,
+  };
   const headline = personal
     ? free
       ? "Bắt đầu thật đơn giản"
@@ -151,7 +160,7 @@ export function SubscriptionCatalogCard({
         </p>
         <ul className="m-0 grid list-none !gap-5 p-0">
           {plan.features.map((feature, index) => {
-            const FeatureIcon = FeatureIcons[index] ?? FileSearch;
+            const FeatureIcon = featureIcons[plan.featureKinds[index]] ?? FileSearch;
             return (
               <li
                 key={feature}

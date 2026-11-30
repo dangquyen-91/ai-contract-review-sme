@@ -104,13 +104,9 @@ test('payment proxy forwards a stable key, authenticated token and original plan
   assert.equal(captured.url, `http://localhost:4000/api/v1/organizations/${order.orgId}/payments`);
 });
 
-test('contract-payment payload forwards only server-checked version and expected amount, without buying a plan', async () => {
-  const calls = [];
-  const api = load('../lib/api/payments.ts', { './client': { apiRequest: async input => { calls.push(input); return order; } } }).paymentsApi;
-  const quote = { contractId: 'c'.repeat(24), versionId: 'd'.repeat(24), amount: 20000 };
-  await api.createReview(order.orgId, quote, 'review-payment-key');
-  assert.deepEqual(JSON.parse(JSON.stringify(calls[0].data)), { purpose: 'contract_review', action: 'purchase', contractId: quote.contractId, versionId: quote.versionId, expectedAmount: 20000 });
-  assert.equal(calls[0].headers['Idempotency-Key'], 'review-payment-key');
+test('per-contract reviews are no longer sold, but one paid before still reads as settled', async () => {
+  const api = load('../lib/api/payments.ts', { './client': { apiRequest: async () => order } }).paymentsApi;
+  assert.equal(api.createReview, undefined);
   assert.equal(state.paymentMessage({ ...order, purpose: 'contract_review', fulfilledAt: 'now' }).success, true);
   assert.match(state.paymentMessage({ ...order, purpose: 'contract_review', fulfilledAt: 'now' }).detail, /các lượt được hoàn lại/);
 });

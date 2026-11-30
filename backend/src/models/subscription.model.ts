@@ -20,6 +20,8 @@ export const planFields = {
   draftingLimit: { type: Number, default: 0, min: 0 },
   chatLimit: { type: Number, required: true, min: 0 },
   memberLimit: { type: Number, required: true, min: 1 },
+  // A legal expert can verify the AI review results of accounts on this plan.
+  expertSupport: { type: Boolean, default: false },
 } as const;
 const planSchema = new Schema(planFields, { timestamps: true });
 planSchema.index({ code: 1 }, { unique: true });

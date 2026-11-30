@@ -11,7 +11,8 @@ import { useManagedPayments } from "@/hooks/subscription/use-payments";
 import { usePaginationPage } from "@/hooks/shared/use-pagination-page";
 import { paymentItemLabel, paymentStatusBadge } from "@/lib/subscription/payment-labels";
 import { formatMoney } from "@/lib/subscription/subscription-plans";
-import type { ManagedPayment, ManagedPaymentFilters, ManagedPaymentPurpose, ManagedPaymentStatus } from "@/types/payment";
+import type { ManagedPayment, ManagedPaymentFilters, ManagedPaymentInvoice, ManagedPaymentPurpose, ManagedPaymentStatus } from "@/types/payment";
+import { InvoiceBadge, PaymentInvoicePanel } from "@/components/management/payment-invoice-panel";
 import { NativeSelect } from "@/components/ui/native-select";
 import { ListPagination } from "@/components/management/list-pagination";
 import { formatVietnamDateTime } from "@/lib/format/date-time";
@@ -32,6 +33,11 @@ const purposeOptions: { value: ManagedPaymentPurpose; label: string }[] = [
   { value: "contract_review", label: "Rà soát theo hợp đồng" },
 ];
 
+const invoiceOptions: { value: ManagedPaymentInvoice; label: string }[] = [
+  { value: "requested", label: "Chờ xuất hoá đơn" },
+  { value: "issued", label: "Đã xuất hoá đơn" },
+];
+
 function StatusBadge({ payment }: { payment: ManagedPayment }) {
   const badge = paymentStatusBadge(payment);
   return (
@@ -48,11 +54,11 @@ export function PaymentHistoryManagement() {
   const [page, setPage] = usePaginationPage();
   const [status, setStatus] = useQueryState("status", statusParser.withOptions({ history: "push" }));
   const [searchInput, setSearchInput] = useState("");
-  const [rest, setRest] = useState<Omit<ManagedPaymentFilters, "status">>({ purpose: "", search: "" });
+  const [rest, setRest] = useState<Omit<ManagedPaymentFilters, "status">>({ purpose: "", search: "", invoice: "" });
   const filters: ManagedPaymentFilters = { ...rest, status: status ?? "" };
   const [selected, setSelected] = useState<ManagedPayment | null>(null);
   const list = useManagedPayments(page, PAGE_SIZE, filters);
-  const hasFilters = Boolean(filters.status || filters.purpose || filters.search);
+  const hasFilters = Boolean(filters.status || filters.purpose || filters.search || filters.invoice);
   const applyFilters = ({ status: nextStatus, ...change }: Partial<ManagedPaymentFilters>) => {
     if (nextStatus !== undefined) void setStatus(nextStatus || null);
     setRest((current) => ({ ...current, ...change }));
@@ -60,12 +66,13 @@ export function PaymentHistoryManagement() {
   };
   const clearFilters = () => {
     setSearchInput("");
-    applyFilters({ status: "", purpose: "", search: "" });
+    applyFilters({ status: "", purpose: "", search: "", invoice: "" });
   };
   const summary = [
     filters.search && `“${filters.search}”`,
     statusOptions.find((option) => option.value === filters.status)?.label,
     purposeOptions.find((option) => option.value === filters.purpose)?.label,
+    invoiceOptions.find((option) => option.value === filters.invoice)?.label,
   ].filter(Boolean);
 
   useEffect(() => {
@@ -122,6 +129,14 @@ export function PaymentHistoryManagement() {
               <option value="">Tất cả loại giao dịch</option>
               {purposeOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
             </NativeSelect>
+            <NativeSelect
+              aria-label="Lọc hoá đơn GTGT"
+              value={filters.invoice ?? ""}
+              onChange={(event) => applyFilters({ invoice: event.target.value as ManagedPaymentInvoice | "" })}
+            >
+              <option value="">Tất cả hoá đơn</option>
+              {invoiceOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+            </NativeSelect>
             <Button
               type="button"
               size="icon-sm"
@@ -171,7 +186,7 @@ export function PaymentHistoryManagement() {
                     </TableCell>
                     <TableCell className="max-w-[240px] whitespace-normal">{paymentItemLabel(payment)}</TableCell>
                     <TableCell className="whitespace-nowrap tabular-nums font-medium">{formatMoney(payment.amount)}</TableCell>
-                    <TableCell><StatusBadge payment={payment} /></TableCell>
+                    <TableCell><StatusBadge payment={payment} /><InvoiceBadge invoice={payment.invoiceRequest} /></TableCell>
                     <TableCell className="whitespace-nowrap">{formatVietnamDateTime(payment.createdAt)}</TableCell>
                     <TableCell>
                       <Button variant="outline" size="sm" onClick={() => setSelected(payment)}>Xem chi tiết</Button>
@@ -207,7 +222,7 @@ export function PaymentHistoryManagement() {
       <Dialog open={selected !== null} onOpenChange={(open) => { if (!open) setSelected(null); }}>
         <DialogContent>
           <DialogTitle>Đơn #{selected?.orderCode}</DialogTitle>
-          <DialogDescription>Thông tin giao dịch, chỉ để tra cứu.</DialogDescription>
+          <DialogDescription>Thông tin giao dịch và yêu cầu xuất hoá đơn GTGT.</DialogDescription>
           {selected && (
             <dl className="grid gap-4 text-sm sm:grid-cols-2">
               {[
@@ -226,6 +241,14 @@ export function PaymentHistoryManagement() {
                 </div>
               ))}
             </dl>
+          )}
+          {selected?.invoiceRequest && (
+            <PaymentInvoicePanel
+              key={selected.orderCode}
+              orderCode={selected.orderCode}
+              invoice={selected.invoiceRequest}
+              onIssued={(invoice) => setSelected((current) => current && { ...current, invoiceRequest: invoice })}
+            />
           )}
         </DialogContent>
       </Dialog>

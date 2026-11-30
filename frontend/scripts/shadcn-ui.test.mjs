@@ -202,8 +202,12 @@ test('Homepage and catalog share the same modern plan cards, live data and selec
     const catalogCard = host.querySelector('[data-plan-code="business_starter"]');
     assert.equal(catalogCard.className, cardClasses);
     assert.equal(catalogCard.dataset.planVariant, 'catalog');
-    // Review, chat, drafting, seats and quota scope.
-    assert.equal(catalogCard.querySelectorAll('ul svg').length, 5);
+    // Review, chat, drafting, contract types, seats, team, quota scope and expert verification.
+    assert.equal(catalogCard.querySelectorAll('ul svg').length, 8);
+    assert.match(catalogCard.textContent, /Hợp đồng mua bán, dịch vụ, lao động, thuê văn phòng/);
+    assert.match(catalogCard.textContent, /Mời Staff, phân quyền Owner – Staff, báo cáo tổ chức/);
+    assert.match(host.querySelector('table').textContent, /Báo cáo tổ chức theo kỳ/);
+    assert.match(catalogCard.textContent, /Chuyên gia pháp lý xác minh kết quả rà soát/);
     assert.match(catalogCard.textContent, /301 lượt rà soát/);
     assert.match(catalogCard.textContent, /512\.345/);
     assert.match(host.querySelector('table').textContent, /512\.345/);
@@ -579,14 +583,29 @@ test('Quota notice offers plans to owners and personal users, directs members to
     assert.match(html, /href="\/contract"/);
     if (role === 'owner' || role === 'user') {
       assert.match(html, /href="\/goi-dich-vu"/);
-      // Plan managers can buy extra units right away.
-      assert.match(html, /href="\/subscription#mua-them-luot"/);
+      // Until the plan is known, no top-up is offered: a free plan cannot buy units.
+      assert.ok(!html.includes('mua-them-luot'));
     } else {
       assert.ok(!html.includes('/goi-dich-vu'));
       assert.ok(!html.includes('mua-them-luot'));
       assert.match(html, /Liên hệ Chủ tổ chức/);
     }
   }
+});
+
+test('Quota notice offers extra units to a paid plan and only an upgrade to a free plan', () => {
+  const notice = (price) => {
+    const accountId = `account-${price}`;
+    testQueryClient.setQueryData(['org-subscription', accountId], { status: 'active', plan: { price } });
+    return renderToStaticMarkup(React.createElement(ReviewBlockedNotice, { reason: 'quota', role: 'user', accountId }));
+  };
+  const free = notice(0);
+  assert.ok(!free.includes('mua-them-luot'));
+  assert.match(free, /Gói miễn phí không mua thêm lượt được/);
+  assert.match(free, />Nâng cấp gói</);
+  const pro = notice(99000);
+  assert.match(pro, /href="\/subscription#mua-them-luot"/);
+  assert.match(pro, />Xem gói dịch vụ</);
 });
 async function flush() { await React.act(async () => { await wait(); }); }
 

@@ -13,6 +13,7 @@ import {
   Package,
   Scale,
   Sparkles,
+  Tags,
   UserCog,
   UserRound,
   Users,
@@ -39,9 +40,14 @@ const groupIcons: Record<AuditGroup, ReactNode> = {
   member: <Users size={22} aria-hidden="true" />,
   organization: <Building2 size={22} aria-hidden="true" />,
   subscription: <Package size={22} aria-hidden="true" />,
+  plan: <Tags size={22} aria-hidden="true" />,
   payment: <CreditCard size={22} aria-hidden="true" />,
   account: <KeyRound size={22} aria-hidden="true" />,
   ai_job: <Sparkles size={22} aria-hidden="true" />,
+  contract: <FileText size={22} aria-hidden="true" />,
+  review: <Sparkles size={22} aria-hidden="true" />,
+  draft: <FileText size={22} aria-hidden="true" />,
+  verification: <Scale size={22} aria-hidden="true" />,
 };
 
 const headerTone = {
@@ -63,7 +69,7 @@ function Card({ title, avatar, children }: { title: string; avatar: ReactNode; c
 }
 
 export function AuditEventDialog({ event, onClose }: { event: AuditEvent | null; onClose: () => void }) {
-  const changes = event ? describeAuditChanges(event.changes) : [];
+  const changes = event ? describeAuditChanges(event.changes, event.action) : [];
   const group = event ? auditGroupOf(event.action) : null;
   const tone = headerTone[event ? auditTone(event.action) : "neutral"];
   const system = event?.actor.role === "system";

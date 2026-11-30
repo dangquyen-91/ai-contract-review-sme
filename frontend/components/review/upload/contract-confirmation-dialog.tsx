@@ -217,9 +217,7 @@ export function ContractConfirmationDialog({ contractId, contractTitle, isReview
     : null;
   const shownStatus = asVersion && (view === "blocked" || view === "classify_failed") ? null : status;
   return <AnalysisFocusDialog contractTitle={contractTitle} orgId={orgId} role={role}
-    paymentOption={!asVersion && personal && orgId && canStart && contract.reviewBilling?.ready ? <ContractReviewPayment key={contract.reviewBilling.versionId} contractId={contractId} accountId={orgId} disabled={busy} onPrepare={async () => {
-      if (changed) await confirm.mutateAsync({ contractId, type: selected.type!, ourParty: selectedParty });
-    }} /> : undefined}
+    paymentOption={!asVersion && personal && orgId && canStart && contract.reviewBilling?.ready ? <ContractReviewPayment key={contract.reviewBilling.versionId} contractId={contractId} accountId={orgId} /> : undefined}
     billing={contract.reviewBilling}
     contractType={asVersion ? undefined : selected.type}
     isReviewing={busy}

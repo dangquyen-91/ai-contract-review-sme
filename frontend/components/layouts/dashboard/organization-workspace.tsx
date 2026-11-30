@@ -55,7 +55,7 @@ export function OrganizationWorkspace({
     roleLabel,
     selectTab,
   } = workspace;
-  const activeKey = pathname === "/reports" ? "reports" : pathname === routes.subscription ? "subscription" : pathname.startsWith("/management/organizations")
+  const activeKey = pathname === "/reports" ? "reports" : pathname === routes.activity ? "activity" : pathname === routes.subscription ? "subscription" : pathname.startsWith("/management/organizations")
     ? "organizations"
     : pathname.startsWith("/management/legal-sources")
       ? "legal-sources"

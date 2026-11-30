@@ -9,9 +9,14 @@ export const auditGroupLabels: Record<AuditGroup, string> = {
   member: "Thành viên",
   organization: "Tổ chức",
   subscription: "Gói dịch vụ",
+  plan: "Bảng giá gói",
   payment: "Thanh toán",
   account: "Bảo mật tài khoản",
   ai_job: "Tác vụ AI",
+  contract: "Hợp đồng",
+  review: "Rà soát AI",
+  draft: "Soạn hợp đồng",
+  verification: "Xác minh chuyên gia",
 };
 
 const actionLabels: Record<string, string> = {
@@ -37,6 +42,20 @@ const actionLabels: Record<string, string> = {
   "payment.activation_failed": "Kích hoạt thanh toán thất bại",
   "account.password_change": "Đổi mật khẩu",
   "ai_job.cancel": "Hủy tác vụ AI",
+  "plan.update": "Sửa gói dịch vụ",
+  "payment.invoice_requested": "Yêu cầu xuất hóa đơn",
+  "payment.invoice_issued": "Đã xuất hóa đơn",
+  "contract.upload": "Tải lên hợp đồng",
+  "contract.delete": "Xóa hợp đồng",
+  "review.start": "Bắt đầu rà soát AI",
+  "review.cancel": "Hủy rà soát AI",
+  "draft.create": "Tạo bản nháp",
+  "draft.complete": "Hoàn tất bản nháp",
+  "draft.export": "Tải xuống hợp đồng soạn",
+  "draft.publish": "Chuyển bản nháp sang rà soát",
+  "draft.delete": "Xóa bản nháp",
+  "verification.request": "Gửi chuyên gia xác minh",
+  "plan.update_top_up": "Sửa gói mua thêm lượt",
 };
 
 export const auditActionLabel = (action: string) => actionLabels[action] ?? action;
@@ -51,6 +70,10 @@ const targetTypeLabels: Record<string, string> = {
   subscription: "Gói dịch vụ",
   payment: "Đơn thanh toán",
   review: "Tác vụ rà soát",
+  plan: "Gói dịch vụ",
+  top_up_pack: "Gói mua thêm lượt",
+  contract: "Hợp đồng",
+  draft: "Bản nháp",
 };
 export const auditTargetTypeLabel = (type: string) => targetTypeLabels[type] ?? type;
 
@@ -81,6 +104,20 @@ const fieldLabels: Record<string, string> = {
   reason: "Lý do",
   status: "Trạng thái tác vụ",
   refunded: "Hoàn lượt",
+  format: "Định dạng",
+  imported: "Nhập từ tệp",
+  taxCode: "Mã số thuế",
+  invoiceNumber: "Số hóa đơn",
+};
+// Fields a Manager can edit on a plan or top-up pack.
+const planFieldLabels: Record<string, string> = {
+  name: "Tên gói",
+  price: "Giá",
+  analysisLimit: "Lượt rà soát",
+  draftingLimit: "Lượt soạn AI",
+  chatLimit: "Lượt chat",
+  memberLimit: "Số thành viên",
+  units: "Số lượt",
 };
 // Fields a Manager can edit on a legal source, listed under "Trường đã sửa".
 const legalSourceFieldLabels: Record<string, string> = {
@@ -117,8 +154,9 @@ function formatValue(field: string, value: unknown): string {
   if (field === "isActive") return value ? "Đang hoạt động" : "Đã khóa";
   if (field === "role") return roleLabels[String(value)] ?? String(value);
   if (field === "status") return reviewStatusLabels[String(value)] ?? String(value);
+  if (field === "format") return value === "print" ? "Bản in" : "Tệp Word";
   if (field === "refunded") return value ? "Đã hoàn lại cho tài khoản" : "Chưa hoàn";
-  if (field === "amount" && typeof value === "number") return `${value.toLocaleString("vi-VN")} ₫`;
+  if ((field === "amount" || field === "price") && typeof value === "number") return `${value.toLocaleString("vi-VN")} ₫`;
   if (field === "purpose") return purposeLabels[String(value)] ?? String(value);
   if (field === "action") return paymentActionLabels[String(value)] ?? String(value);
   if (field === "effectiveAt") {
@@ -138,12 +176,13 @@ const isChange = (value: unknown): value is { from: unknown; to: unknown } =>
  * The recorded details of an event as readable rows. An edit keeps `before` and
  * `after` apart; `value` is the one-line form, `from → to` for edits.
  */
-export function describeAuditChanges(changes: AuditEvent["changes"]) {
+export function describeAuditChanges(changes: AuditEvent["changes"], action = "") {
+  const labels = action.startsWith("plan.") ? { ...fieldLabels, ...planFieldLabels } : fieldLabels;
   return Object.entries(changes ?? {}).map(([field, value]) => {
     const edit = isChange(value) ? { before: formatValue(field, value.from), after: formatValue(field, value.to) } : null;
     return {
       field,
-      label: fieldLabels[field] ?? field,
+      label: labels[field] ?? field,
       before: edit?.before ?? null,
       after: edit?.after ?? formatValue(field, value),
       value: edit ? `${edit.before} → ${edit.after}` : formatValue(field, value),

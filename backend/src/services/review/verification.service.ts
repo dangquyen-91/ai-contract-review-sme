@@ -23,6 +23,7 @@ import { redactionPolicyFor } from '../contract/redactionPolicy.service';
 import { archiveExpertWork, historicalExpertWork } from './expertWork.service';
 import { FAILED_CHECK_LABELS } from '../playbook/playbookSchema';
 import { countIssues } from '../playbook/playbook.service';
+import { hasExpertSupport } from '../billing/subscription.service';
 
 type ExpertActionType = (typeof EXPERT_ACTIONS)[number];
 type FindingDoc = HydratedDocument<RiskFinding>;
@@ -84,6 +85,15 @@ async function loadVerifiableReview(orgId: string, reviewId: string) {
   return review;
 }
 
+/** Expert verification is a plan benefit; the free plan does not include it. */
+async function assertExpertSupport(orgId: string) {
+  if (!(await hasExpertSupport(orgId)))
+    throw AppError.forbidden(
+      'Gói hiện tại chưa có chuyên gia hỗ trợ xác minh. Vui lòng nâng cấp gói để gửi yêu cầu.',
+      'EXPERT_PLAN_REQUIRED',
+    );
+}
+
 async function assertExpertAvailable() {
   const hasExpert = await UserModel.exists({ platformRole: 'expert', isActive: true, deletedAt: null });
   if (!hasExpert) {
@@ -93,6 +103,7 @@ async function assertExpertAvailable() {
 
 export async function requestVerification(orgId: string, userId: string, reviewId: string, note?: string, shareOriginalFile = false) {
   const review = await loadVerifiableReview(orgId, reviewId);
+  await assertExpertSupport(orgId);
   await assertExpertAvailable();
   const now = new Date();
   const consent = { consentedAt: now, consentedBy: userId, shareOriginalFile };
