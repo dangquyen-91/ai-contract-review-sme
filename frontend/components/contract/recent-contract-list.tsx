@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { ArrowRight, ChevronRight, FileText } from "lucide-react";
+import { ArrowRight, ChevronRight, FileText, Upload } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { contractTypeLabels, formatContractDate } from "@/config/contract-display";
 import { routes } from "@/config/routes";
@@ -43,9 +44,19 @@ function RecentRow({ contract }: { contract: DashboardContract }) {
   );
 }
 
-export function RecentContractList({ contracts }: { contracts: DashboardContract[] }) {
+export function RecentContractList({
+  contracts,
+  onUpload,
+  className = "",
+}: {
+  contracts: DashboardContract[];
+  /** Shown under a short list, so a half-empty card still leads somewhere. */
+  onUpload?: () => void;
+  className?: string;
+}) {
+  const invite = onUpload && contracts.length < 5;
   return (
-    <section aria-labelledby="recent-contracts-heading" className="overflow-hidden rounded-[14px] border border-[#e4e8ef] bg-white shadow-[0_22px_50px_-48px_rgb(23_45_78_/_0.7)]">
+    <section aria-labelledby="recent-contracts-heading" className={`flex flex-col overflow-hidden rounded-[14px] border border-[#e4e8ef] bg-white shadow-[0_22px_50px_-48px_rgb(23_45_78_/_0.7)] ${className}`}>
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e4e8ef] px-5 py-4">
         <div>
           <h2 id="recent-contracts-heading" className="m-0 text-ui-card font-semibold">Hợp đồng gần đây</h2>
@@ -61,7 +72,16 @@ export function RecentContractList({ contracts }: { contracts: DashboardContract
           {contracts.map((contract) => <RecentRow key={contract.id ?? contract._id} contract={contract} />)}
         </ul>
       ) : (
-        <p className="m-0 px-5 py-8 text-center text-ui text-muted-foreground">Hợp đồng bạn tải lên sẽ xuất hiện tại đây.</p>
+        !invite && <p className="m-0 px-5 py-8 text-center text-ui text-muted-foreground">Hợp đồng bạn tải lên sẽ xuất hiện tại đây.</p>
+      )}
+      {invite && (
+        <div className="flex flex-1 flex-col items-center justify-center gap-3 border-t border-dashed border-[#e4e8ef] bg-[#fafbfd] px-5 py-8 text-center">
+          <span className="grid size-10 place-items-center rounded-xl bg-blue-50 text-blue-600"><Upload aria-hidden="true" className="size-4" /></span>
+          <p className="m-0 max-w-sm text-ui-meta text-muted-foreground">
+            {contracts.length ? "Tải thêm hợp đồng để theo dõi rủi ro và tiến độ rà soát tại đây." : "Hợp đồng bạn tải lên sẽ xuất hiện tại đây."}
+          </p>
+          <Button size="sm" variant="outline" onClick={onUpload}>Tải hợp đồng lên</Button>
+        </div>
       )}
     </section>
   );

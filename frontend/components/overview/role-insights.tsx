@@ -139,7 +139,7 @@ export function RoleInsights({
         className={
           reportPage
             ? `${styles.panel} ${styles.filters} flex flex-wrap items-center justify-between gap-4`
-            : "flex flex-wrap items-end justify-between gap-3 rounded-xl bg-muted/40 p-3 sm:px-4"
+            : "flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#e4e8ef] bg-white p-3 sm:px-4"
         }
       >
         <div className="flex flex-wrap items-center gap-3">

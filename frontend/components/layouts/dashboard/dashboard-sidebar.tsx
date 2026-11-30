@@ -64,9 +64,9 @@ export function DashboardNavigation({
             </>
           );
           return (
-            <div key={item.key} className={mobile ? "shrink-0" : undefined}>
+            <div key={item.key} className={mobile ? "shrink-0" : item.group ? "[&:not(:first-child)]:mt-5" : undefined}>
               {!mobile && item.group && (
-                <p className="mb-2 mt-4 px-3 text-[10px] font-semibold uppercase tracking-wider text-slate-400 first:mt-0">
+                <p className="mb-2 px-3 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
                   {item.group}
                 </p>
               )}

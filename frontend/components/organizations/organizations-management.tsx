@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Building2, RefreshCw, Search, X } from "lucide-react";
+import { Briefcase, Building2, CalendarDays, Check, Copy, Hash, MapPin, RefreshCw, Search, X, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
@@ -10,10 +10,68 @@ import { useOrganizationsList } from "@/hooks/organizations/use-organizations";
 import { usePaginationPage } from "@/hooks/shared/use-pagination-page";
 import type { Organization } from "@/types/organization";
 import { useIndustryOptions } from "@/hooks/organizations/use-industry-options";
+import { NativeSelect } from "@/components/ui/native-select";
+import { ListPagination } from "@/components/management/list-pagination";
 import styles from "@/styles/user_management/user-management.module.css";
 
 function formatDate(value: string) {
   return new Date(value).toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
+}
+
+/** Up to two initials, e.g. "Công ty TNHH Tài Coca" → "TC" (legal prefixes skipped). */
+function initials(name: string) {
+  const words = name.replace(/^(công ty|cty|tnhh|cổ phần|cp)\s+/gi, "").replace(/\b(tnhh|cổ phần|cp)\b/gi, "").trim().split(/\s+/).filter(Boolean);
+  const picked = [words[0], words[words.length - 1]];
+  return (words.length > 1 ? picked.map((word) => word[0]).join("") : (words[0] ?? "").slice(0, 2)).toUpperCase() || "?";
+}
+
+function OrganizationAvatar({ name, large = false }: { name: string; large?: boolean }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={`grid shrink-0 place-items-center rounded-xl bg-[#eef4ff] font-semibold text-[#2864dc] ring-1 ring-inset ring-[#dce7fa] ${large ? "size-12 text-base" : "size-9 text-xs"}`}
+    >
+      {initials(name)}
+    </span>
+  );
+}
+
+function IndustryBadge({ label }: { label: string | null }) {
+  if (!label) return <span className="text-slate-400">—</span>;
+  return <span className="inline-flex max-w-full truncate rounded-md bg-slate-50 px-2 py-0.5 text-xs font-medium text-slate-600 ring-1 ring-inset ring-slate-200">{label}</span>;
+}
+
+function Detail({ icon: Icon, label, children, wide = false }: { icon: LucideIcon; label: string; children: React.ReactNode; wide?: boolean }) {
+  return (
+    <div className={`flex gap-3 rounded-xl border border-[#eef2f7] bg-[#fafbfd] p-3.5 ${wide ? "sm:col-span-2" : ""}`}>
+      <Icon className="mt-0.5 size-4 shrink-0 text-slate-400" aria-hidden="true" />
+      <div className="min-w-0">
+        <dt className="text-xs text-slate-500">{label}</dt>
+        <dd className="mt-1 break-words text-sm font-medium text-slate-900">{children}</dd>
+      </div>
+    </div>
+  );
+}
+
+function CopyId({ id }: { id: string }) {
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(id);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1500);
+    } catch {
+      setCopied(false);
+    }
+  };
+  return (
+    <span className="flex items-center gap-1.5">
+      <span className="truncate font-mono text-xs">{id}</span>
+      <Button type="button" variant="ghost" size="icon-xs" aria-label={copied ? "Đã sao chép mã tổ chức" : "Sao chép mã tổ chức"} title="Sao chép" onClick={() => void copy()}>
+        {copied ? <Check className="text-emerald-600" aria-hidden="true" /> : <Copy aria-hidden="true" />}
+      </Button>
+    </span>
+  );
 }
 
 export function OrganizationsManagement() {
@@ -52,10 +110,10 @@ export function OrganizationsManagement() {
             <Button type="submit" size="sm" variant="ghost" className={styles.searchButton}>Tìm kiếm</Button>
           </div>
           <div className={styles.filters}>
-            <select aria-label="Lọc ngành nghề" className="h-11 rounded-lg border border-input bg-card px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/30" value={industry} onChange={(event) => { setIndustry(event.target.value); void setPage(1); }}>
+            <NativeSelect aria-label="Lọc ngành nghề" value={industry} onChange={(event) => { setIndustry(event.target.value); void setPage(1); }}>
               <option value="">Tất cả ngành nghề</option>
               {industries.map((option) => <option key={option.code} value={option.code}>{option.name}</option>)}
-            </select>
+            </NativeSelect>
             <Button type="button" size="icon-sm" variant="ghost" aria-label="Tải lại danh sách" title="Tải lại danh sách" className={styles.refresh} disabled={list.isFetching || allOrganizations.isFetching} onClick={() => { void list.refetch(); void allOrganizations.refetch(); }}><RefreshCw className={list.isFetching || allOrganizations.isFetching ? "animate-spin motion-reduce:animate-none" : ""} aria-hidden="true" /></Button>
           </div>
         </form>
@@ -70,7 +128,7 @@ export function OrganizationsManagement() {
           </div>
         ) : (
           <div aria-busy={list.isFetching}>
-            <Table className="min-w-[750px]">
+            <Table className="min-w-[860px]">
               <caption className="sr-only">Tên, mã số thuế, địa chỉ, ngành nghề và ngày tạo tổ chức</caption>
               <TableHeader>
                 <TableRow>{["Tổ chức", "Mã số thuế", "Địa chỉ", "Ngành nghề", "Ngày tạo", "Thao tác"].map((label) => <TableHead scope="col" key={label}>{label}</TableHead>)}</TableRow>
@@ -78,42 +136,66 @@ export function OrganizationsManagement() {
               <TableBody>
                 {list.data.items.map((organization) => (
                   <TableRow key={organization.id}>
-                    <TableCell className="font-medium">{organization.name}</TableCell>
-                    <TableCell>{organization.taxCode ?? "—"}</TableCell>
-                    <TableCell className="max-w-[260px] whitespace-normal">{organization.address ?? "—"}</TableCell>
-                    <TableCell>{organization.industry ? industryLabel(organization.industry) : "—"}</TableCell>
-                    <TableCell>{formatDate(organization.createdAt)}</TableCell>
-                    <TableCell><Button variant="outline" size="sm" onClick={() => setSelected(organization)}>Xem chi tiết</Button></TableCell>
+                    <TableCell className="max-w-[240px]">
+                      <span className="flex items-center gap-3">
+                        <OrganizationAvatar name={organization.name} />
+                        <span className="min-w-0 truncate font-medium text-slate-900" title={organization.name}>{organization.name}</span>
+                      </span>
+                    </TableCell>
+                    <TableCell className="font-mono text-xs tabular-nums">{organization.taxCode ?? <span className="font-sans text-slate-400">—</span>}</TableCell>
+                    <TableCell className="max-w-[280px] whitespace-normal">
+                      {organization.address ? <span className="line-clamp-2 text-slate-600" title={organization.address}>{organization.address}</span> : <span className="text-slate-400">—</span>}
+                    </TableCell>
+                    <TableCell className="max-w-[200px]"><IndustryBadge label={organization.industry ? industryLabel(organization.industry) : null} /></TableCell>
+                    <TableCell className="whitespace-nowrap text-slate-600">{formatDate(organization.createdAt)}</TableCell>
+                    <TableCell>
+                      <Button variant="ghost" size="sm" className="text-[#2864dc] hover:bg-[#f0f5ff]" aria-label={`Xem chi tiết ${organization.name}`} onClick={() => setSelected(organization)}>Xem chi tiết</Button>
+                    </TableCell>
                   </TableRow>
                 ))}
               </TableBody>
             </Table>
             {list.data.items.length === 0 && <div role="status" className={styles.empty}><h3>{hasFilters ? "Không tìm thấy tổ chức" : "Chưa có tổ chức nào."}</h3>{hasFilters && <><p>Thử từ khóa khác hoặc xóa bộ lọc để xem toàn bộ danh sách.</p><Button size="sm" variant="outline" onClick={clearFilters}>Xóa bộ lọc</Button></>}</div>}
-            <footer className={styles.footer}>
-              <p role="status">{list.data.total > 0 ? <>Hiển thị <strong>{((page - 1) * list.data.limit + 1).toLocaleString("vi-VN")}–{Math.min(page * list.data.limit, list.data.total).toLocaleString("vi-VN")}</strong> trong <strong>{list.data.total.toLocaleString("vi-VN")}</strong> tổ chức</> : "0 tổ chức"}</p>
-              <nav aria-label="Phân trang tổ chức" className="flex items-center gap-2">
-                <Button variant="outline" size="sm" disabled={page <= 1 || list.isFetching} onClick={() => void setPage(page - 1)}>Trước</Button>
-                <span>Trang {page} / {list.data.totalPages}</span>
-                <Button variant="outline" size="sm" disabled={page >= list.data.totalPages || list.isFetching} onClick={() => void setPage(page + 1)}>Sau</Button>
-              </nav>
-            </footer>
+            <ListPagination
+              page={page}
+              total={list.data.total}
+              limit={list.data.limit}
+              totalPages={list.data.totalPages}
+              busy={list.isFetching}
+              unit="tổ chức"
+              label="Phân trang tổ chức"
+              onPageChange={(next) => void setPage(next)}
+            />
           </div>
         )}
       </div>
       <Dialog open={selected !== null} onOpenChange={(open) => { if (!open) setSelected(null); }}>
-        <DialogContent>
-          <DialogTitle>{selected?.name ?? "Thông tin tổ chức"}</DialogTitle>
-          <DialogDescription>Thông tin chi tiết của tổ chức trên hệ thống.</DialogDescription>
-          {selected && <dl className="grid gap-4 text-sm">
-            {[
-              ["Mã tổ chức", selected.id],
-              ["Mã số thuế", selected.taxCode ?? "—"],
-              ["Địa chỉ", selected.address ?? "—"],
-              ["Ngành nghề", selected.industry ? industryLabel(selected.industry) : "—"],
-              ["Ngày tạo", formatDate(selected.createdAt)],
-              ["Cập nhật lần cuối", formatDate(selected.updatedAt)],
-            ].map(([label, value]) => <div key={label}><dt className="text-xs text-slate-500">{label}</dt><dd className="mt-1 break-words font-medium">{value}</dd></div>)}
-          </dl>}
+        <DialogContent className="sm:max-w-xl">
+          <div className="flex items-center gap-3.5 pr-8">
+            {selected && <OrganizationAvatar name={selected.name} large />}
+            <div className="min-w-0">
+              <DialogTitle className="truncate">{selected?.name ?? "Thông tin tổ chức"}</DialogTitle>
+              <DialogDescription className="mt-1">
+                {selected?.industry ? industryLabel(selected.industry) : "Chưa chọn ngành nghề"} · tạo ngày {selected ? formatDate(selected.createdAt) : "—"}
+              </DialogDescription>
+            </div>
+          </div>
+          {selected && (
+            <dl className="mt-2 grid gap-3 sm:grid-cols-2">
+              <Detail icon={Hash} label="Mã số thuế">
+                {selected.taxCode ? <span className="font-mono tabular-nums">{selected.taxCode}</span> : <span className="font-normal text-slate-400">Chưa cập nhật</span>}
+              </Detail>
+              <Detail icon={Briefcase} label="Ngành nghề">
+                {selected.industry ? industryLabel(selected.industry) : <span className="font-normal text-slate-400">Chưa chọn</span>}
+              </Detail>
+              <Detail icon={MapPin} label="Địa chỉ" wide>
+                {selected.address ?? <span className="font-normal text-slate-400">Chưa cập nhật</span>}
+              </Detail>
+              <Detail icon={CalendarDays} label="Ngày tạo">{formatDate(selected.createdAt)}</Detail>
+              <Detail icon={CalendarDays} label="Cập nhật lần cuối">{formatDate(selected.updatedAt)}</Detail>
+              <Detail icon={Building2} label="Mã tổ chức" wide><CopyId id={selected.id} /></Detail>
+            </dl>
+          )}
         </DialogContent>
       </Dialog>
     </section>
