@@ -45,6 +45,7 @@ export function getDashboardNavigation(role: DashboardRole): NavigationItem[] {
     { key: "overview", href: "/management", label: "Tổng quan", icon: "chart", group: "Không gian quản lý", mobile: true },
     { key: "organizations", href: "/management/organizations", label: "Tổ chức", icon: "building", mobile: true },
     { key: "payments", href: "/management/payments", label: "Lịch sử giao dịch", icon: "document", mobile: true },
+    { key: "plan-catalog", href: "/management/plans", label: "Quản lý gói", icon: "sparkle", mobile: true },
     { key: "legal-sources", href: "/management/legal-sources", label: "Kho pháp lý", icon: "scales", mobile: true },
     { key: "contract-templates", href: "/management/contract-templates", label: "Mẫu hợp đồng", icon: "document", mobile: true },
     ...reports,
@@ -69,6 +70,7 @@ export function getDashboardNavigation(role: DashboardRole): NavigationItem[] {
     ...(role === "owner" ? [
       { key: "administration", href: organizationDashboardPath(role, "administration"), label: "Quản trị", icon: "team" as const, mobile: true, workspaceTab: true },
       { key: "members", href: organizationDashboardPath(role, "members"), label: "Thành viên & lời mời", icon: "team" as const, mobile: true, workspaceTab: true },
+      { key: "activity", href: routes.activity, label: "Nhật ký hoạt động", icon: "shield" as const, mobile: true },
     ] : []),
     // Plans of the workspace stay inside the dashboard, as for personal accounts.
     ...supportNavigation.map((item) => (item.key === "plans" ? { ...item, key: "subscription", href: routes.subscription } : item)),
