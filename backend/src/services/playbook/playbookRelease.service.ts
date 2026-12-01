@@ -14,8 +14,8 @@ import { PlaybookBundle, playbookBundleSchema } from './playbookSchema';
 import { PLAYBOOK_SEED, PLAYBOOK_SEED_VERSION } from './playbookSeed';
 
 const REGISTRY_CACHE_LIMIT = 8;
-const FACTS_UNIT_KEY = 'facts';
-const FACTS_UNIT_TITLE = 'Điều kiện áp dụng tiêu chí';
+export const FACTS_UNIT_KEY = 'facts';
+export const FACTS_UNIT_TITLE = 'Điều kiện áp dụng tiêu chí';
 
 const registries = new Map<string, Promise<PlaybookRegistry>>();
 
