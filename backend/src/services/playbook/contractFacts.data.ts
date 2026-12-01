@@ -81,6 +81,4 @@ const FACTS: Record<string, Omit<FactDefinition, 'code'>> = {
   ),
 };
 
-export const CONTRACT_FACTS = FACTS;
-
 export const CONTRACT_FACT_SEED: FactDefinition[] = Object.entries(FACTS).map(([code, definition]) => ({ code, ...definition }));

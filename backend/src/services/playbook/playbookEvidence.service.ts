@@ -5,7 +5,8 @@ import type { ClauseCategory } from '../../models/clauseTypeTaxonomy.model';
 import { generateJson } from '../ai/llm.service';
 import { placeholderInstruction, Redactor } from '../ai/redaction.service';
 import { describeReviewContext, ReviewContext } from '../contract/contractProfile.service';
-import { applicableChecks, CLAUSE_PLAYBOOKS, fieldsUsedBy, getClausePlaybook, getContractPlaybook } from './playbook.service';
+import { applicableChecks, fieldsUsedBy } from './playbook.service';
+import type { PlaybookRegistry } from './playbookRegistry';
 import {
   ClausePlaybook,
   ContractFact,
@@ -14,7 +15,6 @@ import {
   PlaybookCheck,
   PlaybookField,
 } from './playbookSchema';
-import { CONTRACT_FACTS } from './contractFacts.data';
 import { foldForMatch, locateQuote } from './quoteMatching';
 import { containsBlank } from './blanks';
 import { numberSupportedByQuote, numericCandidates, textSupportedByQuote } from './valueSupport';
@@ -79,6 +79,7 @@ export interface CollectEvidenceInput {
   context: ReviewContext;
   clauses: EvidenceClause[];
   redactor: Redactor;
+  playbook: PlaybookRegistry;
   signal?: AbortSignal;
 }
 
@@ -506,6 +507,7 @@ function searchPrompt(
   clauses: EvidenceClause[],
   requests: { id: string; field: PlaybookField; scope: string }[],
   facts: ContractFact[],
+  factExtraction: (fact: ContractFact) => string,
   coverage: { id: ClauseCategory; topic: string }[],
   redactor: Redactor,
 ) {
@@ -522,7 +524,7 @@ function searchPrompt(
     : 'Task 1, "fields": return an empty array.';
   const factBlock = facts.length
     ? `Task 2, "facts": for each fact decide "true" or "false" only when the contract text shows it, otherwise "unknown". For "true" or "false" give "clauseIndex" and a verbatim "quote" that shows it.\n${facts
-        .map((fact) => `- fact="${fact}": ${CONTRACT_FACTS[fact].extraction}`)
+        .map((fact) => `- fact="${fact}": ${factExtraction(fact)}`)
         .join('\n')}`
     : 'Task 2, "facts": return an empty array.';
   return `You look up information in a whole Vietnamese contract.
@@ -560,16 +562,18 @@ export async function collectContractEvidence({
   context,
   clauses,
   redactor,
+  playbook: registry,
   signal,
 }: CollectEvidenceInput): Promise<ContractEvidence> {
   const contractType = context.profileCode;
+  const factExtraction = (fact: ContractFact) => registry.fact(fact)?.extraction ?? fact;
   const pending: PendingClaim[] = [];
   const queueClaim = (claim: Omit<PendingClaim, 'id'>) => pending.push({ ...claim, id: `c${pending.length + 1}` });
 
   const groups = new Map<ClausePlaybook, { clauses: EvidenceClause[]; fields: PlaybookField[]; checks: PlaybookCheck[] }>();
   for (const clause of clauses) {
     for (const type of clause.clauseTypes) {
-      const playbook = getClausePlaybook(type);
+      const playbook = registry.getClausePlaybook(type);
       if (!playbook) continue;
       let group = groups.get(playbook);
       if (!group) {
@@ -581,7 +585,7 @@ export async function collectContractEvidence({
     }
   }
   const searchedOnly = new Set<ClausePlaybook>();
-  for (const playbook of CLAUSE_PLAYBOOKS) {
+  for (const playbook of registry.clausePlaybooks) {
     if (groups.has(playbook) || !playbook.clauseTypes.some((type) => context.clauseCategories.includes(type))) continue;
     const checks = applicableChecks(playbook.checks, contractType);
     if (checks.length === 0) continue;
@@ -648,7 +652,7 @@ export async function collectContractEvidence({
       if (!found?.get(field.key)?.length) requests.push({ id: `${playbook.clauseTypes[0]}.${field.key}`, field, scope: playbook.title, playbook });
     }
   }
-  const contractPlaybook = getContractPlaybook(contractType);
+  const contractPlaybook = registry.getContractPlaybook(contractType);
   const contractChecks = contractPlaybook ? applicableChecks(contractPlaybook.checks, contractType) : [];
   const contractFieldList = contractPlaybook ? neededFields(contractPlaybook.fields, contractChecks) : [];
   for (const field of contractFieldList) {
@@ -681,7 +685,7 @@ export async function collectContractEvidence({
     const askCoverage = chunkIndex === 0 ? coverageRequests : [];
     if (requestChunk.length === 0 && askFacts.length === 0 && askCoverage.length === 0) continue;
     const result = await askJson(
-      searchPrompt(context, clauses, requestChunk, askFacts, askCoverage, redactor),
+      searchPrompt(context, clauses, requestChunk, askFacts, factExtraction, askCoverage, redactor),
       searchResponse,
       searchParser,
       signal,
@@ -723,7 +727,7 @@ export async function collectContractEvidence({
       facts[fact] = evidence;
       queueClaim({
         quote: original,
-        claim: `It is ${raw.value === 'true' ? 'TRUE' : 'FALSE'} that: ${CONTRACT_FACTS[fact].extraction}`,
+        claim: `It is ${raw.value === 'true' ? 'TRUE' : 'FALSE'} that: ${factExtraction(fact)}`,
         apply: (verdict) => {
           if (verdict !== 'supported') facts[fact] = { fact, value: 'unknown' };
         },

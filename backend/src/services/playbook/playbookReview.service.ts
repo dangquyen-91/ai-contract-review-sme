@@ -22,10 +22,12 @@ import {
 import { LEGAL_SOURCE_CATALOG } from '../legal/legalSourceCatalog.data';
 import { LegalChunkMatch, searchLegalChunks } from '../legal/legalRetrieval.service';
 import { DOCUMENT_CHECKS } from './documentChecks.data';
-import { countIssues, getContractPlaybook, IssueCountInput, IssueCounts, issueCountLine, playbookFieldLabel } from './playbook.service';
+import { countIssues, IssueCountInput, IssueCounts, issueCountLine } from './playbook.service';
+import type { PlaybookRegistry } from './playbookRegistry';
+import { getActivePlaybook } from './playbookRelease.service';
 import { askJson, collectContractEvidence, ContractEvidence, EvidenceClause, FieldEvidence } from './playbookEvidence.service';
 import { CheckResult, evaluateContract, PlaybookEvaluation } from './playbookEvaluation.service';
-import { FALLBACK_RULE_PREFIX, FieldCondition, PLAYBOOK_VERSION } from './playbookSchema';
+import { FALLBACK_RULE_PREFIX, FieldCondition } from './playbookSchema';
 import { foldForMatch, locateQuote } from './quoteMatching';
 import { AssessmentPoint, writeAssessment } from './reviewAssessment.service';
 
@@ -415,13 +417,13 @@ function describeProblem(result: CheckResult, missingClause: boolean): string[] 
   return [...lines, ...question];
 }
 
-function evidenceEntries(fields: FieldEvidence[]) {
+function evidenceEntries(fields: FieldEvidence[], fieldLabel: PlaybookRegistry['fieldLabel']) {
   return fields
     .filter((field) => field.quote)
     .filter((field, i, all) => all.findIndex((other) => other.startOffset === field.startOffset && other.endOffset === field.endOffset) === i)
     .map((field) => ({
       fieldKey: field.key,
-      label: playbookFieldLabel(field.key),
+      label: fieldLabel(field.key),
       quote: field.quote,
       clauseIndex: field.clauseIndex,
       startOffset: field.startOffset,
@@ -481,7 +483,11 @@ function describeOutcome(
   return { lines, sources: [] };
 }
 
-function keyTermsOf(evidence: ContractEvidence, clauseIdByIndex: Map<number, Types.ObjectId>) {
+function keyTermsOf(
+  evidence: ContractEvidence,
+  clauseIdByIndex: Map<number, Types.ObjectId>,
+  fieldLabel: PlaybookRegistry['fieldLabel'],
+) {
   const entries = [
     ...evidence.playbooks.flatMap((group) =>
       Object.values(group.fields).map((field) => ({ key: `${group.playbook.clauseTypes[0]}.${field.key}`, field })),
@@ -492,7 +498,7 @@ function keyTermsOf(evidence: ContractEvidence, clauseIdByIndex: Map<number, Typ
     .filter(({ field }) => field.state === 'stated' || field.state === 'deferred')
     .map(({ key, field }) => ({
       key,
-      label: playbookFieldLabel(field.key),
+      label: fieldLabel(field.key),
       numberValue: typeof field.value === 'number' ? field.value : undefined,
       booleanValue: typeof field.value === 'boolean' ? field.value : undefined,
       textValue: typeof field.value === 'string' ? field.value : undefined,
@@ -517,6 +523,7 @@ export async function runPlaybookReview(
     throw AppError.badRequest('Hợp đồng chưa được tách điều khoản.');
   }
   const context = await buildReviewContext(contract);
+  const registry = await getActivePlaybook();
   const redactor = createRedactor(currentVersion.extractedText ?? '', context.redactionPolicy);
 
   const version = await claimStage(currentVersion._id, 'riskDetection', {
@@ -544,7 +551,7 @@ export async function runPlaybookReview(
     const focus = analysisFocus ?? version.analysisFocus ?? undefined;
 
     onProgress?.('collecting_evidence');
-    const evidence = await collectContractEvidence({ context, clauses, redactor, signal });
+    const evidence = await collectContractEvidence({ context, clauses, redactor, signal, playbook: registry });
 
     onProgress?.('evaluating_checks');
     const evaluation = await evaluateContract({
@@ -552,9 +559,10 @@ export async function runPlaybookReview(
       userParty: context.partyCode,
       clauses,
       evidence,
+      playbook: registry,
     });
     const reported = evaluation.results.filter((result) => result.outcome === 'failed' || result.outcome === 'unverified');
-    const contractPlaybook = getContractPlaybook(context.profileCode);
+    const contractPlaybook = registry.getContractPlaybook(context.profileCode);
     const expectedTypeOf = (result: CheckResult) => {
       const check = contractPlaybook?.checks.find((c) => c.code === result.code);
       return check?.test.kind === 'clause_present' ? check.test.clauseType : undefined;
@@ -581,6 +589,7 @@ export async function runPlaybookReview(
             referrals: found,
             problemOf,
             redactor,
+            playbook: registry,
             signal,
           }).catch((err) => {
             if (signal?.aborted) throw err;
@@ -637,9 +646,9 @@ export async function runPlaybookReview(
           checkGroup: result.group,
           outcome: result.outcome,
           label: result.label,
-          playbookVersion: PLAYBOOK_VERSION,
+          playbookVersion: registry.version,
           neutral: result.neutral,
-          evidence: evidenceEntries(result.evidence),
+          evidence: evidenceEntries(result.evidence, registry.fieldLabel),
           observed: result.observed,
           limit: result.limit,
           vagueTerm: result.vagueTerm,
@@ -672,7 +681,7 @@ export async function runPlaybookReview(
           checkGroup: check.group,
           outcome: 'failed',
           label: finding.label,
-          playbookVersion: PLAYBOOK_VERSION,
+          playbookVersion: registry.version,
           evidence: [
             { quote: finding.quote, clauseIndex: finding.clauseIndex, startOffset: finding.startOffset, endOffset: finding.endOffset },
             ...(finding.relatedQuotes ?? []),
@@ -702,7 +711,7 @@ export async function runPlaybookReview(
           checkGroup: 'referral',
           outcome: 'referral',
           label: REFERRAL_LABEL,
-          playbookVersion: PLAYBOOK_VERSION,
+          playbookVersion: registry.version,
           evidence: [
             { quote: referral.quote, clauseIndex: referral.clauseIndex, startOffset: referral.startOffset, endOffset: referral.endOffset },
           ],
@@ -753,7 +762,7 @@ export async function runPlaybookReview(
     const documentCheckCount = Object.keys(DOCUMENT_CHECKS).length;
     const uncoveredTaxonomy = await getTaxonomyByCodes(evaluation.coverage.clauseTypesWithoutPlaybook);
     const checkCoverage = {
-      playbookVersion: PLAYBOOK_VERSION,
+      playbookVersion: registry.version,
       ...evaluation.coverage,
       uncoveredTopics: uncoveredTaxonomy.map((entry) => ({ code: entry.code as string, name: entry.name })),
       documentChecks: documentCheckCount,
@@ -773,7 +782,7 @@ export async function runPlaybookReview(
           checkCoverage,
           overallAssessment: assessment.lines,
           assessmentSources: assessment.sources,
-          keyTerms: keyTermsOf(evidence, new Map(clauses.map((clause) => [clause.index, clause.id]))),
+          keyTerms: keyTermsOf(evidence, new Map(clauses.map((clause) => [clause.index, clause.id])), registry.fieldLabel),
           keyTermsExtractedAt: new Date(),
         },
         $unset: { riskDetectionError: '' },

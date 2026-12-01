@@ -10,7 +10,8 @@ import type { SensitiveDataType } from '../ai/redaction.service';
 import { DEFAULT_INDUSTRIES, DEFAULT_PROFILES, DefaultProfile } from './contractProfile.data';
 import { LEGAL_SOURCE_CATALOG, LegalSourceCode } from '../legal/legalSourceCatalog.data';
 import { legalSourceAvailability } from '../legal/legalSourceAvailability';
-import { applicableChecks, getContractPlaybook } from '../playbook/playbook.service';
+import { applicableChecks } from '../playbook/playbook.service';
+import { getActivePlaybook } from '../playbook/playbookRelease.service';
 
 function assertProfileConsistency(profile: DefaultProfile) {
   const categories = new Set(profile.clauseCategories);
@@ -133,14 +134,15 @@ export function describeReviewContext(context: ReviewContext): string {
 }
 
 export async function listContractProfiles() {
-  const [profiles, industries] = await Promise.all([
+  const [profiles, industries, playbook] = await Promise.all([
     ContractProfileModel.find().sort({ segment: 1, code: 1 }),
     IndustryModel.find().sort({ code: 1 }),
+    getActivePlaybook(),
   ]);
   const expectedByProfile = new Map(
     profiles.map((profile) => {
-      const playbook = getContractPlaybook(profile.code);
-      const checks = playbook ? applicableChecks(playbook.checks, profile.code) : [];
+      const contractPlaybook = playbook.getContractPlaybook(profile.code);
+      const checks = contractPlaybook ? applicableChecks(contractPlaybook.checks, profile.code) : [];
       return [
         profile.code,
         checks.flatMap((check) =>

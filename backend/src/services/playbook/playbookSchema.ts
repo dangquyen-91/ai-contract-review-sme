@@ -2,8 +2,6 @@ import { z } from 'zod';
 import { CLAUSE_CATEGORIES } from '../../models/clauseTypeTaxonomy.model';
 import { LEGAL_SOURCE_CATALOG, LegalSourceCode } from '../legal/legalSourceCatalog.data';
 
-export const PLAYBOOK_VERSION = '1.3.0';
-
 export const CHECK_GROUPS = ['clarity', 'completeness', 'balance', 'compliance'] as const;
 export type CheckGroup = (typeof CHECK_GROUPS)[number];
 

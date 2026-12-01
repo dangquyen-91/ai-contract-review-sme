@@ -49,7 +49,7 @@ import { isLlmConfigured } from '../ai/llm.service';
 import { logger } from '../../config/logger';
 import { ContractProfileModel } from '../../models/contractProfile.model';
 import { isCatalogLegalSourceCode, LEGAL_SOURCE_CATALOG, LegalSourceCode } from './legalSourceCatalog.data';
-import { checkCodesCitingSource } from '../playbook/playbook.service';
+import { getActivePlaybook } from '../playbook/playbookRelease.service';
 import { fileHashOf } from '../contract/contractVersion.service';
 import {
   createFileDownloadLink,
@@ -119,7 +119,7 @@ export async function previewLegalSource(file: LegalFile, input: PreviewNewLegal
     checks: {
       origin: checkOrigin(input.origin, input.gazette),
       documentNumber: numberCheck,
-      anchors: checkAnchors(input.code, chunks),
+      anchors: await checkAnchors(input.code, chunks),
       crossCheck,
     },
     chunks: chunks.map((c) => ({
@@ -398,7 +398,7 @@ export async function createLegalSource({ input, file, referenceFile, actor }: C
   const analyzed = await analyzeLegalFile(file, expectedArticleCount);
   const numberCheck = checkDocumentNumber(documentNumber, analyzed.documentNumber, metadata.textKind);
   assertDocumentNumber(numberCheck);
-  assertAnchors(checkAnchors(metadata.code, analyzed.chunks));
+  assertAnchors(await checkAnchors(metadata.code, analyzed.chunks));
   const crossCheck = await crossCheckOf(metadata.origin, analyzed.articleTexts, file, referenceFile, referenceOrigin);
   assertCrossReference(crossCheck, acknowledgeDifferences);
   const notes = [...documentNumberWarnings(numberCheck), ...crossCheckWarnings(crossCheck)];
@@ -511,7 +511,7 @@ export async function appendLegalSourcePart(
   if (fresh.length === 0) {
     throw AppError.conflict('Mọi điều trong tệp này đã có trong văn bản pháp luật.');
   }
-  assertAnchors(checkAnchors(source.code, fresh));
+  assertAnchors(await checkAnchors(source.code, fresh));
   const freshKeys = new Set(fresh.map((chunk) => chunk.articleKey ?? ''));
   const crossCheck = await crossCheckOf(
     source.origin,
@@ -716,9 +716,10 @@ export async function getLegalSourcePartFile(id: string, partIndex: number, prev
 
 export async function listLegalSourceCatalog() {
   const codes = Object.keys(LEGAL_SOURCE_CATALOG) as LegalSourceCode[];
-  const [sources, profiles] = await Promise.all([
+  const [sources, profiles, playbook] = await Promise.all([
     LegalSourceModel.find({ code: { $in: codes } }).select('code title status ingestion.status'),
     ContractProfileModel.find({ legalSourceCodes: { $in: codes } }).select('code name legalSourceCodes'),
+    getActivePlaybook(),
   ]);
 
   return codes.map((code) => {
@@ -729,7 +730,7 @@ export async function listLegalSourceCatalog() {
       usedByProfiles: profiles
         .filter((p) => p.legalSourceCodes.includes(code))
         .map((p) => ({ code: p.code, name: p.name })),
-      checkCodes: checkCodesCitingSource(code),
+      checkCodes: playbook.checkCodesCitingSource(code),
       legalSource: source
         ? { _id: source.id, title: source.title, status: source.status, ingestionStatus: source.ingestion?.status ?? null }
         : null,
