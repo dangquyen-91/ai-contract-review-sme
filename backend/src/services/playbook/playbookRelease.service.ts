@@ -87,6 +87,43 @@ export function releaseStatsOf(bundle: PlaybookBundle, verification: ArticleRefR
   };
 }
 
+export const unverifiedRefOf = ({ checkCode, ref, status }: ArticleRefResult) => ({
+  checkCode,
+  sourceCode: ref.sourceCode,
+  article: ref.article,
+  clause: ref.clause,
+  verifyText: ref.verifyText,
+  status,
+});
+
+export function verificationOf(results: ArticleRefResult[], trigger: string) {
+  return {
+    checkedAt: new Date(),
+    trigger,
+    legalRefs: results.length,
+    verifiedLegalRefs: results.filter((result) => result.status === 'verified').length,
+    unverifiedRefs: results.filter((result) => result.status !== 'verified').map(unverifiedRefOf),
+  };
+}
+
+export async function recheckActiveRelease(trigger: string) {
+  const activeId = await findActiveReleaseId();
+  if (!activeId) return null;
+  const registry = await getPlaybookRelease(String(activeId));
+  const verification = verificationOf(await verifyPlaybookArticleRefs(bundleArticleRefs(registry.bundle)), trigger);
+  await PlaybookReleaseModel.updateOne({ _id: activeId, status: 'active' }, { $set: { verification } });
+  return { releaseId: registry.releaseId, version: registry.version, verification };
+}
+
+export function requestPlaybookRecheck(trigger: string) {
+  recheckActiveRelease(trigger).catch((err) =>
+    logger.warn('Could not re-check the playbook legal references', {
+      trigger,
+      error: err instanceof Error ? err.message : String(err),
+    }),
+  );
+}
+
 export function unitsOfBundle(bundle: PlaybookBundle): { kind: PlaybookUnitKind; key: string; title: string; json: string }[] {
   return [
     { kind: 'facts', key: FACTS_UNIT_KEY, title: FACTS_UNIT_TITLE, json: JSON.stringify(bundle.facts) },
@@ -137,6 +174,7 @@ export async function seedPlaybookRelease(): Promise<void> {
             definitionJson: JSON.stringify(bundle),
             notes: 'Bộ tiêu chí khởi tạo từ dữ liệu có sẵn của hệ thống.',
             stats: releaseStatsOf(bundle, verification),
+            verification: verificationOf(verification, 'seed'),
             unitRevisions: units.map((unit) => ({ unitId: unit._id, revision: unit.revision })),
             publishedAt: new Date(),
           },
@@ -159,6 +197,10 @@ export async function checkPlaybooksOnStartup(): Promise<void> {
   }
 
   const results = await verifyPlaybookArticleRefs(bundleArticleRefs(playbook.bundle));
+  await PlaybookReleaseModel.updateOne(
+    { _id: playbook.releaseId, status: 'active' },
+    { $set: { verification: verificationOf(results, 'startup') } },
+  );
   const unverified = results.filter((result) => result.status !== 'verified');
   if (unverified.length > 0) {
     logger.warn('Some playbook legal references cannot be verified in the legal knowledge base', {

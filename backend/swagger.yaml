@@ -299,6 +299,44 @@ components:
               label: { type: string }
               value: { description: true, false or unknown }
               quote: { type: string, nullable: true }
+    PlaybookLegalCheck:
+      type: object
+      properties:
+        releaseId: { type: string }
+        version: { type: string }
+        checkedAt: { type: string, format: date-time, nullable: true }
+        trigger: { type: string, nullable: true, enum: [seed, startup, publish, activate, manual, legal_source_ingested, legal_source_updated, legal_source_deleted] }
+        legalRefs: { type: integer, nullable: true }
+        verifiedLegalRefs: { type: integer, nullable: true }
+        checks:
+          type: array
+          description: Checks to review, each with the unit that holds it
+          items:
+            type: object
+            properties:
+              checkCode: { type: string }
+              title: { type: string }
+              group: { type: string }
+              unit: { type: object, nullable: true, properties: { id: { type: string }, title: { type: string } } }
+              refs:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    sourceCode: { type: string }
+                    article: { type: integer }
+                    clause: { type: integer, nullable: true }
+                    verifyText: { type: string }
+                    status: { type: string, enum: [source_unavailable, article_not_found, anchor_not_found] }
+        requiredContent:
+          type: array
+          description: Required content items of a contract playbook whose article cannot be verified
+          items:
+            type: object
+            properties:
+              contractType: { type: string }
+              unit: { type: object, nullable: true, properties: { id: { type: string }, title: { type: string } } }
+              refs: { type: array, items: { type: object } }
     PlaybookChanges:
       type: object
       description: Differences between two playbooks; a check is matched by code, a fact by code, a contract playbook by contract type and a clause playbook by its clause types
@@ -356,6 +394,16 @@ components:
             legalRefs: { type: integer }
             verifiedLegalRefs: { type: integer }
         units: { type: integer, description: Number of playbook units in the release }
+        verification:
+          type: object
+          nullable: true
+          description: Last verification of its cited articles against the legal knowledge base
+          properties:
+            checkedAt: { type: string, format: date-time }
+            trigger: { type: string }
+            legalRefs: { type: integer }
+            verifiedLegalRefs: { type: integer }
+            unverifiedRefs: { type: integer, description: Count; GET /manager/playbooks/legal-check lists them for the active release }
         publishedBy: { type: string, nullable: true, description: Null for the release seeded from the built-in data }
         publishedAt: { type: string, format: date-time }
     PlaybookLegalArticleRef:
@@ -6104,6 +6152,43 @@ paths:
                       version: { type: string }
         '404': { description: Not found }
         '409': { description: PLAYBOOK_RELEASE_ACTIVE, PLAYBOOK_RELEASE_CHANGED or PLAYBOOK_RELEASE_INVALID (meta.problems and meta.unverifiedRefs) }
+
+  /manager/playbooks/releases/{id}/catalog:
+    get:
+      tags: [Playbooks]
+      summary: Export the checks of a release as a Markdown catalog
+      description: Manager only. For each contract type the required content table and every applicable check with its failed label, basis, cited articles (with whether each is verified in the legal knowledge base now) and when it applies; then the document checks and the checks not in use. Suitable for the report appendix.
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Markdown document
+          content:
+            text/markdown:
+              schema: { type: string }
+        '404': { description: Not found }
+
+  /manager/playbooks/legal-check:
+    get:
+      tags: [Playbooks]
+      summary: Checks of the active release whose cited articles cannot be verified
+      description: |
+        Manager only. Every cited article of the active release is verified again whenever a legal source finishes ingesting, is edited (for example marked repealed) or is deleted, and also at startup, publish and activate. This returns the last result, grouped by check and by contract type for required content, with the unit to edit. A compliance check whose article is not verified reports "Chưa xác minh được" instead of "Vi phạm" during reviews; fix it in the draft and publish.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlaybookLegalCheck' }
+    post:
+      tags: [Playbooks]
+      summary: Verify the cited articles of the active release again now
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlaybookLegalCheck' }
 
   /manager/playbooks/test-runs:
     get:

@@ -2,10 +2,16 @@ import mongoose, { HydratedDocument } from 'mongoose';
 import { AppError } from '../../errors/AppError';
 import { PlaybookRelease, PlaybookReleaseModel } from '../../models/playbookRelease.model';
 import { PlaybookUnit, PlaybookUnitModel } from '../../models/playbookUnit.model';
-import { ArticleRefResult, bundleArticleRefs, findPlaybookProblems, verifyPlaybookArticleRefs } from './playbook.service';
+import { bundleArticleRefs, findPlaybookProblems, verifyPlaybookArticleRefs } from './playbook.service';
 import { loadCandidate, playbookKey, playbookProfiles } from './playbookCandidate.service';
 import { testRunRequirement } from './playbookTestRun.service';
-import { getActivePlaybook, getPlaybookRelease, hasPendingChanges, releaseStatsOf } from './playbookRelease.service';
+import {
+  getActivePlaybook,
+  getPlaybookRelease,
+  hasPendingChanges,
+  releaseStatsOf,
+  unverifiedRefOf,
+} from './playbookRelease.service';
 import {
   ClausePlaybook,
   ContractPlaybook,
@@ -82,14 +88,6 @@ export function diffBundles(before: PlaybookBundle | null, after: PlaybookBundle
   return { ...result, empty };
 }
 
-const briefRef = ({ checkCode, ref, status }: ArticleRefResult) => ({
-  checkCode,
-  sourceCode: ref.sourceCode,
-  article: ref.article,
-  clause: ref.clause,
-  verifyText: ref.verifyText,
-  status,
-});
 
 async function inspectBundle(bundle: PlaybookBundle) {
   const parsed = playbookBundleSchema.safeParse(bundle);
@@ -104,7 +102,7 @@ async function inspectBundle(bundle: PlaybookBundle) {
   const verification = await verifyPlaybookArticleRefs(bundleArticleRefs(parsed.data));
   return {
     problems,
-    unverifiedRefs: verification.filter((result) => result.status !== 'verified').map(briefRef),
+    unverifiedRefs: verification.filter((result) => result.status !== 'verified').map(unverifiedRefOf),
     stats: releaseStatsOf(parsed.data, verification),
   };
 }
@@ -156,6 +154,15 @@ function releaseSummary(release: HydratedDocument<PlaybookRelease> | (PlaybookRe
     notes: release.notes,
     stats: release.stats,
     units: release.unitRevisions.length,
+    verification: release.verification
+      ? {
+          checkedAt: release.verification.checkedAt,
+          trigger: release.verification.trigger,
+          legalRefs: release.verification.legalRefs,
+          verifiedLegalRefs: release.verification.verifiedLegalRefs,
+          unverifiedRefs: release.verification.unverifiedRefs.length,
+        }
+      : null,
     publishedBy: release.publishedBy ? String(release.publishedBy) : null,
     publishedAt: release.publishedAt,
   };
@@ -201,6 +208,13 @@ export async function publishPlaybook(userId: string, input: PublishInput) {
           definitionJson: JSON.stringify(bundle),
           notes: input.notes ?? '',
           stats: check.stats,
+          verification: {
+            checkedAt: new Date(),
+            trigger: 'publish',
+            legalRefs: check.stats.legalRefs,
+            verifiedLegalRefs: check.stats.verifiedLegalRefs,
+            unverifiedRefs: check.unverifiedRefs,
+          },
           unitRevisions: unitRevisions.map((entry) => ({ unitId: entry.unitId, revision: entry.revision })),
           publishedBy: userId,
           publishedAt: new Date(),
@@ -278,7 +292,22 @@ export async function activatePlaybookRelease(id: string) {
       { $set: { status: 'superseded' } },
       { session },
     ).select('_id version');
-    const activated = await PlaybookReleaseModel.updateOne({ _id: id, status: 'superseded' }, { $set: { status: 'active' } }, { session });
+    const activated = await PlaybookReleaseModel.updateOne(
+      { _id: id, status: 'superseded' },
+      {
+        $set: {
+          status: 'active',
+          verification: {
+            checkedAt: new Date(),
+            trigger: 'activate',
+            legalRefs: inspection.stats.legalRefs,
+            verifiedLegalRefs: inspection.stats.verifiedLegalRefs,
+            unverifiedRefs: inspection.unverifiedRefs,
+          },
+        },
+      },
+      { session },
+    );
     if (activated.modifiedCount === 0) throw AppError.conflict('Phiên bản vừa thay đổi trạng thái. Vui lòng tải lại.', 'PLAYBOOK_RELEASE_CHANGED');
     const included = new Set(target.unitRevisions.map((entry) => String(entry.unitId)));
     const units = await PlaybookUnitModel.find().session(session);

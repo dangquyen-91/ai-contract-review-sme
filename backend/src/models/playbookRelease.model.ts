@@ -23,6 +23,29 @@ const unitRevisionSchema = new Schema(
   { _id: false },
 );
 
+const unverifiedRefSchema = new Schema(
+  {
+    checkCode: { type: String, required: true },
+    sourceCode: { type: String, required: true },
+    article: { type: Number, required: true },
+    clause: { type: Number },
+    verifyText: { type: String, required: true },
+    status: { type: String, required: true },
+  },
+  { _id: false },
+);
+
+const verificationSchema = new Schema(
+  {
+    checkedAt: { type: Date, required: true },
+    trigger: { type: String, required: true },
+    legalRefs: { type: Number, required: true },
+    verifiedLegalRefs: { type: Number, required: true },
+    unverifiedRefs: { type: [unverifiedRefSchema], default: [] },
+  },
+  { _id: false },
+);
+
 const playbookReleaseSchema = new Schema(
   {
     version: { type: String, required: true, immutable: true },
@@ -30,6 +53,7 @@ const playbookReleaseSchema = new Schema(
     definitionJson: { type: String, required: true, immutable: true, select: false },
     notes: { type: String, default: '' },
     stats: { type: releaseStatsSchema, required: true },
+    verification: { type: verificationSchema, default: undefined },
     unitRevisions: { type: [unitRevisionSchema], default: [] },
     publishedBy: { type: Types.ObjectId, ref: 'User', default: null },
     publishedAt: { type: Date, required: true },

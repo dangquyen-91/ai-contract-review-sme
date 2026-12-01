@@ -50,6 +50,7 @@ router.post('/publish', validate({ body: publishPlaybookSchema }), controller.pu
 router.get('/releases', controller.listPlaybookReleasesHandler);
 router.get('/releases/:id', validate({ params: playbookReleaseIdSchema }), controller.getPlaybookReleaseHandler);
 router.post('/releases/:id/activate', validate({ params: playbookReleaseIdSchema }), controller.activatePlaybookReleaseHandler);
+router.get('/releases/:id/catalog', validate({ params: playbookReleaseIdSchema }), controller.getPlaybookCatalogHandler);
 
 router.post(
   '/test-runs',
@@ -58,6 +59,8 @@ router.post(
   validate({ body: createTestRunSchema }),
   controller.createTestRunHandler,
 );
+router.get('/legal-check', controller.getPlaybookLegalCheckHandler);
+router.post('/legal-check', controller.refreshPlaybookLegalCheckHandler);
 router.get('/test-runs', controller.listTestRunsHandler);
 router.get('/test-runs/:id', validate({ params: testRunIdSchema }), controller.getTestRunHandler);
 

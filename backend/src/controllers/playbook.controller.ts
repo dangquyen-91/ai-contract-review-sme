@@ -4,6 +4,8 @@ import * as service from '../services/playbook/playbookUnit.service';
 import * as publishing from '../services/playbook/playbookPublish.service';
 import * as testRuns from '../services/playbook/playbookTestRun.service';
 import { enqueueTestRun } from '../services/playbook/playbookTestRunWorker.service';
+import * as legalCheck from '../services/playbook/playbookLegalCheck.service';
+import { renderPlaybookCatalog } from '../services/playbook/playbookCatalog.service';
 import { recordAudit, requestActor } from '../services/audit/audit.service';
 import type { PlaybookUnitKind } from '../models/playbookUnit.model';
 
@@ -141,4 +143,20 @@ export const listTestRunsHandler = asyncHandler(async (_req, res) => {
 export const getTestRunHandler = asyncHandler(async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   ok(res, await testRuns.getTestRun(req.params.id));
+});
+
+export const getPlaybookLegalCheckHandler = asyncHandler(async (_req, res) => {
+  ok(res, await legalCheck.getPlaybookLegalCheck());
+});
+
+export const refreshPlaybookLegalCheckHandler = asyncHandler(async (_req, res) => {
+  ok(res, await legalCheck.refreshPlaybookLegalCheck());
+});
+
+export const getPlaybookCatalogHandler = asyncHandler(async (req, res) => {
+  const { version, markdown } = await renderPlaybookCatalog(req.params.id);
+  res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
+  res.setHeader('Content-Disposition', `inline; filename="playbook-catalog-${version}.md"`);
+  res.setHeader('Cache-Control', 'no-store');
+  res.status(200).send(markdown);
 });

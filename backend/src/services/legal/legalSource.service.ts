@@ -49,7 +49,7 @@ import { isLlmConfigured } from '../ai/llm.service';
 import { logger } from '../../config/logger';
 import { ContractProfileModel } from '../../models/contractProfile.model';
 import { isCatalogLegalSourceCode, LEGAL_SOURCE_CATALOG, LegalSourceCode } from './legalSourceCatalog.data';
-import { getActivePlaybook } from '../playbook/playbookRelease.service';
+import { getActivePlaybook, requestPlaybookRecheck } from '../playbook/playbookRelease.service';
 import { fileHashOf } from '../contract/contractVersion.service';
 import {
   createFileDownloadLink,
@@ -794,6 +794,7 @@ export async function updateLegalSource(id: string, actor: LegalActor, input: Up
       actor,
       details: { changes },
     });
+    requestPlaybookRecheck('legal_source_updated');
   }
   return getLegalSource(source.id);
 }
@@ -819,4 +820,5 @@ export async function deleteLegalSource(id: string, actor: LegalActor) {
       files: [...source.parts, ...source.previousParts].map((part) => ({ fileName: part.fileName, fileHash: part.fileHash })),
     },
   });
+  requestPlaybookRecheck('legal_source_deleted');
 }
