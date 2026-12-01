@@ -336,6 +336,7 @@ export type PlaybookTestRun = PlaybookTestRunSummary & {
   matchesCurrentDraft: boolean;
   matchesCurrentPrompts: boolean;
   baseIsActive: boolean;
+  canReuseText?: boolean;
   result: {
     evidenceMode?: "shared" | "separate";
     clauses: { index: number; title: string | null; category: string }[];

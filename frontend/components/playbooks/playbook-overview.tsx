@@ -1,10 +1,12 @@
 "use client";
 import Link from "next/link";
-import { ArrowRight, BookCheck, CircleAlert, FilePenLine, Scale } from "lucide-react";
+import { ArrowRight, BookCheck, CircleAlert, FilePenLine, FlaskConical, Rocket, Scale } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { usePlaybookOverview } from "@/hooks/playbooks/use-playbook-overview";
 import {
+  playbookPublishPath,
+  playbookTestRunsPath,
   playbookUnitPath,
   unitKindDescriptions,
   unitKindLabels,
@@ -70,13 +72,28 @@ export function PlaybookOverview() {
 
   return (
     <div className="space-y-6">
-      <header>
-        <p className="text-xs font-semibold uppercase tracking-widest text-blue-600">Quản lý nội dung</p>
-        <h1 className="mt-2 text-3xl font-bold">Bộ tiêu chí rà soát</h1>
-        <p className="mt-3 max-w-3xl text-sm leading-6 text-slate-500">
-          Tiêu chí AI dùng để chấm hợp đồng. Sửa trên bản nháp, kiểm tra, chạy thử trên hợp đồng mẫu rồi áp dụng thành
-          phiên bản mới; các lượt rà soát đang chạy vẫn giữ phiên bản cũ.
-        </p>
+      <header className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-widest text-blue-600">Quản lý nội dung</p>
+          <h1 className="mt-2 text-3xl font-bold">Bộ tiêu chí rà soát</h1>
+          <p className="mt-3 max-w-3xl text-sm leading-6 text-slate-500">
+            Tiêu chí AI dùng để chấm hợp đồng. Sửa trên bản nháp, kiểm tra, chạy thử trên hợp đồng mẫu rồi áp dụng thành
+            phiên bản mới; các lượt rà soát đang chạy vẫn giữ phiên bản cũ.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" asChild>
+            <Link href={playbookTestRunsPath}>
+              <FlaskConical size={16} /> Chạy thử
+            </Link>
+          </Button>
+          <Button asChild>
+            <Link href={playbookPublishPath}>
+              <Rocket size={16} /> Kiểm tra &amp; áp dụng
+              {pendingUnits.length > 0 && <Badge variant="warning">{pendingUnits.length}</Badge>}
+            </Link>
+          </Button>
+        </div>
       </header>
 
       {error && (

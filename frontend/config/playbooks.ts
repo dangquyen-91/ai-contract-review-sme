@@ -9,6 +9,11 @@ import type {
 
 export const playbooksPath = "/management/playbooks";
 export const playbookUnitPath = (id: string) => `${playbooksPath}/units/${id}`;
+export const playbookPublishPath = `${playbooksPath}/publish`;
+export const playbookTestRunsPath = `${playbooksPath}/test-runs`;
+export const playbookTestRunPath = (id: string) => `${playbookTestRunsPath}/${id}`;
+export const playbookReleasesPath = `${playbooksPath}/releases`;
+export const playbookReleasePath = (id: string) => `${playbookReleasesPath}/${id}`;
 
 export const unitKindLabels: Record<PlaybookUnitKind, string> = {
   facts: "Điều kiện áp dụng",
@@ -48,6 +53,13 @@ export const testRunStatusLabels: Record<TestRunStatus, string> = {
   running: "Đang chạy",
   completed: "Hoàn tất",
   failed: "Thất bại",
+};
+
+export const testRunStatusVariant: Record<TestRunStatus, "neutral" | "info" | "success" | "danger"> = {
+  queued: "neutral",
+  running: "info",
+  completed: "success",
+  failed: "danger",
 };
 
 export const testRunStageLabels: Record<TestRunStage, string> = {

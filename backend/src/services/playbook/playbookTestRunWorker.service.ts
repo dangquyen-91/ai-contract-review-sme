@@ -16,9 +16,13 @@ import { getPlaybookRelease } from './playbookRelease.service';
 import { ClausePlaybook, ContractPlaybook, PlaybookBundle, playbookBundleSchema } from './playbookSchema';
 import { playbookKey } from './playbookCandidate.service';
 import { factsUsedByCheck, fieldsUsedBy } from './playbook.service';
+import { reviewErrorCodeOf } from '../review/reviewErrors';
 
 const TEST_RUN_QUEUE = 'playbook-test-run';
 const TEST_RUN_TIMEOUT_MS = 20 * 60 * 1000;
+const MAX_ATTEMPTS = 3;
+const OVERLOADED_RETRYING = 'AI đang quá tải; hệ thống sẽ tự chạy lại sau ít phút.';
+const OVERLOADED_FAILED = 'AI đang quá tải nên chưa chạy thử được. Vui lòng chạy lại sau ít phút.';
 
 interface TestRunJobData {
   runId: string;
@@ -38,7 +42,8 @@ const getQueue = () => (queue ??= createQueue<TestRunJobData>(TEST_RUN_QUEUE));
 export function enqueueTestRun(runId: string) {
   return addJobWithTimeout(getQueue(), 'test-run', { runId }, {
     jobId: runId,
-    attempts: 1,
+    attempts: MAX_ATTEMPTS,
+    backoff: { type: 'exponential', delay: 20000 },
     removeOnComplete: { age: 24 * 3600 },
     removeOnFail: { age: 7 * 24 * 3600 },
   });
@@ -327,10 +332,19 @@ async function processTestRun(job: Job<TestRunJobData>) {
     );
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
-    logger.warn('Playbook test run failed', { runId, error: message });
+    const overloaded = reviewErrorCodeOf(err) === 'AI_OVERLOADED';
+    const finalAttempt = !overloaded || job.attemptsMade + 1 >= MAX_ATTEMPTS;
+    logger.warn('Playbook test run attempt failed', { runId, attempt: job.attemptsMade + 1, finalAttempt, error: message });
+    if (!finalAttempt) {
+      await PlaybookTestRunModel.updateOne(
+        { _id: runId },
+        { $set: { status: 'queued', error: OVERLOADED_RETRYING }, $unset: { stage: '' } },
+      );
+      throw err;
+    }
     await PlaybookTestRunModel.updateOne(
       { _id: runId },
-      { $set: { status: 'failed', error: message, finishedAt: new Date() }, $unset: { stage: '' } },
+      { $set: { status: 'failed', error: overloaded ? OVERLOADED_FAILED : message, finishedAt: new Date() }, $unset: { stage: '' } },
     );
   }
 }

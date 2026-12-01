@@ -180,7 +180,7 @@ export async function listTestRuns() {
 }
 
 export async function getTestRun(id: string) {
-  const run = await PlaybookTestRunModel.findById(id).select('+resultJson');
+  const run = await PlaybookTestRunModel.findById(id).select('+resultJson +extractedText');
   if (!run) throw AppError.notFound('Không tìm thấy lần chạy thử.');
   const [candidate, active] = await Promise.all([loadCandidate(), getActivePlaybook()]);
   return {
@@ -188,6 +188,7 @@ export async function getTestRun(id: string) {
     matchesCurrentDraft: run.candidateFingerprint === candidateFingerprintOf(candidate.bundle),
     matchesCurrentPrompts: run.promptFingerprint === promptFingerprintOf(candidate.bundle),
     baseIsActive: String(run.baseReleaseId) === active.releaseId,
+    canReuseText: Boolean(run.extractedText),
     result: run.resultJson ? JSON.parse(run.resultJson) : null,
   };
 }

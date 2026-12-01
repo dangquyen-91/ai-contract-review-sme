@@ -6208,7 +6208,7 @@ paths:
       tags: [Playbooks]
       summary: Run the drafts and the active release on a sample contract
       description: |
-        Manager only, AI rate-limited, at most 20 per manager per day. Send either a contract file (multipart, PDF, DOCX, PNG or JPEG) or sourceRunId to reuse the text of an earlier run; with the same contract type the clauses are reused too. A background job reads the file (the uploaded file is deleted right after), splits the clauses, then collects evidence and evaluates the checks twice: with the current drafts and with the active release. Nothing is billed and no contract or review is created. The contract text and the results are stored encrypted. A completed run whose prompts match the drafts allows publishing prompt changes.
+        Manager only, AI rate-limited, at most 20 per manager per day. Send either a contract file (multipart, PDF, DOCX, PNG or JPEG) or sourceRunId to reuse the text of an earlier run; with the same contract type the clauses are reused too. A background job reads the file (the uploaded file is deleted right after), splits the clauses, then collects evidence and evaluates the checks twice: with the current drafts and with the active release. Nothing is billed and no contract or review is created. When the AI is overloaded the job retries up to 3 attempts (status goes back to queued with an explanatory error) before failing. The contract text and the results are stored encrypted. A completed run whose prompts match the drafts allows publishing prompt changes.
       requestBody:
         required: true
         content:
@@ -6261,6 +6261,7 @@ paths:
                       matchesCurrentDraft: { type: boolean, description: The run used exactly the current drafts }
                       matchesCurrentPrompts: { type: boolean, description: The run used the current extraction prompts, so it counts for publishing }
                       baseIsActive: { type: boolean }
+                      canReuseText: { type: boolean, description: The contract text was read, so the run can be repeated with sourceRunId even if it failed later }
                       result:
                         type: object
                         nullable: true
