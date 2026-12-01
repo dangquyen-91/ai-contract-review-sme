@@ -51,7 +51,7 @@ export function ArticleRefEditor<T extends ArticleWithPoint>({
         </FormRow>
       ) : null}
       <div className="md:col-span-6">
-        <FormRow label="Câu neo" hint="Một đoạn chữ có thật trong điều này; hệ thống dùng nó để xác minh điều luật trong kho pháp lý.">
+        <FormRow label="Câu neo" required hint="Một đoạn chữ có thật trong điều này; hệ thống dùng nó để xác minh điều luật trong kho pháp lý.">
           <TextInput value={value.verifyText} onChange={(verifyText) => onChange({ ...value, verifyText })} />
         </FormRow>
       </div>

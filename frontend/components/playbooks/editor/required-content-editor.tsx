@@ -38,7 +38,7 @@ export function RequiredContentEditor({
         {items.map((item, index) => (
           <article key={index} className="space-y-3 rounded-xl border border-slate-200 p-4">
             <div className="grid gap-3 md:grid-cols-[2fr_1fr_auto]">
-              <FormRow label="Nội dung">
+              <FormRow label="Nội dung" required>
                 <TextInput value={item.content} onChange={(content) => update(index, { ...item, content })} />
               </FormRow>
               <FormRow label="Mức độ">

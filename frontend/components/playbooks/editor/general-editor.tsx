@@ -22,7 +22,7 @@ export function GeneralEditor({
   return (
     <EditorCard title="Thông tin chung">
       <IssueList issues={rootIssues.filter((issue) => !issue.path.startsWith("notApplicable."))} />
-      <FormRow label="Tên nhóm tiêu chí">
+      <FormRow label="Tên nhóm tiêu chí" required>
         <TextInput value={definition.title} onChange={(title) => onChange({ ...definition, title })} />
       </FormRow>
       {isClausePlaybook(definition) ? (

@@ -6,10 +6,17 @@ import { playbookInputClass } from "@/config/playbooks";
 import { readableIssuePath } from "@/lib/playbooks/editor";
 import type { PlaybookIssue } from "@/types/playbooks";
 
-export function FormRow({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+export function FormRow({ label, hint, required, children }: { label: string; hint?: string; required?: boolean; children: ReactNode }) {
   return (
     <label className="block space-y-1.5">
-      <span className="text-sm font-medium text-slate-700">{label}</span>
+      <span className="text-sm font-medium text-slate-700">
+        {label}
+        {required && (
+          <span className="ml-0.5 text-red-600" title="Bắt buộc">
+            *<span className="sr-only"> (bắt buộc)</span>
+          </span>
+        )}
+      </span>
       {children}
       {hint && <span className="block text-xs leading-5 text-slate-500">{hint}</span>}
     </label>

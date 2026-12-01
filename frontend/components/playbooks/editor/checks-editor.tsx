@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { Plus, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { emptyCheck, issuesUnder } from "@/lib/playbooks/editor";
 import type { PlaybookCheck, PlaybookField, PlaybookIssue, PlaybookMeta } from "@/types/playbooks";
 import { CheckEditor } from "./check-editor";
@@ -27,6 +28,7 @@ export function ChecksEditor({
   issues: PlaybookIssue[];
 }) {
   const [query, setQuery] = useState("");
+  const confirm = useConfirm();
   const needle = query.trim().toLocaleLowerCase("vi");
   const visible = checks
     .map((check, index) => ({ check, index }))
@@ -73,8 +75,9 @@ export function ChecksEditor({
             published={publishedCodes.has(check.code)}
             issues={issuesUnder(issues, `checks.${index}`)}
             onChange={(next) => onChange(checks.map((item, i) => (i === index ? next : item)))}
-            onRemove={() => {
-              if (window.confirm(`Xoá tiêu chí ${check.code || "mới"}?`)) onChange(checks.filter((_, i) => i !== index));
+            onRemove={async () => {
+              if (await confirm({ title: `Xoá tiêu chí ${check.code || "mới"}?`, description: "Tiêu chí bị bỏ khỏi bản nháp; thay đổi chỉ được ghi khi bạn bấm Lưu bản nháp.", confirmLabel: "Xoá", destructive: true }))
+                onChange(checks.filter((_, i) => i !== index));
             }}
           />
         ))}

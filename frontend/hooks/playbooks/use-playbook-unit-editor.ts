@@ -83,14 +83,12 @@ export function usePlaybookUnitEditor(id: string) {
         ? run(() => playbooksApi.saveUnit(unit.id, unit.revision, draft), "Đã lưu bản nháp; phiên bản đang áp dụng chưa thay đổi")
         : Promise.resolve(false),
     discard: () => {
-      if (unit && window.confirm("Bỏ mọi thay đổi chưa lưu?")) {
-        setEdited(null);
-        setIssues([]);
-        mutation.reset();
-      }
+      setEdited(null);
+      setIssues([]);
+      mutation.reset();
     },
     usePublished: () => {
-      if (unit?.published && window.confirm("Thay bản nháp bằng nội dung đang áp dụng? Bạn vẫn cần bấm Lưu.")) {
+      if (unit?.published) {
         setEdited(structuredClone(unit.published));
         setIssues([]);
       }

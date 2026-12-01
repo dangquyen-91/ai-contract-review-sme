@@ -31,7 +31,7 @@ export function BasisEditor({
           onChange={(kind) => onChange(switchKind(basis, kind))}
         />
       </FormRow>
-      <FormRow label="Câu căn cứ hiển thị cho người dùng">
+      <FormRow label="Câu căn cứ hiển thị cho người dùng" required>
         <TextArea value={basis.statement} rows={2} onChange={(statement) => onChange({ ...basis, statement })} />
       </FormRow>
       <FormRow

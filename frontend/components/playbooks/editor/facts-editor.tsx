@@ -31,10 +31,10 @@ export function FactsEditor({
         {facts.map((fact, index) => (
           <article key={index} className="space-y-3 rounded-xl border border-slate-200 p-4">
             <div className="grid gap-3 md:grid-cols-[1fr_2fr_auto]">
-              <FormRow label="Mã">
+              <FormRow label="Mã" required>
                 <TextInput value={fact.code} placeholder="vd. off_plan_home" onChange={(code) => update(index, { code })} />
               </FormRow>
-              <FormRow label="Tên hiển thị">
+              <FormRow label="Tên hiển thị" required>
                 <TextInput value={fact.label} onChange={(label) => update(index, { label })} />
               </FormRow>
               <Button
@@ -48,7 +48,7 @@ export function FactsEditor({
                 <Trash2 size={16} />
               </Button>
             </div>
-            <FormRow label="Câu lệnh cho AI" hint="Sửa câu lệnh thì phải chạy thử trước khi áp dụng.">
+            <FormRow label="Câu lệnh cho AI" required hint="Sửa câu lệnh thì phải chạy thử trước khi áp dụng.">
               <TextArea value={fact.extraction} onChange={(extraction) => update(index, { extraction })} />
             </FormRow>
             <IssueList issues={issuesUnder(issues, String(index))} />

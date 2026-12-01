@@ -68,7 +68,7 @@ function FallbackRulesEditor({
               onChange={(facts) => update(index, withOptional(rule, "facts", facts.length ? facts : undefined))}
             />
           </FormRow>
-          <FormRow label="Nội dung quy định">
+          <FormRow label="Nội dung quy định" required>
             <TextArea value={rule.statement} rows={2} onChange={(statement) => update(index, { ...rule, statement })} />
           </FormRow>
           <ArticleRefEditor value={rule.article} meta={meta} onChange={(article) => update(index, { ...rule, article })} />
@@ -126,10 +126,10 @@ export function CheckEditor({ check, onChange, onRemove, fields, meta, contractT
         <div className="space-y-5 border-t border-slate-100 px-4 py-4">
           <IssueList issues={issues} />
           <div className="grid gap-3 md:grid-cols-[10rem_1fr]">
-            <FormRow label="Mã" hint={published ? "Đã áp dụng nên không đổi được." : "Dạng TT-01."}>
+            <FormRow label="Mã" required hint={published ? "Đã áp dụng nên không đổi được." : "Dạng TT-01."}>
               <TextInput value={check.code} disabled={published} onChange={(code) => onChange({ ...check, code })} />
             </FormRow>
-            <FormRow label="Tiêu đề">
+            <FormRow label="Tiêu đề" required>
               <TextInput value={check.title} onChange={(title) => onChange({ ...check, title })} />
             </FormRow>
           </div>
@@ -214,7 +214,7 @@ export function CheckEditor({ check, onChange, onRemove, fields, meta, contractT
 
           <fieldset className="space-y-3">
             <legend className="text-sm font-semibold text-slate-700">Nội dung hiển thị khi không đạt</legend>
-            <FormRow label="Vì sao quan trọng">
+            <FormRow label="Vì sao quan trọng" required>
               <TextArea value={check.whyItMatters} rows={2} onChange={(whyItMatters) => onChange({ ...check, whyItMatters })} />
             </FormRow>
             <FormRow label="Câu hỏi gợi ý">

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ArrowLeft, Archive, ArchiveRestore, RotateCcw, Save, Trash2, Undo2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialogProvider, useConfirm } from "@/components/ui/confirm-dialog";
 import { usePlaybookUnitEditor } from "@/hooks/playbooks/use-playbook-unit-editor";
 import { playbooksPath, unitKindLabels } from "@/config/playbooks";
 import { formatVietnamDateTime } from "@/lib/format/date-time";
@@ -108,7 +109,16 @@ function PlaybookTabs({
 }
 
 export function PlaybookUnitEditor({ id }: { id: string }) {
+  return (
+    <ConfirmDialogProvider>
+      <UnitEditor id={id} />
+    </ConfirmDialogProvider>
+  );
+}
+
+function UnitEditor({ id }: { id: string }) {
   const editor = usePlaybookUnitEditor(id);
+  const confirm = useConfirm();
   const { unit, draft, meta } = editor;
   const loadError = editor.unitQuery.error ?? meta.error;
 
@@ -149,12 +159,25 @@ export function PlaybookUnitEditor({ id }: { id: string }) {
         </div>
         <div className="flex flex-wrap gap-2">
           {editor.dirty && (
-            <Button variant="outline" disabled={editor.pending} onClick={editor.discard}>
+            <Button variant="outline" disabled={editor.pending} onClick={async () => {
+                if (await confirm({ title: "Bỏ mọi thay đổi chưa lưu?", description: "Nội dung sẽ quay về bản nháp đã lưu gần nhất.", confirmLabel: "Bỏ thay đổi", destructive: true })) editor.discard();
+              }}
+            >
               <Undo2 size={16} /> Bỏ thay đổi
             </Button>
           )}
           {differsFromPublished && (
-            <Button variant="outline" disabled={editor.pending} onClick={editor.usePublished}>
+            <Button variant="outline" disabled={editor.pending} onClick={async () => {
+                if (
+                  await confirm({
+                    title: "Lấy lại bản đang áp dụng?",
+                    description: "Bản nháp trên màn hình được thay bằng nội dung của phiên bản đang áp dụng. Thay đổi chỉ được ghi khi bạn bấm Lưu bản nháp.",
+                    confirmLabel: "Lấy lại",
+                  })
+                )
+                  editor.usePublished();
+              }}
+            >
               <RotateCcw size={16} /> Lấy lại bản đang áp dụng
             </Button>
           )}
@@ -164,8 +187,15 @@ export function PlaybookUnitEditor({ id }: { id: string }) {
                 variant="outline"
                 disabled={editor.pending || editor.dirty}
                 title={editor.dirty ? "Lưu hoặc bỏ thay đổi trước" : undefined}
-                onClick={() => {
-                  if (window.confirm("Tạm ngừng nhóm này? Nó sẽ bị bỏ khỏi phiên bản tiếp theo khi áp dụng.")) void editor.setStatus("retire");
+                onClick={async () => {
+                  if (
+                    await confirm({
+                      title: "Tạm ngừng nhóm này?",
+                      description: "Nhóm sẽ bị bỏ khỏi phiên bản tiếp theo khi áp dụng. Phiên bản đang dùng không đổi.",
+                      confirmLabel: "Tạm ngừng",
+                    })
+                  )
+                    void editor.setStatus("retire");
                 }}
               >
                 <Archive size={16} /> Tạm ngừng
@@ -179,8 +209,9 @@ export function PlaybookUnitEditor({ id }: { id: string }) {
             <Button
               variant="outline"
               disabled={editor.pending}
-              onClick={() => {
-                if (window.confirm("Xoá nhóm tiêu chí nháp này?")) void editor.remove();
+              onClick={async () => {
+                if (await confirm({ title: "Xoá nhóm tiêu chí nháp này?", description: "Nhóm chưa từng được áp dụng nên sẽ bị xoá hẳn.", confirmLabel: "Xoá", destructive: true }))
+                  void editor.remove();
               }}
             >
               <Trash2 size={16} /> Xoá

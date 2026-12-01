@@ -2,6 +2,7 @@
 import { Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { emptyField, issuesUnder, withOptional } from "@/lib/playbooks/editor";
 import type { Aspect, FieldKind, PlaybookCheck, PlaybookField, PlaybookIssue, PlaybookMeta } from "@/types/playbooks";
 import { EditorCard, FormRow, IssueList, SelectInput, TextArea, TextInput } from "./editor-controls";
@@ -31,6 +32,7 @@ export function FieldsEditor({
   issues: PlaybookIssue[];
   meta: PlaybookMeta;
 }) {
+  const confirm = useConfirm();
   const update = (index: number, patch: Partial<PlaybookField>) =>
     onChange(fields.map((field, i) => (i === index ? { ...field, ...patch } : field)));
   return (
@@ -49,10 +51,10 @@ export function FieldsEditor({
           return (
             <article key={index} className="space-y-3 rounded-xl border border-slate-200 p-4">
               <div className="grid gap-3 md:grid-cols-[1fr_1.5fr_1fr_1fr_auto]">
-                <FormRow label="Mã">
+                <FormRow label="Mã" required>
                   <TextInput value={field.key} placeholder="vd. probation_days" onChange={(key) => update(index, { key })} />
                 </FormRow>
-                <FormRow label="Tên hiển thị">
+                <FormRow label="Tên hiển thị" required>
                   <TextInput value={field.label} onChange={(label) => update(index, { label })} />
                 </FormRow>
                 <FormRow label="Khía cạnh">
@@ -75,15 +77,24 @@ export function FieldsEditor({
                   size="icon"
                   className="self-end"
                   aria-label={`Xoá trường ${field.key}`}
-                  onClick={() => {
-                    if (users.length && !window.confirm(`Trường này đang được dùng bởi ${users.join(", ")}. Vẫn xoá?`)) return;
+                  onClick={async () => {
+                    if (
+                      users.length &&
+                      !(await confirm({
+                        title: `Xoá trường ${field.key || "mới"}?`,
+                        description: `Trường này đang được dùng bởi ${users.join(", ")}. Các tiêu chí đó sẽ báo lỗi cho tới khi bạn sửa lại.`,
+                        confirmLabel: "Vẫn xoá",
+                        destructive: true,
+                      }))
+                    )
+                      return;
                     onChange(fields.filter((_, i) => i !== index));
                   }}
                 >
                   <Trash2 size={16} />
                 </Button>
               </div>
-              <FormRow label="Câu lệnh cho AI" hint="Sửa câu lệnh thì phải chạy thử trước khi áp dụng.">
+              <FormRow label="Câu lệnh cho AI" required hint="Sửa câu lệnh thì phải chạy thử trước khi áp dụng.">
                 <TextArea value={field.extraction} onChange={(extraction) => update(index, { extraction })} />
               </FormRow>
               <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
