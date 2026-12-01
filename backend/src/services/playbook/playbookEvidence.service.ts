@@ -671,7 +671,7 @@ export async function collectContractEvidence({
     check.test.kind === 'clause_present' && !presentTypes.has(check.test.clauseType)
       ? [{ id: check.test.clauseType, topic: check.title }]
       : [],
-  );
+  ).filter((request, i, all) => all.findIndex((other) => other.id === request.id) === i);
   const clauseCoverage: Partial<Record<ClauseCategory, ClauseCoverage>> = {};
 
   const requestChunks = requests.length

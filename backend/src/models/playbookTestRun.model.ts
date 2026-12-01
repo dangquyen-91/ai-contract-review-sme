@@ -2,7 +2,7 @@ import { Schema, model, Types, InferSchemaType } from 'mongoose';
 import { decryptOnSerialize, encryptedString } from '../utils/fieldEncryption';
 
 export const PLAYBOOK_TEST_RUN_STATUSES = ['queued', 'running', 'completed', 'failed'] as const;
-export const PLAYBOOK_TEST_RUN_STAGES = ['extracting', 'segmenting', 'evaluating_candidate', 'evaluating_active'] as const;
+export const PLAYBOOK_TEST_RUN_STAGES = ['extracting', 'segmenting', 'collecting_evidence', 'evaluating_candidate', 'evaluating_active'] as const;
 
 const storedFileSchema = new Schema(
   {

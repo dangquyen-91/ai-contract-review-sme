@@ -224,7 +224,7 @@ components:
       properties:
         id: { type: string }
         status: { type: string, enum: [queued, running, completed, failed] }
-        stage: { type: string, nullable: true, enum: [extracting, segmenting, evaluating_candidate, evaluating_active] }
+        stage: { type: string, nullable: true, enum: [extracting, segmenting, collecting_evidence, evaluating_candidate, evaluating_active] }
         error: { type: string, nullable: true }
         fileName: { type: string }
         contractType: { type: string }
@@ -237,6 +237,7 @@ components:
           type: object
           nullable: true
           properties:
+            evidenceMode: { type: string, enum: [shared, separate] }
             clauses: { type: integer }
             candidate: { type: object, description: Coverage counts with the drafts }
             active: { type: object, description: Coverage counts with the active release }
@@ -6265,6 +6266,7 @@ paths:
                         nullable: true
                         description: Present when completed
                         properties:
+                          evidenceMode: { type: string, enum: [shared, separate], description: 'shared: the drafts change only checks, so the contract is read once and both sides are scored on the same evidence; every difference then comes from the drafts. separate: a field, fact or playbook prompt changed, so each side reads the contract itself and ai_variance differences can appear' }
                           clauses: { type: array, items: { type: object, properties: { index: { type: integer }, title: { type: string, nullable: true }, category: { type: string } } } }
                           candidate: { $ref: '#/components/schemas/PlaybookTestRunSide' }
                           active: { $ref: '#/components/schemas/PlaybookTestRunSide' }

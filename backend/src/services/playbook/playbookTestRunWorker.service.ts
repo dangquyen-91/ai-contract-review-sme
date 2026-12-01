@@ -9,11 +9,12 @@ import { getTaxonomyByCodes } from '../analysis/clauseTypeTaxonomy.service';
 import { buildReviewContext, ReviewContext } from '../contract/contractProfile.service';
 import { deleteContractFile, downloadContractFile, StoredFile } from '../contract/storage.service';
 import { extractContractText } from '../contract/textExtraction.service';
-import { collectContractEvidence, EvidenceClause } from './playbookEvidence.service';
+import { collectContractEvidence, ContractEvidence, EvidenceClause } from './playbookEvidence.service';
 import { evaluateContract, PlaybookEvaluation } from './playbookEvaluation.service';
 import { createPlaybookRegistry, PlaybookRegistry } from './playbookRegistry';
 import { getPlaybookRelease } from './playbookRelease.service';
-import { ClausePlaybook, ContractPlaybook, playbookBundleSchema } from './playbookSchema';
+import { ClausePlaybook, ContractPlaybook, PlaybookBundle, playbookBundleSchema } from './playbookSchema';
+import { playbookKey } from './playbookCandidate.service';
 import { factsUsedByCheck, fieldsUsedBy } from './playbook.service';
 
 const TEST_RUN_QUEUE = 'playbook-test-run';
@@ -111,6 +112,23 @@ function describeSide(registry: PlaybookRegistry, label: string, evaluation: Pla
   };
 }
 
+async function scoreWith(
+  registry: PlaybookRegistry,
+  label: string,
+  context: ReviewContext,
+  clauses: EvidenceClause[],
+  evidence: ContractEvidence,
+) {
+  const evaluation = await evaluateContract({
+    contractType: context.profileCode,
+    userParty: context.partyCode,
+    clauses,
+    evidence,
+    playbook: registry,
+  });
+  return describeSide(registry, label, evaluation, evidence.facts);
+}
+
 async function evaluateWith(
   registry: PlaybookRegistry,
   label: string,
@@ -120,14 +138,48 @@ async function evaluateWith(
   signal: AbortSignal,
 ) {
   const evidence = await collectContractEvidence({ context, clauses, redactor, playbook: registry, signal });
-  const evaluation = await evaluateContract({
-    contractType: context.profileCode,
-    userParty: context.partyCode,
-    clauses,
-    evidence,
-    playbook: registry,
-  });
-  return describeSide(registry, label, evaluation, evidence.facts);
+  return scoreWith(registry, label, context, clauses, evidence);
+}
+
+const withoutChecks = (playbook: ClausePlaybook | ContractPlaybook) =>
+  JSON.stringify({ ...playbook, checks: undefined, requiredContent: undefined });
+
+const playbooksOf = (bundle: PlaybookBundle) => [...bundle.clausePlaybooks, ...bundle.contractPlaybooks];
+
+export function canShareEvidence(candidate: PlaybookBundle, active: PlaybookBundle) {
+  const facts = (bundle: PlaybookBundle) => JSON.stringify([...bundle.facts].sort((a, b) => a.code.localeCompare(b.code)));
+  if (facts(candidate) !== facts(active)) return false;
+  const shape = (bundle: PlaybookBundle) =>
+    new Map(playbooksOf(bundle).map((playbook) => [playbookKey(playbook), withoutChecks(playbook)]));
+  const next = shape(candidate);
+  const current = shape(active);
+  return next.size === current.size && [...next].every(([key, value]) => current.get(key) === value);
+}
+
+function unionBundle(candidate: PlaybookBundle, active: PlaybookBundle): PlaybookBundle {
+  const activeByKey = new Map(playbooksOf(active).map((playbook) => [playbookKey(playbook), playbook]));
+  const merge = <T extends ClausePlaybook | ContractPlaybook>(playbook: T): T => {
+    const own = new Set(playbook.checks.map((check) => JSON.stringify(check)));
+    const extra = (activeByKey.get(playbookKey(playbook))?.checks ?? [])
+      .filter((check) => !own.has(JSON.stringify(check)))
+      .map((check) => ({ ...check, code: `${check.code}~active` }));
+    return { ...playbook, checks: [...playbook.checks, ...extra] };
+  };
+  return {
+    facts: candidate.facts,
+    clausePlaybooks: candidate.clausePlaybooks.map(merge),
+    contractPlaybooks: candidate.contractPlaybooks.map(merge),
+  };
+}
+
+function evidenceFor(registry: PlaybookRegistry, evidence: ContractEvidence): ContractEvidence {
+  return {
+    ...evidence,
+    playbooks: evidence.playbooks.flatMap((group) => {
+      const own = registry.clausePlaybooks.find((playbook) => playbookKey(playbook) === playbookKey(group.playbook));
+      return own ? [{ ...group, playbook: own }] : [];
+    }),
+  };
 }
 
 type Side = ReturnType<typeof describeSide>;
@@ -218,20 +270,35 @@ async function processTestRun(job: Job<TestRunJobData>) {
       clauseTypes: [clause.category],
     }));
 
-    const candidateRegistry = createPlaybookRegistry(playbookBundleSchema.parse(JSON.parse(run.candidateJson)), {
-      releaseId: 'candidate',
-      version: 'candidate',
-    });
+    const candidateBundle = playbookBundleSchema.parse(JSON.parse(run.candidateJson));
+    const candidateRegistry = createPlaybookRegistry(candidateBundle, { releaseId: 'candidate', version: 'candidate' });
     const activeRegistry = await getPlaybookRelease(String(run.baseReleaseId));
+    const evidenceMode = canShareEvidence(candidateBundle, activeRegistry.bundle) ? 'shared' : 'separate';
 
-    await setStage(runId, 'evaluating_candidate');
-    const candidate = await evaluateWith(candidateRegistry, 'Bản nháp', context, evidenceClauses, redactor, signal);
-    await setStage(runId, 'evaluating_active');
-    const active = await evaluateWith(activeRegistry, activeRegistry.version, context, evidenceClauses, redactor, signal);
+    let candidate: Side;
+    let active: Side;
+    if (evidenceMode === 'shared') {
+      await setStage(runId, 'collecting_evidence');
+      const unionRegistry = createPlaybookRegistry(unionBundle(candidateBundle, activeRegistry.bundle), {
+        releaseId: 'union',
+        version: 'union',
+      });
+      const evidence = await collectContractEvidence({ context, clauses: evidenceClauses, redactor, playbook: unionRegistry, signal });
+      await setStage(runId, 'evaluating_candidate');
+      candidate = await scoreWith(candidateRegistry, 'Bản nháp', context, evidenceClauses, evidenceFor(candidateRegistry, evidence));
+      await setStage(runId, 'evaluating_active');
+      active = await scoreWith(activeRegistry, activeRegistry.version, context, evidenceClauses, evidenceFor(activeRegistry, evidence));
+    } else {
+      await setStage(runId, 'evaluating_candidate');
+      candidate = await evaluateWith(candidateRegistry, 'Bản nháp', context, evidenceClauses, redactor, signal);
+      await setStage(runId, 'evaluating_active');
+      active = await evaluateWith(activeRegistry, activeRegistry.version, context, evidenceClauses, redactor, signal);
+    }
     const differences = compareSides(candidate, active, causeExplainer(candidateRegistry, activeRegistry));
     const countBy = (items: { cause: DifferenceCause }[], cause: DifferenceCause) => items.filter((item) => item.cause === cause).length;
 
     const result = {
+      evidenceMode,
       clauses: clauses.map((clause) => ({ index: clause.index, title: clause.title ?? null, category: clause.category })),
       candidate,
       active,
@@ -245,6 +312,7 @@ async function processTestRun(job: Job<TestRunJobData>) {
           finishedAt: new Date(),
           resultJson: JSON.stringify(result),
           summary: {
+            evidenceMode,
             clauses: clauses.length,
             candidate: candidate.coverage,
             active: active.coverage,
