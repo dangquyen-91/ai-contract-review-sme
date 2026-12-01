@@ -7,7 +7,6 @@ import { placeholderInstruction, Redactor } from '../ai/redaction.service';
 import { describeReviewContext, ReviewContext } from '../contract/contractProfile.service';
 import { applicableChecks, CLAUSE_PLAYBOOKS, fieldsUsedBy, getClausePlaybook, getContractPlaybook } from './playbook.service';
 import {
-  CONTRACT_FACTS,
   ClausePlaybook,
   ContractFact,
   FieldKind,
@@ -15,6 +14,7 @@ import {
   PlaybookCheck,
   PlaybookField,
 } from './playbookSchema';
+import { CONTRACT_FACTS } from './contractFacts.data';
 import { foldForMatch, locateQuote } from './quoteMatching';
 import { containsBlank } from './blanks';
 import { numberSupportedByQuote, numericCandidates, textSupportedByQuote } from './valueSupport';

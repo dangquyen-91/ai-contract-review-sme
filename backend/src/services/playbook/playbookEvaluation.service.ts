@@ -19,7 +19,6 @@ import {
 import {
   CheckBasis,
   CheckGroup,
-  CONTRACT_FACTS,
   ContractFact,
   FAILED_CHECK_LABELS,
   FieldCondition,
@@ -32,6 +31,7 @@ import {
   PlaybookField,
   UNVERIFIED_COMPLIANCE_LABEL,
 } from './playbookSchema';
+import { CONTRACT_FACTS } from './contractFacts.data';
 import { foldForMatch } from './quoteMatching';
 
 export type CheckOutcome = 'passed' | 'failed' | 'not_applicable' | 'not_checked' | 'unverified';
