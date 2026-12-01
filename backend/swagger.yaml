@@ -219,6 +219,86 @@ components:
           type: object
           description: Extra data for errors the client is expected to act on, e.g. the existing contract for DUPLICATE_CONTRACT / DUPLICATE_VERSION
 
+    PlaybookTestRunSummary:
+      type: object
+      properties:
+        id: { type: string }
+        status: { type: string, enum: [queued, running, completed, failed] }
+        stage: { type: string, nullable: true, enum: [extracting, segmenting, evaluating_candidate, evaluating_active] }
+        error: { type: string, nullable: true }
+        fileName: { type: string }
+        contractType: { type: string }
+        ourParty: { type: string, nullable: true }
+        baseReleaseId: { type: string }
+        baseVersion: { type: string }
+        promptFingerprint: { type: string }
+        sourceRunId: { type: string, nullable: true }
+        summary:
+          type: object
+          nullable: true
+          properties:
+            clauses: { type: integer }
+            candidate: { type: object, description: Coverage counts with the drafts }
+            active: { type: object, description: Coverage counts with the active release }
+            checkDifferences: { type: integer }
+            factDifferences: { type: integer }
+            draftChangeDifferences: { type: integer, description: Check and fact differences caused by the drafts }
+            aiVarianceDifferences: { type: integer, description: Differences that come from the AI reading the contract differently between the two runs }
+        createdBy: { type: string }
+        createdAt: { type: string, format: date-time }
+        startedAt: { type: string, format: date-time, nullable: true }
+        finishedAt: { type: string, format: date-time, nullable: true }
+        expiresAt: { type: string, format: date-time }
+    PlaybookTestRunSide:
+      type: object
+      properties:
+        version: { type: string, description: Bản nháp, or the version of the active release }
+        coverage:
+          type: object
+          properties:
+            checks: { type: integer }
+            passed: { type: integer }
+            failed: { type: integer }
+            notApplicable: { type: integer }
+            notChecked: { type: integer }
+            unverified: { type: integer }
+            clauseTypesWithoutPlaybook: { type: array, items: { type: string } }
+        results:
+          type: array
+          items:
+            type: object
+            properties:
+              code: { type: string }
+              title: { type: string }
+              group: { type: string }
+              outcome: { type: string, enum: [passed, failed, not_applicable, not_checked, unverified] }
+              label: { type: string, nullable: true }
+              clauseIndex: { type: integer, nullable: true }
+              observed: { nullable: true }
+              limit: { type: number, nullable: true }
+              vagueTerm: { type: string, nullable: true }
+              reason: { type: string, nullable: true }
+              evidence:
+                type: array
+                description: What the AI read from the contract for the fields this check uses
+                items:
+                  type: object
+                  properties:
+                    key: { type: string }
+                    label: { type: string }
+                    state: { type: string, enum: [stated, deferred, absent, uncertain] }
+                    value: { nullable: true }
+                    quote: { type: string, nullable: true }
+                    clauseIndex: { type: integer, nullable: true }
+        facts:
+          type: array
+          items:
+            type: object
+            properties:
+              code: { type: string }
+              label: { type: string }
+              value: { description: true, false or unknown }
+              quote: { type: string, nullable: true }
     PlaybookChanges:
       type: object
       description: Differences between two playbooks; a check is matched by code, a fact by code, a contract playbook by contract type and a clause playbook by its clause types
@@ -5911,6 +5991,19 @@ paths:
                   baseVersion: { type: string }
                   unitRevisions: { type: array, items: { type: object, properties: { unitId: { type: string }, revision: { type: integer } } } }
                   pendingUnits: { type: array, items: { type: object, properties: { id: { type: string }, title: { type: string } } } }
+                  testRun:
+                    type: object
+                    description: Publishing a change to an extraction prompt (a field or fact extraction) needs a completed test run with exactly the draft prompts
+                    properties:
+                      required: { type: boolean }
+                      satisfied: { type: boolean }
+                      promptFingerprint: { type: string }
+                      testRunId: { type: string, nullable: true }
+                      promptChanges:
+                        type: object
+                        properties:
+                          facts: { type: array, items: { type: string } }
+                          fields: { type: array, items: { type: string }, example: [clause:probation.probation_days] }
 
   /manager/playbooks/publish:
     post:
@@ -5951,7 +6044,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
-        '409': { description: PLAYBOOK_CANDIDATE_CHANGED (check again) or PLAYBOOK_NOTHING_TO_PUBLISH }
+        '409': { description: PLAYBOOK_CANDIDATE_CHANGED (check again), PLAYBOOK_NOTHING_TO_PUBLISH or PLAYBOOK_TEST_RUN_REQUIRED (meta.promptChanges; run POST /manager/playbooks/test-runs first) }
 
   /manager/playbooks/releases:
     get:
@@ -6011,6 +6104,91 @@ paths:
                       version: { type: string }
         '404': { description: Not found }
         '409': { description: PLAYBOOK_RELEASE_ACTIVE, PLAYBOOK_RELEASE_CHANGED or PLAYBOOK_RELEASE_INVALID (meta.problems and meta.unverifiedRefs) }
+
+  /manager/playbooks/test-runs:
+    get:
+      tags: [Playbooks]
+      summary: List the latest 50 test runs
+      description: Manager only. Test runs are kept for 7 days.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/PlaybookTestRunSummary' }
+    post:
+      tags: [Playbooks]
+      summary: Run the drafts and the active release on a sample contract
+      description: |
+        Manager only, AI rate-limited, at most 20 per manager per day. Send either a contract file (multipart, PDF, DOCX, PNG or JPEG) or sourceRunId to reuse the text of an earlier run; with the same contract type the clauses are reused too. A background job reads the file (the uploaded file is deleted right after), splits the clauses, then collects evidence and evaluates the checks twice: with the current drafts and with the active release. Nothing is billed and no contract or review is created. The contract text and the results are stored encrypted. A completed run whose prompts match the drafts allows publishing prompt changes.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [contractType]
+              properties:
+                file: { type: string, format: binary }
+                contractType: { type: string, example: labor }
+                ourParty: { type: string, example: employer }
+                sourceRunId: { type: string }
+          application/json:
+            schema:
+              type: object
+              required: [contractType, sourceRunId]
+              properties:
+                contractType: { type: string }
+                ourParty: { type: string }
+                sourceRunId: { type: string }
+      responses:
+        '202':
+          description: Queued
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlaybookTestRunSummary' }
+        '400':
+          description: PLAYBOOK_TEST_RUN_SOURCE (send exactly one of file or sourceRunId), PLAYBOOK_CONTRACT_TYPE_UNKNOWN, PLAYBOOK_TEST_RUN_PARTY_UNKNOWN or PLAYBOOK_INVALID (meta.problems)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '429': { description: PLAYBOOK_TEST_RUN_LIMIT or the AI rate limit }
+
+  /manager/playbooks/test-runs/{id}:
+    get:
+      tags: [Playbooks]
+      summary: Get a test run with its results
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PlaybookTestRunSummary'
+                  - type: object
+                    properties:
+                      matchesCurrentDraft: { type: boolean, description: The run used exactly the current drafts }
+                      matchesCurrentPrompts: { type: boolean, description: The run used the current extraction prompts, so it counts for publishing }
+                      baseIsActive: { type: boolean }
+                      result:
+                        type: object
+                        nullable: true
+                        description: Present when completed
+                        properties:
+                          clauses: { type: array, items: { type: object, properties: { index: { type: integer }, title: { type: string, nullable: true }, category: { type: string } } } }
+                          candidate: { $ref: '#/components/schemas/PlaybookTestRunSide' }
+                          active: { $ref: '#/components/schemas/PlaybookTestRunSide' }
+                          differences:
+                            type: object
+                            properties:
+                              checks: { type: array, items: { type: object, properties: { code: { type: string }, title: { type: string }, candidate: { type: string, nullable: true }, active: { type: string, nullable: true }, cause: { type: string, enum: [draft_change, ai_variance], description: 'draft_change: the check, or a field or fact it uses, changed in the drafts. ai_variance: nothing it depends on changed, so the AI read the contract differently between the two runs' } } } }
+                              facts: { type: array, items: { type: object, properties: { code: { type: string }, label: { type: string }, candidate: { nullable: true }, active: { nullable: true }, cause: { type: string, enum: [draft_change, ai_variance], description: 'draft_change: the check, or a field or fact it uses, changed in the drafts. ai_variance: nothing it depends on changed, so the AI read the contract differently between the two runs' } } } }
+        '404': { description: Not found }
 
   /kb/legal-sources:
     get:

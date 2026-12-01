@@ -62,7 +62,7 @@ interface CheckScope {
   facts: Set<string>;
 }
 
-function factsUsedByCheck(check: PlaybookCheck): string[] {
+export function factsUsedByCheck(check: PlaybookCheck): string[] {
   return [
     ...(check.appliesTo.facts ?? []),
     ...(check.test.kind === 'at_most_tiered' || check.test.kind === 'at_least_tiered'

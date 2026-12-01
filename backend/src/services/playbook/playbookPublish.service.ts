@@ -1,15 +1,10 @@
 import mongoose, { HydratedDocument } from 'mongoose';
 import { AppError } from '../../errors/AppError';
-import { ContractProfileModel } from '../../models/contractProfile.model';
 import { PlaybookRelease, PlaybookReleaseModel } from '../../models/playbookRelease.model';
 import { PlaybookUnit, PlaybookUnitModel } from '../../models/playbookUnit.model';
-import {
-  ArticleRefResult,
-  bundleArticleRefs,
-  findPlaybookProblems,
-  PlaybookProfile,
-  verifyPlaybookArticleRefs,
-} from './playbook.service';
+import { ArticleRefResult, bundleArticleRefs, findPlaybookProblems, verifyPlaybookArticleRefs } from './playbook.service';
+import { loadCandidate, playbookKey, playbookProfiles } from './playbookCandidate.service';
+import { testRunRequirement } from './playbookTestRun.service';
 import { getActivePlaybook, getPlaybookRelease, hasPendingChanges, releaseStatsOf } from './playbookRelease.service';
 import {
   ClausePlaybook,
@@ -33,8 +28,6 @@ export interface PublishInput {
   notes?: string;
 }
 
-const KIND_ORDER: Record<string, number> = { facts: 0, contract: 1, clause: 2 };
-
 function diffBy<T>(before: T[], after: T[], keyOf: (item: T) => string) {
   const beforeByKey = new Map(before.map((item) => [keyOf(item), item]));
   const afterByKey = new Map(after.map((item) => [keyOf(item), item]));
@@ -46,9 +39,6 @@ function diffBy<T>(before: T[], after: T[], keyOf: (item: T) => string) {
       .map(([key, item]) => ({ before: beforeByKey.get(key) as T, after: item })),
   };
 }
-
-const playbookKey = (playbook: ClausePlaybook | ContractPlaybook) =>
-  'contractType' in playbook ? `contract:${playbook.contractType}` : `clause:${[...playbook.clauseTypes].sort().join('/')}`;
 
 const checksOf = (bundle: PlaybookBundle) =>
   [...bundle.clausePlaybooks, ...bundle.contractPlaybooks].flatMap((playbook) => playbook.checks);
@@ -92,29 +82,6 @@ export function diffBundles(before: PlaybookBundle | null, after: PlaybookBundle
   return { ...result, empty };
 }
 
-async function playbookProfiles(): Promise<PlaybookProfile[]> {
-  const profiles = await ContractProfileModel.find().select('code clauseCategories parties').lean();
-  return profiles.map((profile) => ({
-    code: profile.code,
-    clauseCategories: profile.clauseCategories,
-    parties: profile.parties.map((party) => ({ code: party.code })),
-  }));
-}
-
-async function loadCandidate(session?: mongoose.ClientSession) {
-  const units = (await PlaybookUnitModel.find({ status: 'active' }).sort({ createdAt: 1, _id: 1 }).session(session ?? null)).sort(
-    (a, b) => KIND_ORDER[a.kind] - KIND_ORDER[b.kind],
-  );
-  const factsUnit = units.find((unit) => unit.kind === 'facts');
-  if (!factsUnit) throw AppError.internal('Thiếu danh sách điều kiện áp dụng.');
-  const bundle: PlaybookBundle = {
-    facts: JSON.parse(factsUnit.draftJson) as FactDefinition[],
-    clausePlaybooks: units.filter((unit) => unit.kind === 'clause').map((unit) => JSON.parse(unit.draftJson) as ClausePlaybook),
-    contractPlaybooks: units.filter((unit) => unit.kind === 'contract').map((unit) => JSON.parse(unit.draftJson) as ContractPlaybook),
-  };
-  return { units, bundle, unitRevisions: units.map((unit) => ({ unitId: unit.id as string, revision: unit.revision })) };
-}
-
 const briefRef = ({ checkCode, ref, status }: ArticleRefResult) => ({
   checkCode,
   sourceCode: ref.sourceCode,
@@ -144,7 +111,7 @@ async function inspectBundle(bundle: PlaybookBundle) {
 
 export async function checkPlaybookCandidate() {
   const [{ units, bundle, unitRevisions }, active] = await Promise.all([loadCandidate(), getActivePlaybook()]);
-  const inspection = await inspectBundle(bundle);
+  const [inspection, testRun] = await Promise.all([inspectBundle(bundle), testRunRequirement(bundle, active.bundle)]);
   const changes = diffBundles(active.bundle, bundle);
   return {
     valid: inspection.problems.length === 0 && inspection.unverifiedRefs.length === 0,
@@ -155,6 +122,7 @@ export async function checkPlaybookCandidate() {
     baseVersion: active.version,
     unitRevisions,
     pendingUnits: units.filter((unit) => unit.hasUnpublishedChanges).map((unit) => ({ id: unit.id as string, title: unit.title })),
+    testRun,
   };
 }
 
@@ -206,6 +174,13 @@ export async function publishPlaybook(userId: string, input: PublishInput) {
       problems: check.problems,
       unverifiedRefs: check.unverifiedRefs,
     });
+  }
+  if (!check.testRun.satisfied) {
+    throw AppError.conflict(
+      'Bản nháp có sửa câu lệnh trích xuất cho AI. Vui lòng chạy thử bản nháp trên một hợp đồng mẫu trước khi áp dụng.',
+      'PLAYBOOK_TEST_RUN_REQUIRED',
+      { promptChanges: check.testRun.promptChanges },
+    );
   }
 
   const version = await nextVersion();

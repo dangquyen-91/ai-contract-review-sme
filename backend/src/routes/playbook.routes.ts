@@ -2,15 +2,19 @@ import { Router } from 'express';
 import { requireAuth } from '../middlewares/auth.middleware';
 import { requireRole } from '../middlewares/rbac.middleware';
 import { validate } from '../middlewares/validate.middleware';
+import { aiLimiter } from '../middlewares/rateLimit.middleware';
+import { contractFileUpload } from '../middlewares/upload.middleware';
 import * as controller from '../controllers/playbook.controller';
 import {
   createPlaybookUnitSchema,
+  createTestRunSchema,
   playbookReleaseIdSchema,
   playbookUnitIdSchema,
   playbookUnitListSchema,
   playbookUnitRevisionSchema,
   publishPlaybookSchema,
   savePlaybookUnitSchema,
+  testRunIdSchema,
 } from '../validations/playbook.validation';
 
 const router = Router();
@@ -46,5 +50,15 @@ router.post('/publish', validate({ body: publishPlaybookSchema }), controller.pu
 router.get('/releases', controller.listPlaybookReleasesHandler);
 router.get('/releases/:id', validate({ params: playbookReleaseIdSchema }), controller.getPlaybookReleaseHandler);
 router.post('/releases/:id/activate', validate({ params: playbookReleaseIdSchema }), controller.activatePlaybookReleaseHandler);
+
+router.post(
+  '/test-runs',
+  aiLimiter,
+  contractFileUpload.single('file'),
+  validate({ body: createTestRunSchema }),
+  controller.createTestRunHandler,
+);
+router.get('/test-runs', controller.listTestRunsHandler);
+router.get('/test-runs/:id', validate({ params: testRunIdSchema }), controller.getTestRunHandler);
 
 export default router;

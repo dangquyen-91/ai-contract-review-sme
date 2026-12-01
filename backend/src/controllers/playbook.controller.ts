@@ -2,6 +2,8 @@ import { asyncHandler } from '../utils/asyncHandler';
 import { ok } from '../utils/ApiResponse';
 import * as service from '../services/playbook/playbookUnit.service';
 import * as publishing from '../services/playbook/playbookPublish.service';
+import * as testRuns from '../services/playbook/playbookTestRun.service';
+import { enqueueTestRun } from '../services/playbook/playbookTestRunWorker.service';
 import { recordAudit, requestActor } from '../services/audit/audit.service';
 import type { PlaybookUnitKind } from '../models/playbookUnit.model';
 
@@ -109,4 +111,34 @@ export const activatePlaybookReleaseHandler = asyncHandler(async (req, res) => {
     changes: { previousVersion: result.previousRelease?.version ?? null },
   });
   ok(res, result);
+});
+
+export const createTestRunHandler = asyncHandler(async (req, res) => {
+  const run = await testRuns.createTestRun(
+    req.user!.sub,
+    {
+      contractType: req.body.contractType,
+      ourParty: req.body.ourParty,
+      sourceRunId: req.body.sourceRunId,
+      file: req.file ? { buffer: req.file.buffer, originalname: req.file.originalname, mimetype: req.file.mimetype } : undefined,
+    },
+    enqueueTestRun,
+  );
+  await recordAudit({
+    action: 'playbook.test_run',
+    actor: requestActor(req.user),
+    target: { type: 'playbook_test_run', id: run.id, label: run.fileName },
+    changes: { contractType: run.contractType, baseVersion: run.baseVersion, reused: Boolean(run.sourceRunId) },
+  });
+  res.set('Location', `/api/v1/manager/playbooks/test-runs/${run.id}`);
+  ok(res, run, 202);
+});
+
+export const listTestRunsHandler = asyncHandler(async (_req, res) => {
+  ok(res, await testRuns.listTestRuns());
+});
+
+export const getTestRunHandler = asyncHandler(async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  ok(res, await testRuns.getTestRun(req.params.id));
 });

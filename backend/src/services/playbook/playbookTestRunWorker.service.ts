@@ -1,0 +1,272 @@
+import { Job, Queue } from 'bullmq';
+import { addJobWithTimeout, createQueue, createWorker } from '../../config/queue';
+import { logger } from '../../config/logger';
+import { ClauseCategory } from '../../models/clauseTypeTaxonomy.model';
+import { PLAYBOOK_TEST_RUN_STAGES, PlaybookTestRunModel } from '../../models/playbookTestRun.model';
+import { createRedactor, Redactor } from '../ai/redaction.service';
+import { segmentContractClauses } from '../analysis/clauseSegmentation.service';
+import { getTaxonomyByCodes } from '../analysis/clauseTypeTaxonomy.service';
+import { buildReviewContext, ReviewContext } from '../contract/contractProfile.service';
+import { deleteContractFile, downloadContractFile, StoredFile } from '../contract/storage.service';
+import { extractContractText } from '../contract/textExtraction.service';
+import { collectContractEvidence, EvidenceClause } from './playbookEvidence.service';
+import { evaluateContract, PlaybookEvaluation } from './playbookEvaluation.service';
+import { createPlaybookRegistry, PlaybookRegistry } from './playbookRegistry';
+import { getPlaybookRelease } from './playbookRelease.service';
+import { ClausePlaybook, ContractPlaybook, playbookBundleSchema } from './playbookSchema';
+import { factsUsedByCheck, fieldsUsedBy } from './playbook.service';
+
+const TEST_RUN_QUEUE = 'playbook-test-run';
+const TEST_RUN_TIMEOUT_MS = 20 * 60 * 1000;
+
+interface TestRunJobData {
+  runId: string;
+}
+
+interface StoredClause {
+  index: number;
+  title?: string;
+  text: string;
+  startOffset: number;
+  category: ClauseCategory;
+}
+
+let queue: Queue<TestRunJobData> | undefined;
+const getQueue = () => (queue ??= createQueue<TestRunJobData>(TEST_RUN_QUEUE));
+
+export function enqueueTestRun(runId: string) {
+  return addJobWithTimeout(getQueue(), 'test-run', { runId }, {
+    jobId: runId,
+    attempts: 1,
+    removeOnComplete: { age: 24 * 3600 },
+    removeOnFail: { age: 7 * 24 * 3600 },
+  });
+}
+
+const setStage = (runId: string, stage: (typeof PLAYBOOK_TEST_RUN_STAGES)[number]) =>
+  PlaybookTestRunModel.updateOne({ _id: runId }, { $set: { stage } });
+
+async function readSourceText(runId: string, file: StoredFile, mimeType: string) {
+  await setStage(runId, 'extracting');
+  try {
+    const extraction = await extractContractText(await downloadContractFile(file), mimeType);
+    if (extraction.status !== 'completed' || !extraction.text) {
+      throw new Error(extraction.error ?? 'Không đọc được nội dung hợp đồng.');
+    }
+    return extraction.text;
+  } finally {
+    await deleteContractFile(file).catch((err) =>
+      logger.warn('Failed to delete a playbook test run file', { runId, error: err instanceof Error ? err.message : String(err) }),
+    );
+    await PlaybookTestRunModel.updateOne({ _id: runId }, { $unset: { sourceFile: '' } });
+  }
+}
+
+async function segment(runId: string, text: string, context: ReviewContext, redactor: Redactor, signal: AbortSignal) {
+  await setStage(runId, 'segmenting');
+  const categories = await getTaxonomyByCodes(context.clauseCategories);
+  const clauses = await segmentContractClauses(text, {
+    contractLabel: context.contractLabel,
+    categories: categories.map(({ code, name, description }) => ({ code, name, description })),
+    redactor,
+    signal,
+  });
+  return clauses.map(({ index, title, text: clauseText, startOffset, category }) => ({
+    index,
+    title,
+    text: clauseText,
+    startOffset,
+    category,
+  }));
+}
+
+function describeSide(registry: PlaybookRegistry, label: string, evaluation: PlaybookEvaluation, facts: Record<string, unknown>) {
+  return {
+    version: label,
+    coverage: evaluation.coverage,
+    results: evaluation.results.map((result) => ({
+      code: result.code,
+      title: result.title,
+      group: result.group,
+      outcome: result.outcome,
+      label: result.label ?? null,
+      clauseIndex: result.clauseIndex ?? null,
+      observed: result.observed ?? null,
+      limit: result.limit ?? null,
+      vagueTerm: result.vagueTerm ?? null,
+      reason: result.reason ?? null,
+      evidence: result.evidence.map((field) => ({
+        key: field.key,
+        label: registry.fieldLabel(field.key) ?? field.key,
+        state: field.state,
+        value: field.value ?? null,
+        quote: field.quote ?? null,
+        clauseIndex: field.clauseIndex ?? null,
+      })),
+    })),
+    facts: Object.values(facts).map((fact) => {
+      const { fact: code, value, quote } = fact as { fact: string; value: boolean | 'unknown'; quote?: string };
+      return { code, label: registry.fact(code)?.label ?? code, value, quote: quote ?? null };
+    }),
+  };
+}
+
+async function evaluateWith(
+  registry: PlaybookRegistry,
+  label: string,
+  context: ReviewContext,
+  clauses: EvidenceClause[],
+  redactor: Redactor,
+  signal: AbortSignal,
+) {
+  const evidence = await collectContractEvidence({ context, clauses, redactor, playbook: registry, signal });
+  const evaluation = await evaluateContract({
+    contractType: context.profileCode,
+    userParty: context.partyCode,
+    clauses,
+    evidence,
+    playbook: registry,
+  });
+  return describeSide(registry, label, evaluation, evidence.facts);
+}
+
+type Side = ReturnType<typeof describeSide>;
+
+type DifferenceCause = 'draft_change' | 'ai_variance';
+
+function ownerOf(registry: PlaybookRegistry, code: string): ClausePlaybook | ContractPlaybook | undefined {
+  return registry.clausePlaybookOfCheck(code) ?? registry.contractPlaybooks.find((playbook) => playbook.checks.some((check) => check.code === code));
+}
+
+function causeExplainer(candidateRegistry: PlaybookRegistry, activeRegistry: PlaybookRegistry) {
+  const changedFacts = new Set(
+    candidateRegistry.bundle.facts
+      .filter((fact) => JSON.stringify(fact) !== JSON.stringify(activeRegistry.fact(fact.code)))
+      .map((fact) => fact.code),
+  );
+  const factCause = (code: string): DifferenceCause => (changedFacts.has(code) ? 'draft_change' : 'ai_variance');
+  const checkCause = (code: string): DifferenceCause => {
+    const next = candidateRegistry.checks.find((check) => check.code === code);
+    const previous = activeRegistry.checks.find((check) => check.code === code);
+    if (!next || !previous || JSON.stringify(next) !== JSON.stringify(previous)) return 'draft_change';
+    const nextOwner = ownerOf(candidateRegistry, code);
+    const previousOwner = ownerOf(activeRegistry, code);
+    const fieldChanged = fieldsUsedBy(next.test).some(({ field }) => {
+      const after = nextOwner?.fields.find((entry) => entry.key === field);
+      const before = previousOwner?.fields.find((entry) => entry.key === field);
+      return JSON.stringify(after) !== JSON.stringify(before);
+    });
+    if (fieldChanged || factsUsedByCheck(next).some((fact) => changedFacts.has(fact))) return 'draft_change';
+    return 'ai_variance';
+  };
+  return { checkCause, factCause };
+}
+
+function compareSides(candidate: Side, active: Side, explain: ReturnType<typeof causeExplainer>) {
+  const outcomes = (side: Side) => new Map(side.results.map((result) => [result.code, result]));
+  const next = outcomes(candidate);
+  const current = outcomes(active);
+  const checks = [...new Set([...next.keys(), ...current.keys()])]
+    .filter((code) => next.get(code)?.outcome !== current.get(code)?.outcome)
+    .map((code) => ({
+      code,
+      title: (next.get(code) ?? current.get(code))!.title,
+      candidate: next.get(code)?.outcome ?? null,
+      active: current.get(code)?.outcome ?? null,
+      cause: explain.checkCause(code),
+    }));
+  const factValues = (side: Side) => new Map(side.facts.map((fact) => [fact.code, fact]));
+  const nextFacts = factValues(candidate);
+  const currentFacts = factValues(active);
+  const facts = [...new Set([...nextFacts.keys(), ...currentFacts.keys()])]
+    .filter((code) => nextFacts.get(code)?.value !== currentFacts.get(code)?.value)
+    .map((code) => ({
+      code,
+      label: (nextFacts.get(code) ?? currentFacts.get(code))!.label,
+      candidate: nextFacts.get(code)?.value ?? null,
+      active: currentFacts.get(code)?.value ?? null,
+      cause: explain.factCause(code),
+    }));
+  return { checks, facts };
+}
+
+async function processTestRun(job: Job<TestRunJobData>) {
+  const { runId } = job.data;
+  const run = await PlaybookTestRunModel.findById(runId).select('+candidateJson +extractedText +clausesJson');
+  if (!run || run.status !== 'queued') return;
+  const signal = AbortSignal.timeout(TEST_RUN_TIMEOUT_MS);
+  await PlaybookTestRunModel.updateOne({ _id: runId }, { $set: { status: 'running', startedAt: new Date() } });
+  try {
+    let text = run.extractedText ?? '';
+    if (!text) {
+      if (!run.sourceFile) throw new Error('Lần chạy thử không có tệp hợp đồng.');
+      text = await readSourceText(runId, run.sourceFile as StoredFile, run.mimeType);
+      await PlaybookTestRunModel.updateOne({ _id: runId }, { $set: { extractedText: text } });
+    }
+
+    const context = await buildReviewContext({ type: run.contractType, ourParty: run.ourParty ?? null });
+    const redactor = createRedactor(text, context.redactionPolicy);
+    let clauses = run.clausesJson ? (JSON.parse(run.clausesJson) as StoredClause[]) : null;
+    if (!clauses) {
+      clauses = await segment(runId, text, context, redactor, signal);
+      await PlaybookTestRunModel.updateOne({ _id: runId }, { $set: { clausesJson: JSON.stringify(clauses) } });
+    }
+    const evidenceClauses: EvidenceClause[] = clauses.map((clause) => ({
+      index: clause.index,
+      text: clause.text,
+      startOffset: clause.startOffset,
+      clauseTypes: [clause.category],
+    }));
+
+    const candidateRegistry = createPlaybookRegistry(playbookBundleSchema.parse(JSON.parse(run.candidateJson)), {
+      releaseId: 'candidate',
+      version: 'candidate',
+    });
+    const activeRegistry = await getPlaybookRelease(String(run.baseReleaseId));
+
+    await setStage(runId, 'evaluating_candidate');
+    const candidate = await evaluateWith(candidateRegistry, 'Bản nháp', context, evidenceClauses, redactor, signal);
+    await setStage(runId, 'evaluating_active');
+    const active = await evaluateWith(activeRegistry, activeRegistry.version, context, evidenceClauses, redactor, signal);
+    const differences = compareSides(candidate, active, causeExplainer(candidateRegistry, activeRegistry));
+    const countBy = (items: { cause: DifferenceCause }[], cause: DifferenceCause) => items.filter((item) => item.cause === cause).length;
+
+    const result = {
+      clauses: clauses.map((clause) => ({ index: clause.index, title: clause.title ?? null, category: clause.category })),
+      candidate,
+      active,
+      differences,
+    };
+    await PlaybookTestRunModel.updateOne(
+      { _id: runId },
+      {
+        $set: {
+          status: 'completed',
+          finishedAt: new Date(),
+          resultJson: JSON.stringify(result),
+          summary: {
+            clauses: clauses.length,
+            candidate: candidate.coverage,
+            active: active.coverage,
+            checkDifferences: differences.checks.length,
+            draftChangeDifferences: countBy(differences.checks, 'draft_change') + countBy(differences.facts, 'draft_change'),
+            aiVarianceDifferences: countBy(differences.checks, 'ai_variance') + countBy(differences.facts, 'ai_variance'),
+            factDifferences: differences.facts.length,
+          },
+        },
+        $unset: { stage: '', error: '' },
+      },
+    );
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    logger.warn('Playbook test run failed', { runId, error: message });
+    await PlaybookTestRunModel.updateOne(
+      { _id: runId },
+      { $set: { status: 'failed', error: message, finishedAt: new Date() }, $unset: { stage: '' } },
+    );
+  }
+}
+
+export function startPlaybookTestRunWorker() {
+  return createWorker<TestRunJobData, void>(TEST_RUN_QUEUE, processTestRun, { concurrency: 1, lockDuration: 120000 });
+}

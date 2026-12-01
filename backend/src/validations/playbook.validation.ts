@@ -35,3 +35,13 @@ export const publishPlaybookSchema = z
   .strict();
 
 export type CreatePlaybookUnitInput = z.infer<typeof createPlaybookUnitSchema>;
+
+export const createTestRunSchema = z
+  .object({
+    contractType: z.string().trim().regex(/^[a-z][a-z0-9_]{0,63}$/),
+    ourParty: z.string().trim().regex(/^[a-z][a-z0-9_]{0,63}$/).optional(),
+    sourceRunId: objectId.optional(),
+  })
+  .strict();
+
+export const testRunIdSchema = z.object({ id: objectId });
