@@ -74,6 +74,7 @@ const reviewSchema = new Schema(
       riskDetection: stageStatus,
     },
     analysisFocus: { type: String },
+    playbookReleaseId: { type: Types.ObjectId, ref: 'PlaybookRelease' },
     aiModel: { type: String },
     error: { type: String },
     errorCode: { type: String, enum: REVIEW_ERROR_CODES },

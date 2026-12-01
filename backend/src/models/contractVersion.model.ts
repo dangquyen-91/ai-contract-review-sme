@@ -95,6 +95,7 @@ export const issueCountsSchema = new Schema(
 export const checkCoverageSchema = new Schema(
   {
     playbookVersion: { type: String },
+    playbookReleaseId: { type: Types.ObjectId, ref: 'PlaybookRelease' },
     checks: { type: Number, default: 0 },
     passed: { type: Number, default: 0 },
     failed: { type: Number, default: 0 },

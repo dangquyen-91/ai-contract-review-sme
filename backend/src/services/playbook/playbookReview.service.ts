@@ -24,7 +24,7 @@ import { LegalChunkMatch, searchLegalChunks } from '../legal/legalRetrieval.serv
 import { DOCUMENT_CHECKS } from './documentChecks.data';
 import { countIssues, IssueCountInput, IssueCounts, issueCountLine } from './playbook.service';
 import type { PlaybookRegistry } from './playbookRegistry';
-import { getActivePlaybook } from './playbookRelease.service';
+import { getActivePlaybook, getPlaybookRelease } from './playbookRelease.service';
 import { askJson, collectContractEvidence, ContractEvidence, EvidenceClause, FieldEvidence } from './playbookEvidence.service';
 import { CheckResult, evaluateContract, PlaybookEvaluation } from './playbookEvaluation.service';
 import { FALLBACK_RULE_PREFIX, FieldCondition } from './playbookSchema';
@@ -512,6 +512,7 @@ export async function runPlaybookReview(
   orgId: string,
   contractId: string,
   reviewId: string,
+  playbookReleaseId: string | undefined,
   analysisFocus?: string,
   onProgress?: (stage: PlaybookReviewStage) => void,
   signal?: AbortSignal,
@@ -523,7 +524,7 @@ export async function runPlaybookReview(
     throw AppError.badRequest('Hợp đồng chưa được tách điều khoản.');
   }
   const context = await buildReviewContext(contract);
-  const registry = await getActivePlaybook();
+  const registry = playbookReleaseId ? await getPlaybookRelease(playbookReleaseId) : await getActivePlaybook();
   const redactor = createRedactor(currentVersion.extractedText ?? '', context.redactionPolicy);
 
   const version = await claimStage(currentVersion._id, 'riskDetection', {
@@ -647,6 +648,7 @@ export async function runPlaybookReview(
           outcome: result.outcome,
           label: result.label,
           playbookVersion: registry.version,
+          playbookReleaseId: registry.releaseId,
           neutral: result.neutral,
           evidence: evidenceEntries(result.evidence, registry.fieldLabel),
           observed: result.observed,
@@ -682,6 +684,7 @@ export async function runPlaybookReview(
           outcome: 'failed',
           label: finding.label,
           playbookVersion: registry.version,
+          playbookReleaseId: registry.releaseId,
           evidence: [
             { quote: finding.quote, clauseIndex: finding.clauseIndex, startOffset: finding.startOffset, endOffset: finding.endOffset },
             ...(finding.relatedQuotes ?? []),
@@ -712,6 +715,7 @@ export async function runPlaybookReview(
           outcome: 'referral',
           label: REFERRAL_LABEL,
           playbookVersion: registry.version,
+          playbookReleaseId: registry.releaseId,
           evidence: [
             { quote: referral.quote, clauseIndex: referral.clauseIndex, startOffset: referral.startOffset, endOffset: referral.endOffset },
           ],
@@ -763,6 +767,7 @@ export async function runPlaybookReview(
     const uncoveredTaxonomy = await getTaxonomyByCodes(evaluation.coverage.clauseTypesWithoutPlaybook);
     const checkCoverage = {
       playbookVersion: registry.version,
+      playbookReleaseId: registry.releaseId,
       ...evaluation.coverage,
       uncoveredTopics: uncoveredTaxonomy.map((entry) => ({ code: entry.code as string, name: entry.name })),
       documentChecks: documentCheckCount,

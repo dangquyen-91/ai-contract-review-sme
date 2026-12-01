@@ -348,6 +348,7 @@ async function runReview(job: Job<ReviewJobData>): Promise<void> {
   const versionId = review.versionId.toString();
   const { usageRunId } = job.data;
   const analysisFocus = review.analysisFocus ?? undefined;
+  const playbookReleaseId = review.playbookReleaseId?.toString();
 
   let result: Awaited<ReturnType<typeof buildReviewResult>>;
   if (await isUsageSucceeded(usageRunId)) {
@@ -363,7 +364,12 @@ async function runReview(job: Job<ReviewJobData>): Promise<void> {
         { status: 'running', startedAt: review.startedAt ?? new Date(), aiModel: env.GEMINI_MODEL },
         ['error'],
       );
-      await runStages(job, review.stages, { reviewId: job.data.reviewId, orgId, contractId, analysisFocus, versionId }, credit.signal);
+      await runStages(
+        job,
+        review.stages,
+        { reviewId: job.data.reviewId, orgId, contractId, analysisFocus, versionId, playbookReleaseId },
+        credit.signal,
+      );
       credit.signal.throwIfAborted();
       result = await buildReviewResult(versionId, job.data.reviewId);
       await finishUsage(orgId, usageRunId, true, { reviewId: job.data.reviewId }, async session => {
@@ -393,12 +399,13 @@ interface StageInput {
   contractId: string;
   versionId: string;
   analysisFocus?: string;
+  playbookReleaseId?: string;
 }
 
 async function runStages(
   job: Job<ReviewJobData>,
   stages: ReviewStages,
-  { reviewId, orgId, contractId, versionId, analysisFocus }: StageInput,
+  { reviewId, orgId, contractId, versionId, analysisFocus, playbookReleaseId }: StageInput,
   signal: AbortSignal,
 ) {
   await waitForExtraction(job, versionId, signal);
@@ -423,6 +430,7 @@ async function runStages(
           orgId,
           contractId,
           reviewId,
+          playbookReleaseId,
           analysisFocus,
           (detail) => {
             updateReview(job, { stageDetail: detail }).catch(() => undefined);

@@ -44,10 +44,21 @@ export function getPlaybookRelease(releaseId: string): Promise<PlaybookRegistry>
   return loading;
 }
 
+const findActiveReleaseId = async () =>
+  (await PlaybookReleaseModel.findOne({ status: 'active' }).select('_id').lean())?._id;
+
+export async function getActiveReleaseId(): Promise<string> {
+  let activeId = await findActiveReleaseId();
+  if (!activeId) {
+    await seedPlaybookRelease();
+    activeId = await findActiveReleaseId();
+  }
+  if (!activeId) throw AppError.internal('Chưa có bộ tiêu chí rà soát đang áp dụng.');
+  return String(activeId);
+}
+
 export async function getActivePlaybook(): Promise<PlaybookRegistry> {
-  const active = await PlaybookReleaseModel.findOne({ status: 'active' }).select('_id').lean();
-  if (!active) throw AppError.internal('Chưa có bộ tiêu chí rà soát đang áp dụng.');
-  return getPlaybookRelease(String(active._id));
+  return getPlaybookRelease(await getActiveReleaseId());
 }
 
 export function releaseStatsOf(bundle: PlaybookBundle, verification: ArticleRefResult[]) {

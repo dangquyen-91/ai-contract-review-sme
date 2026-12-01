@@ -694,6 +694,9 @@ components:
               enum: [pending, running, completed, failed]
         analysisFocus:
           type: string
+        playbookReleaseId:
+          type: string
+          description: Playbook release pinned when the review was created, so a release published while it runs does not change its criteria. A retry that re-runs risk detection pins the release active at that time. Absent on reviews created before releases existed.
         aiModel:
           type: string
           example: gemini-3.1-flash-lite
@@ -1138,7 +1141,10 @@ components:
           description: Fixed Vietnamese label derived from checkGroup and outcome
         playbookVersion:
           type: string
-          example: 1.1.0
+          example: 1.3.0
+        playbookReleaseId:
+          type: string
+          description: Playbook release whose criteria produced this finding
         neutral:
           type: boolean
           description: True when a balance check failed but the user has not said which party they are; the asymmetry is reported without saying who it hurts
@@ -1278,7 +1284,8 @@ components:
       type: object
       description: What the playbook review checked, so a result with no issue can say "no issue found against N checks"
       properties:
-        playbookVersion: { type: string, example: 1.1.0 }
+        playbookVersion: { type: string, example: 1.3.0 }
+        playbookReleaseId: { type: string, description: Playbook release the checks came from }
         checks: { type: integer, description: Approved playbook checks that applied to this contract }
         passed: { type: integer }
         failed: { type: integer }
