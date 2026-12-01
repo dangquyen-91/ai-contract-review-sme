@@ -1,6 +1,7 @@
 import { asyncHandler } from '../utils/asyncHandler';
 import { ok } from '../utils/ApiResponse';
 import * as service from '../services/playbook/playbookUnit.service';
+import * as publishing from '../services/playbook/playbookPublish.service';
 import { recordAudit, requestActor } from '../services/audit/audit.service';
 import type { PlaybookUnitKind } from '../models/playbookUnit.model';
 
@@ -48,4 +49,64 @@ export const deletePlaybookUnitHandler = asyncHandler(async (req, res) => {
     changes: { kind: deleted.kind, key: deleted.key },
   });
   ok(res, deleted);
+});
+
+const unitStatusHandler = (action: 'playbook.unit_retire' | 'playbook.unit_restore') =>
+  asyncHandler(async (req, res) => {
+    const change = action === 'playbook.unit_retire' ? service.retirePlaybookUnit : service.restorePlaybookUnit;
+    const unit = await change(req.user!.sub, req.params.id, req.body.revision);
+    await recordAudit({
+      action,
+      actor: requestActor(req.user),
+      target: { type: 'playbook_unit', id: unit.id, label: unit.title },
+      changes: { kind: unit.kind, key: unit.key },
+    });
+    ok(res, unit);
+  });
+
+export const retirePlaybookUnitHandler = unitStatusHandler('playbook.unit_retire');
+export const restorePlaybookUnitHandler = unitStatusHandler('playbook.unit_restore');
+
+export const checkPlaybookCandidateHandler = asyncHandler(async (_req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  ok(res, await publishing.checkPlaybookCandidate());
+});
+
+export const publishPlaybookHandler = asyncHandler(async (req, res) => {
+  const { release, changes } = await publishing.publishPlaybook(req.user!.sub, req.body);
+  await recordAudit({
+    action: 'playbook.publish',
+    actor: requestActor(req.user),
+    target: { type: 'playbook_release', id: release.id, label: release.version },
+    changes: {
+      checks: {
+        added: changes.checks.added.map((check) => check.code),
+        removed: changes.checks.removed.map((check) => check.code),
+        changed: changes.checks.changed.map((check) => check.code),
+      },
+      facts: changes.facts.added.length + changes.facts.removed.length + changes.facts.changed.length,
+      playbooks: changes.playbooks.added.length + changes.playbooks.removed.length + changes.playbooks.changed.length,
+    },
+  });
+  res.set('Location', `/api/v1/manager/playbooks/releases/${release.id}`);
+  ok(res, { release, changes }, 201);
+});
+
+export const listPlaybookReleasesHandler = asyncHandler(async (_req, res) => {
+  ok(res, await publishing.listPlaybookReleases());
+});
+
+export const getPlaybookReleaseHandler = asyncHandler(async (req, res) => {
+  ok(res, await publishing.getPlaybookReleaseDetail(req.params.id));
+});
+
+export const activatePlaybookReleaseHandler = asyncHandler(async (req, res) => {
+  const result = await publishing.activatePlaybookRelease(req.params.id);
+  await recordAudit({
+    action: 'playbook.activate',
+    actor: requestActor(req.user),
+    target: { type: 'playbook_release', id: result.release.id, label: result.release.version },
+    changes: { previousVersion: result.previousRelease?.version ?? null },
+  });
+  ok(res, result);
 });

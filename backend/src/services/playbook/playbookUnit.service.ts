@@ -5,7 +5,7 @@ import { ContractProfileModel } from '../../models/contractProfile.model';
 import { PlaybookUnit, PlaybookUnitKind, PlaybookUnitModel } from '../../models/playbookUnit.model';
 import type { CreatePlaybookUnitInput } from '../../validations/playbook.validation';
 import { LEGAL_SOURCE_CATALOG } from '../legal/legalSourceCatalog.data';
-import { FACTS_UNIT_TITLE } from './playbookRelease.service';
+import { activeReleaseUnitIds, FACTS_UNIT_TITLE, hasPendingChanges } from './playbookRelease.service';
 import {
   ASPECT_NAMES,
   ASPECTS,
@@ -215,17 +215,27 @@ export async function savePlaybookUnit(userId: string, id: string, revision: num
     if ('contractType' in definition && definition.contractType !== unit.key) {
       throw AppError.badRequest('Không thể đổi loại hợp đồng của nhóm tiêu chí.', 'PLAYBOOK_CONTRACT_TYPE_LOCKED');
     }
-    if ('clauseTypes' in definition) assertClauseTypesFree(definition, others);
+    if ('clauseTypes' in definition) {
+      if (!definition.clauseTypes.includes(unit.key as ClausePlaybook['clauseTypes'][number])) {
+        throw AppError.badRequest(
+          `Nhóm tiêu chí phải giữ loại điều khoản "${unit.key}" đã dùng để tạo nhóm.`,
+          'PLAYBOOK_CLAUSE_KEY_LOCKED',
+        );
+      }
+      if (unit.status === 'active') assertClauseTypesFree(definition, others);
+    }
     assertCodesFree(definition, others);
   }
   assertPublishedChecksKept(unit, definition);
 
   const draftJson = JSON.stringify(definition);
   const before = storedDefinition(unit, unit.draftJson);
+  const inActiveRelease = (await activeReleaseUnitIds()).has(id);
+  const pending = hasPendingChanges({ status: unit.status, draftJson, publishedJson: unit.publishedJson }, inActiveRelease);
   const updated = await PlaybookUnitModel.findOneAndUpdate(
     { _id: id, revision },
     {
-      $set: { draftJson, title: titleOf(definition), hasUnpublishedChanges: draftJson !== unit.publishedJson, updatedBy: userId },
+      $set: { draftJson, title: titleOf(definition), hasUnpublishedChanges: pending, updatedBy: userId },
       $inc: { revision: 1 },
     },
     { new: true },
@@ -248,6 +258,39 @@ export async function deletePlaybookUnit(id: string, revision: number) {
   }
   return { id, kind: unit.kind, key: unit.key, title: unit.title };
 }
+
+async function setUnitStatus(userId: string, id: string, revision: number, status: 'active' | 'retired') {
+  const unit = await findUnit(id);
+  if (unit.kind === 'facts') throw AppError.badRequest('Không thể tạm ngừng danh sách điều kiện áp dụng.', 'PLAYBOOK_FACTS_LOCKED');
+  if (unit.status === status) {
+    throw AppError.conflict(
+      status === 'retired' ? 'Nhóm tiêu chí đã được tạm ngừng.' : 'Nhóm tiêu chí đang được dùng.',
+      status === 'retired' ? 'PLAYBOOK_UNIT_RETIRED' : 'PLAYBOOK_UNIT_ACTIVE',
+    );
+  }
+  if (status === 'active') {
+    const draft = storedDefinition(unit, unit.draftJson) as UnitDefinition;
+    const others = await otherUnits(id);
+    if (!Array.isArray(draft) && 'clauseTypes' in draft) assertClauseTypesFree(draft, others);
+    assertCodesFree(draft, others);
+  }
+  const inActiveRelease = (await activeReleaseUnitIds()).has(id);
+  const updated = await PlaybookUnitModel.findOneAndUpdate(
+    { _id: id, revision },
+    {
+      $set: { status, hasUnpublishedChanges: hasPendingChanges({ ...unit.toObject(), status }, inActiveRelease), updatedBy: userId },
+      $inc: { revision: 1 },
+    },
+    { new: true },
+  );
+  if (!updated) {
+    throw AppError.conflict('Nhóm tiêu chí vừa được người khác sửa. Vui lòng tải lại.', 'PLAYBOOK_UNIT_CHANGED');
+  }
+  return view(updated);
+}
+
+export const retirePlaybookUnit = (userId: string, id: string, revision: number) => setUnitStatus(userId, id, revision, 'retired');
+export const restorePlaybookUnit = (userId: string, id: string, revision: number) => setUnitStatus(userId, id, revision, 'active');
 
 const BASIS_LABELS = {
   law: 'Quy định pháp luật',

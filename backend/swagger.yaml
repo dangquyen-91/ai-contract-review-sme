@@ -219,6 +219,65 @@ components:
           type: object
           description: Extra data for errors the client is expected to act on, e.g. the existing contract for DUPLICATE_CONTRACT / DUPLICATE_VERSION
 
+    PlaybookChanges:
+      type: object
+      description: Differences between two playbooks; a check is matched by code, a fact by code, a contract playbook by contract type and a clause playbook by its clause types
+      properties:
+        facts:
+          type: object
+          properties:
+            added: { type: array, items: { type: object, properties: { code: { type: string }, label: { type: string } } } }
+            removed: { type: array, items: { type: object, properties: { code: { type: string }, label: { type: string } } } }
+            changed: { type: array, items: { type: object, properties: { code: { type: string }, label: { type: string }, parts: { type: array, items: { type: string } } } } }
+        playbooks:
+          type: object
+          properties:
+            added: { type: array, items: { type: object, properties: { key: { type: string, example: 'clause:data_protection' }, title: { type: string } } } }
+            removed: { type: array, items: { type: object, properties: { key: { type: string }, title: { type: string } } } }
+            changed: { type: array, items: { type: object, properties: { key: { type: string }, title: { type: string } } } }
+        checks:
+          type: object
+          properties:
+            added: { type: array, items: { type: object, properties: { code: { type: string }, title: { type: string } } } }
+            removed: { type: array, items: { type: object, properties: { code: { type: string }, title: { type: string } } } }
+            changed:
+              type: array
+              items:
+                type: object
+                properties:
+                  code: { type: string }
+                  title: { type: string }
+                  parts: { type: array, items: { type: string }, example: [test, whyItMatters], description: Top-level properties of the check that changed }
+        empty: { type: boolean }
+    PlaybookUnverifiedRef:
+      type: object
+      properties:
+        checkCode: { type: string, description: A check code, or "<contract type> nội dung bắt buộc" for a required content item }
+        sourceCode: { type: string }
+        article: { type: integer }
+        clause: { type: integer }
+        verifyText: { type: string }
+        status: { type: string, enum: [source_unavailable, article_not_found, anchor_not_found] }
+    PlaybookReleaseSummary:
+      type: object
+      properties:
+        id: { type: string }
+        version: { type: string, example: 1.4.0 }
+        status: { type: string, enum: [active, superseded] }
+        notes: { type: string }
+        stats:
+          type: object
+          properties:
+            facts: { type: integer }
+            clausePlaybooks: { type: integer }
+            contractPlaybooks: { type: integer }
+            checks: { type: integer }
+            approvedChecks: { type: integer }
+            legalRefs: { type: integer }
+            verifiedLegalRefs: { type: integer }
+        units: { type: integer, description: Number of playbook units in the release }
+        publishedBy: { type: string, nullable: true, description: Null for the release seeded from the built-in data }
+        publishedAt: { type: string, format: date-time }
     PlaybookLegalArticleRef:
       type: object
       required: [sourceCode, article, verifyText]
@@ -5749,7 +5808,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/PlaybookUnit' }
         '400':
-          description: PLAYBOOK_DEFINITION_INVALID (meta.issues lists each problem as { path, message }), PLAYBOOK_CHECK_REMOVED (meta.codes), PLAYBOOK_CHECK_CODE_REPEATED, PLAYBOOK_CLAUSE_TYPES_EMPTY or PLAYBOOK_CONTRACT_TYPE_LOCKED
+          description: PLAYBOOK_DEFINITION_INVALID (meta.issues lists each problem as { path, message }), PLAYBOOK_CHECK_REMOVED (meta.codes), PLAYBOOK_CHECK_CODE_REPEATED, PLAYBOOK_CLAUSE_TYPES_EMPTY, PLAYBOOK_CONTRACT_TYPE_LOCKED or PLAYBOOK_CLAUSE_KEY_LOCKED (a clause playbook keeps the clause type it was created for)
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -5786,6 +5845,172 @@ paths:
         '400': { description: PLAYBOOK_FACTS_LOCKED, the facts list cannot be deleted }
         '404': { description: Not found }
         '409': { description: PLAYBOOK_UNIT_PUBLISHED or PLAYBOOK_UNIT_CHANGED }
+
+  /manager/playbooks/units/{id}/retire:
+    post:
+      tags: [Playbooks]
+      summary: Stop using a clause or contract playbook from the next release
+      description: Manager only. The unit keeps its content and stays in the active release until the next publish leaves it out. The facts list cannot be retired.
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [revision], properties: { revision: { type: integer } } }
+      responses:
+        '200':
+          description: Retired
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlaybookUnit' }
+        '400': { description: PLAYBOOK_FACTS_LOCKED }
+        '409': { description: PLAYBOOK_UNIT_RETIRED or PLAYBOOK_UNIT_CHANGED }
+
+  /manager/playbooks/units/{id}/restore:
+    post:
+      tags: [Playbooks]
+      summary: Use a retired playbook again from the next release
+      description: Manager only. Refused when another playbook took its clause types or check codes in the meantime.
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [revision], properties: { revision: { type: integer } } }
+      responses:
+        '200':
+          description: Restored
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlaybookUnit' }
+        '409': { description: PLAYBOOK_UNIT_ACTIVE, PLAYBOOK_UNIT_CHANGED, PLAYBOOK_CLAUSE_TYPE_TAKEN or PLAYBOOK_CHECK_CODE_TAKEN }
+
+  /manager/playbooks/candidate:
+    get:
+      tags: [Playbooks]
+      summary: Check the drafts as the next release
+      description: |
+        Manager only. Builds the next release from the drafts of all active units and checks it: the schema, the playbook rules (fields used by tests, facts, contract types, party roles, required content coverage) and every cited legal article against the legal knowledge base. Publishing needs valid=true, which also means every article reference is verified. Send baseReleaseId and unitRevisions back to POST /manager/playbooks/publish.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  valid: { type: boolean }
+                  nothingToPublish: { type: boolean, description: The drafts equal the active release }
+                  problems: { type: array, items: { type: string }, example: ['payment TT-15: test uses unknown field "late_fee"'] }
+                  unverifiedRefs: { type: array, items: { $ref: '#/components/schemas/PlaybookUnverifiedRef' } }
+                  stats: { $ref: '#/components/schemas/PlaybookReleaseSummary/properties/stats' }
+                  changes: { $ref: '#/components/schemas/PlaybookChanges' }
+                  baseReleaseId: { type: string }
+                  baseVersion: { type: string }
+                  unitRevisions: { type: array, items: { type: object, properties: { unitId: { type: string }, revision: { type: integer } } } }
+                  pendingUnits: { type: array, items: { type: object, properties: { id: { type: string }, title: { type: string } } } }
+
+  /manager/playbooks/publish:
+    post:
+      tags: [Playbooks]
+      summary: Publish the drafts as a new release
+      description: |
+        Manager only. Publishes exactly the candidate that GET /manager/playbooks/candidate checked: if the active release or any unit revision changed since, the request is refused. The new release gets the next minor version (1.3.0 to 1.4.0) and becomes active at once; reviews created from then on use it, while running reviews keep the release they pinned.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [baseReleaseId, unitRevisions]
+              properties:
+                baseReleaseId: { type: string }
+                unitRevisions:
+                  type: array
+                  items:
+                    type: object
+                    required: [unitId, revision]
+                    properties:
+                      unitId: { type: string }
+                      revision: { type: integer }
+                notes: { type: string, maxLength: 1000 }
+      responses:
+        '201':
+          description: Published
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  release: { $ref: '#/components/schemas/PlaybookReleaseSummary' }
+                  changes: { $ref: '#/components/schemas/PlaybookChanges' }
+        '400':
+          description: PLAYBOOK_INVALID; meta.problems and meta.unverifiedRefs list what blocks the release
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '409': { description: PLAYBOOK_CANDIDATE_CHANGED (check again) or PLAYBOOK_NOTHING_TO_PUBLISH }
+
+  /manager/playbooks/releases:
+    get:
+      tags: [Playbooks]
+      summary: List playbook releases, newest first
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/PlaybookReleaseSummary' }
+
+  /manager/playbooks/releases/{id}:
+    get:
+      tags: [Playbooks]
+      summary: Get a release with its changes from the release before it
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PlaybookReleaseSummary'
+                  - type: object
+                    properties:
+                      previousVersion: { type: string, nullable: true }
+                      changes: { $ref: '#/components/schemas/PlaybookChanges' }
+        '404': { description: Not found }
+
+  /manager/playbooks/releases/{id}/activate:
+    post:
+      tags: [Playbooks]
+      summary: Make an earlier release active again
+      description: |
+        Manager only. The release is checked again against the current contract types and legal knowledge base first. Drafts are not changed, so units edited after that release show hasUnpublishedChanges=true. Reviews created from then on use the activated release.
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Activated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  release: { $ref: '#/components/schemas/PlaybookReleaseSummary' }
+                  previousRelease:
+                    type: object
+                    nullable: true
+                    properties:
+                      id: { type: string }
+                      version: { type: string }
+        '404': { description: Not found }
+        '409': { description: PLAYBOOK_RELEASE_ACTIVE, PLAYBOOK_RELEASE_CHANGED or PLAYBOOK_RELEASE_INVALID (meta.problems and meta.unverifiedRefs) }
 
   /kb/legal-sources:
     get:

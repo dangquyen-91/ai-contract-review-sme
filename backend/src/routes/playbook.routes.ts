@@ -5,9 +5,11 @@ import { validate } from '../middlewares/validate.middleware';
 import * as controller from '../controllers/playbook.controller';
 import {
   createPlaybookUnitSchema,
+  playbookReleaseIdSchema,
   playbookUnitIdSchema,
   playbookUnitListSchema,
   playbookUnitRevisionSchema,
+  publishPlaybookSchema,
   savePlaybookUnitSchema,
 } from '../validations/playbook.validation';
 
@@ -28,5 +30,21 @@ router.delete(
   validate({ params: playbookUnitIdSchema, body: playbookUnitRevisionSchema }),
   controller.deletePlaybookUnitHandler,
 );
+router.post(
+  '/units/:id/retire',
+  validate({ params: playbookUnitIdSchema, body: playbookUnitRevisionSchema }),
+  controller.retirePlaybookUnitHandler,
+);
+router.post(
+  '/units/:id/restore',
+  validate({ params: playbookUnitIdSchema, body: playbookUnitRevisionSchema }),
+  controller.restorePlaybookUnitHandler,
+);
+
+router.get('/candidate', controller.checkPlaybookCandidateHandler);
+router.post('/publish', validate({ body: publishPlaybookSchema }), controller.publishPlaybookHandler);
+router.get('/releases', controller.listPlaybookReleasesHandler);
+router.get('/releases/:id', validate({ params: playbookReleaseIdSchema }), controller.getPlaybookReleaseHandler);
+router.post('/releases/:id/activate', validate({ params: playbookReleaseIdSchema }), controller.activatePlaybookReleaseHandler);
 
 export default router;

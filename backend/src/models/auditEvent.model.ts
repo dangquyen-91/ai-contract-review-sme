@@ -19,6 +19,10 @@ export const AUDIT_ACTIONS = [
   'playbook.unit_create',
   'playbook.unit_update',
   'playbook.unit_delete',
+  'playbook.unit_retire',
+  'playbook.unit_restore',
+  'playbook.publish',
+  'playbook.activate',
   // Manager: plan and top-up pack prices and limits
   'plan.update',
   'plan.update_top_up',

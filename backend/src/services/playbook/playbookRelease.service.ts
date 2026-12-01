@@ -61,6 +61,19 @@ export async function getActivePlaybook(): Promise<PlaybookRegistry> {
   return getPlaybookRelease(await getActiveReleaseId());
 }
 
+export async function activeReleaseUnitIds(): Promise<Set<string>> {
+  const active = await PlaybookReleaseModel.findOne({ status: 'active' }).select('unitRevisions').lean();
+  return new Set((active?.unitRevisions ?? []).map((entry) => String(entry.unitId)));
+}
+
+export function hasPendingChanges(
+  unit: { status: string; draftJson: string; publishedJson?: string | null },
+  inActiveRelease: boolean,
+) {
+  if (unit.status === 'retired') return inActiveRelease;
+  return !inActiveRelease || unit.draftJson !== unit.publishedJson;
+}
+
 export function releaseStatsOf(bundle: PlaybookBundle, verification: ArticleRefResult[]) {
   const checks = [...bundle.clausePlaybooks, ...bundle.contractPlaybooks].flatMap((playbook) => playbook.checks);
   return {
