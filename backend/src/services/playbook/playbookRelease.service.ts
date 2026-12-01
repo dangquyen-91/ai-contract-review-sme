@@ -11,9 +11,10 @@ import {
 } from './playbook.service';
 import { createPlaybookRegistry, PlaybookRegistry } from './playbookRegistry';
 import { PlaybookBundle, playbookBundleSchema } from './playbookSchema';
-import { PLAYBOOK_SEED, PLAYBOOK_SEED_VERSION } from './playbookSeed';
+import seedFile from '../../data/playbook-seed-1.3.0.json';
 
 const REGISTRY_CACHE_LIMIT = 8;
+const PLAYBOOK_SEED_VERSION = seedFile.version;
 export const FACTS_UNIT_KEY = 'facts';
 export const FACTS_UNIT_TITLE = 'Điều kiện áp dụng tiêu chí';
 
@@ -146,7 +147,7 @@ export async function seedPlaybookRelease(): Promise<void> {
   await Promise.all([PlaybookUnitModel.init(), PlaybookReleaseModel.init()]);
   if (await PlaybookReleaseModel.exists({})) return;
 
-  const bundle = playbookBundleSchema.parse(PLAYBOOK_SEED);
+  const bundle = playbookBundleSchema.parse(seedFile.bundle);
   const problems = findPlaybookProblems(bundle);
   if (problems.length > 0) {
     throw new Error(`Invalid review playbook seed ${PLAYBOOK_SEED_VERSION}:\n- ${problems.join('\n- ')}`);

@@ -144,6 +144,8 @@ sequenceDiagram
 
 Nguyên tắc: AI chỉ đọc và trích dẫn; mọi kết luận do phép kiểm trong playbook (dữ liệu có phiên bản, có căn cứ, đã duyệt) quyết định bằng code. Không có mức rủi ro cao/trung bình/thấp.
 
+Playbook là dữ liệu trong MongoDB do Manager quản lý (xem flow "Quản lý bộ tiêu chí rà soát"). Mỗi lượt rà soát chốt `playbookReleaseId` (phiên bản đang áp dụng) ngay khi được tạo, nên một phiên bản mới được áp dụng giữa chừng không làm đổi tiêu chí của lượt đang chạy.
+
 ```mermaid
 sequenceDiagram
     participant W as reviewWorker
@@ -151,16 +153,20 @@ sequenceDiagram
     participant EV as playbookEvidence.service
     participant EL as playbookEvaluation.service
     participant PB as playbook.service
+    participant RL as playbookRelease.service
     participant LR as legalRetrieval.service
     participant LLM as llm.service (Gemini)
     participant DB as MongoDB
 
-    W->>PR: runPlaybookReview(orgId, contractId, reviewId, analysisFocus, onProgress, signal)
-    PR->>DB: contract, version {extractedText}, buildReviewContext, claimStage(riskDetection, reviewId)
-    PR->>DB: Clause.find({versionId, reviewId}) với loại điều khoản
+    W->>PR: runPlaybookReview(orgId, contractId, reviewId, playbookReleaseId, analysisFocus, onProgress, signal)
+    PR->>DB: contract, version {extractedText}, buildReviewContext
+    PR->>RL: getPlaybookRelease(playbookReleaseId)
+    RL->>DB: PlaybookRelease {definitionJson} (chỉ đọc lần đầu, sau đó dùng bộ nhớ đệm theo id)
+    RL-->>PR: PlaybookRegistry
+    PR->>DB: claimStage(riskDetection, reviewId), Clause.find({versionId, reviewId}) với loại điều khoản
     Note over PR: Redactor che PII cho mọi prompt
     PR->>EV: collectContractEvidence (collecting_evidence)
-    EV->>PB: playbook theo loại điều khoản, chỉ phép kiểm đã duyệt
+    EV->>EV: playbook theo loại điều khoản trong registry, chỉ phép kiểm đã duyệt
     EV->>LLM: ② điền trường theo nhóm điều khoản (kèm câu trích)
     EV->>EV: kiểm câu trích tồn tại + hỗ trợ giá trị (số liệu bằng code)
     EV->>LLM: ③ tìm trường còn trống trong toàn văn + tình tiết + điều khoản bị phân loại nhầm
@@ -179,12 +185,12 @@ sequenceDiagram
     and
         PR->>LLM: ⑦ gợi ý sửa (câu gốc phải có nguyên văn trong điều khoản)
     end
-    PR->>DB: insert RiskFinding + RiskCitation (snapshot), xoá bản cũ của review này (saving_findings)
+    PR->>DB: insert RiskFinding {playbookVersion, playbookReleaseId} + RiskCitation (snapshot), xoá bản cũ của review này (saving_findings)
     PR->>DB: ContractVersion {issueCounts, checkCoverage, overallAssessment, assessmentSources, keyTerms}
     PR-->>W: done
 ```
 
-Danh mục đầy đủ các phép kiểm, căn cứ và trạng thái xác minh điều luật: [playbook-catalog.md](../playbook-catalog.md) (sinh tự động bằng `npm run docs:playbook`).
+Danh mục đầy đủ các phép kiểm, căn cứ và trạng thái xác minh điều luật: [playbook-catalog.md](../playbook-catalog.md) (xuất từ phiên bản đang áp dụng bằng `GET /manager/playbooks/releases/{id}/catalog`).
 
 | Kết quả của phép kiểm | Khi nào | Lưu thành |
 | --- | --- | --- |
@@ -195,3 +201,57 @@ Danh mục đầy đủ các phép kiểm, căn cứ và trạng thái xác minh
 | Chưa xác minh được | Phép kiểm tuân thủ không đạt nhưng chưa xác định được tình tiết hoặc điều luật | `RiskFinding` `outcome=unverified` |
 | Không kiểm tra được | Giá trị đọc từ hợp đồng không chắc chắn | `checkCoverage.notCheckedItems` |
 | Đề nghị chuyên gia xem xét | AI đặt câu hỏi về điểm playbook chưa có; không trùng vị trí với vấn đề đã báo; câu có kết luận pháp lý hoặc nêu tên luật, điều luật bị loại bằng code | `RiskFinding` `findingType=referral`, không tính vào `issueCounts.total` |
+
+## Flow: Quản lý bộ tiêu chí rà soát
+**Trigger**: Manager sửa tiêu chí trên trang quản lý bộ tiêu chí
+**Related UC**: TBD
+**Related FR**: TBD
+**Related E**: —
+
+Bộ tiêu chí (playbook) gồm danh sách điều kiện áp dụng (fact), playbook theo loại điều khoản và playbook theo loại hợp đồng. Mỗi phần là một `PlaybookUnit` có bản nháp riêng; bản nháp chỉ ảnh hưởng tới rà soát sau khi được áp dụng thành một `PlaybookRelease` (bản chụp toàn bộ, không sửa được, đánh số 1.3.0, 1.4.0, ...). Cách đánh giá (loại phép kiểm, quy tắc kết luận, kiểm tra toàn văn VB-01..VB-06) nằm trong code; Manager chỉ chọn loại phép kiểm có sẵn và điền tham số, căn cứ, câu lệnh trích xuất cho AI.
+
+```mermaid
+sequenceDiagram
+    actor M as Manager
+    participant API as /manager/playbooks
+    participant U as playbookUnit.service
+    participant P as playbookPublish.service
+    participant T as playbookTestRun worker
+    participant KB as Kho pháp lý
+    participant DB as MongoDB
+
+    M->>API: GET /meta, GET /units
+    M->>API: PATCH /units/:id {revision, definition}
+    API->>U: kiểm tra schema, mã tiêu chí, loại điều khoản, tiêu chí đã áp dụng không bị xoá
+    U->>DB: PlaybookUnit.draftJson, revision + 1
+    M->>API: GET /candidate
+    API->>P: ghép bản nháp của mọi unit đang dùng
+    P->>KB: xác minh từng điều luật trích dẫn
+    P-->>M: valid, problems, unverifiedRefs, changes, testRun.required
+    opt Có sửa câu lệnh trích xuất cho AI
+        M->>API: POST /test-runs (tệp hợp đồng mẫu)
+        API->>T: hàng đợi playbook-test-run
+        T->>T: đọc tệp, tách điều khoản, chạy bản nháp và bản đang áp dụng
+        T->>DB: PlaybookTestRun {kết quả mã hoá, khác biệt draft_change / ai_variance}, xoá sau 7 ngày
+    end
+    M->>API: POST /publish {baseReleaseId, unitRevisions}
+    API->>P: kiểm tra lại, chặn nếu còn lỗi, điều luật chưa xác minh hoặc chưa chạy thử
+    P->>DB: transaction: release cũ superseded, release mới active
+    Note over DB: Lượt rà soát tạo sau đó chốt release mới
+    KB--)P: văn bản luật nạp xong, sửa hoặc xoá
+    P->>DB: PlaybookRelease.verification (GET /legal-check liệt kê tiêu chí cần xem lại)
+    opt Quay lại phiên bản cũ
+        M->>API: POST /releases/:id/activate
+    end
+```
+
+| Quy tắc | Khi vi phạm |
+| --- | --- |
+| Lưu bản nháp phải gửi đúng `revision` đang có | 409 `PLAYBOOK_UNIT_CHANGED` |
+| Tiêu chí đã áp dụng không được xoá hay đổi mã; muốn bỏ thì đặt `review.status = rejected` | 400 `PLAYBOOK_CHECK_REMOVED` |
+| Mỗi mã tiêu chí và mỗi loại điều khoản chỉ thuộc một playbook | 409 `PLAYBOOK_CHECK_CODE_TAKEN`, `PLAYBOOK_CLAUSE_TYPE_TAKEN` |
+| Bản ứng viên phải qua validator và mọi điều luật trích dẫn phải xác minh được trong kho pháp lý | 400 `PLAYBOOK_INVALID` |
+| Sửa câu lệnh trích xuất thì phải có một lần chạy thử hoàn tất với đúng các câu lệnh đó | 409 `PLAYBOOK_TEST_RUN_REQUIRED` |
+| Áp dụng đúng bản ứng viên đã kiểm tra | 409 `PLAYBOOK_CANDIDATE_CHANGED` |
+
+Lần đầu khởi động trên một cơ sở dữ liệu trống, hệ thống tạo phiên bản 1.3.0 từ `backend/src/data/playbook-seed-1.3.0.json`. Sau đó mọi thay đổi đi qua các API trên; sửa tệp JSON không ảnh hưởng tới cơ sở dữ liệu đã có phiên bản.
