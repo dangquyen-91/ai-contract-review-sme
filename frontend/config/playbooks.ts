@@ -14,6 +14,7 @@ export const playbookTestRunsPath = `${playbooksPath}/test-runs`;
 export const playbookTestRunPath = (id: string) => `${playbookTestRunsPath}/${id}`;
 export const playbookReleasesPath = `${playbooksPath}/releases`;
 export const playbookReleasePath = (id: string) => `${playbookReleasesPath}/${id}`;
+export const playbookLegalCheckPath = `${playbooksPath}/legal-check`;
 
 export const unitKindLabels: Record<PlaybookUnitKind, string> = {
   facts: "Điều kiện áp dụng",

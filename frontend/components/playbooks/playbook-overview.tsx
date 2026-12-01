@@ -5,7 +5,9 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { usePlaybookOverview } from "@/hooks/playbooks/use-playbook-overview";
 import {
+  playbookLegalCheckPath,
   playbookPublishPath,
+  playbookReleasesPath,
   playbookTestRunsPath,
   playbookUnitPath,
   unitKindDescriptions,
@@ -121,6 +123,9 @@ export function PlaybookOverview() {
                 Từ {formatVietnamDateTime(activeRelease.publishedAt)} ·{" "}
                 {activeRelease.stats.approvedChecks}/{activeRelease.stats.checks} tiêu chí đang dùng
               </p>
+              <Link className="mt-2 inline-block text-sm text-blue-700 hover:underline" href={playbookReleasesPath}>
+                Lịch sử phiên bản ({releases.data?.length ?? 0})
+              </Link>
             </>
           ) : (
             <p className="text-sm text-slate-500">{releases.isPending ? "Đang tải…" : "Chưa có phiên bản."}</p>
@@ -146,6 +151,9 @@ export function PlaybookOverview() {
                 Kiểm tra lúc {formatVietnamDateTime(legalCheck.data.checkedAt)}
                 {legalCheck.data.trigger ? ` · ${verificationTriggerLabels[legalCheck.data.trigger] ?? legalCheck.data.trigger}` : ""}
               </p>
+              <Link className="mt-2 inline-block text-sm text-blue-700 hover:underline" href={playbookLegalCheckPath}>
+                {needsReview ? "Xem tiêu chí cần xem lại" : "Xem chi tiết"}
+              </Link>
             </>
           ) : (
             <p className="text-sm text-slate-500">{legalCheck.isPending ? "Đang tải…" : "Chưa có dữ liệu."}</p>
