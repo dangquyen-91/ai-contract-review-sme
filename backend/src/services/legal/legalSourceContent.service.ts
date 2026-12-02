@@ -213,7 +213,7 @@ async function analyzeStoredContent(source: HydratedDocument<LegalSource>, expec
   const content = await analyzeContent(files, expectedCountOf(source, expectedArticleCount));
   const documentNumber = checkDocumentNumber(source.documentNumber, content.documentNumber, source.textKind);
   noteDocumentNumber(content, documentNumber, false);
-  const anchors = checkAnchors(source.code, content.drafts);
+  const anchors = await checkAnchors(source.code, content.drafts);
   noteAnchors(content, anchors, false);
   return { content, checks: { documentNumber, anchors } };
 }
@@ -251,7 +251,7 @@ async function replacementChecks(
     ),
     origin: checkOrigin(input.origin ?? source.origin, source.gazette),
     documentNumber: checkDocumentNumber(source.documentNumber, content.documentNumber, input.textKind ?? source.textKind),
-    anchors: checkAnchors(source.code, content.drafts),
+    anchors: await checkAnchors(source.code, content.drafts),
   };
 }
 

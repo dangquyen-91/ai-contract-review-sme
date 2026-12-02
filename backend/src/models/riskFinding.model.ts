@@ -89,6 +89,7 @@ const riskFindingSchema = new Schema(
     outcome: { type: String, enum: FINDING_OUTCOMES, required: true },
     label: { type: String, required: true },
     playbookVersion: { type: String },
+    playbookReleaseId: { type: Types.ObjectId, ref: 'PlaybookRelease' },
     neutral: { type: Boolean },
     evidence: { type: [findingEvidenceSchema], default: undefined },
     observed: { type: Schema.Types.Mixed },

@@ -1,35 +1,9 @@
 import { Types } from 'mongoose';
-import { logger } from '../../config/logger';
 import type { ClauseCategory } from '../../models/clauseTypeTaxonomy.model';
 import { LegalKnowledgeChunkModel } from '../../models/legalKnowledgeChunk.model';
 import { LegalSourceModel } from '../../models/legalSource.model';
 import { DEFAULT_PROFILES } from '../contract/contractProfile.data';
 import { inForceSourceFilter } from '../legal/legalSourceAvailability';
-import {
-  HOUSING_PURCHASE_CONTRACT_PLAYBOOK,
-  LABOR_CONTRACT_PLAYBOOK,
-  LIFE_INSURANCE_CONTRACT_PLAYBOOK,
-  OFFICE_LEASE_CONTRACT_PLAYBOOK,
-  SALES_CONTRACT_PLAYBOOK,
-  SERVICE_CONTRACT_PLAYBOOK,
-} from './contractPlaybooks.data';
-import { DELIVERY_PLAYBOOK } from './deliveryPlaybook.data';
-import { CLAIMS_PLAYBOOK, INSURANCE_EXCLUSIONS_PLAYBOOK } from './insurancePlaybooks.data';
-import {
-  PROBATION_PLAYBOOK,
-  SOCIAL_INSURANCE_PLAYBOOK,
-  WAGES_PLAYBOOK,
-  WORKING_TIME_PLAYBOOK,
-} from './laborPlaybooks.data';
-import { PAYMENT_PLAYBOOK } from './paymentPlaybook.data';
-import { PENALTY_PLAYBOOK } from './penaltyPlaybook.data';
-import {
-  DEPOSIT_PLAYBOOK,
-  MAINTENANCE_PLAYBOOK,
-  OWNERSHIP_TRANSFER_PLAYBOOK,
-  PROPERTY_STATUS_PLAYBOOK,
-  SUBLEASE_PLAYBOOK,
-} from './propertyPlaybooks.data';
 import {
   CheckTest,
   ClausePlaybook,
@@ -37,60 +11,10 @@ import {
   FieldKind,
   LegalArticleRef,
   NUMERIC_FIELD_KINDS,
-  PLAYBOOK_VERSION,
+  PlaybookBundle,
   PlaybookCheck,
   PlaybookField,
 } from './playbookSchema';
-import { TERM_PLAYBOOK } from './termPlaybook.data';
-import {
-  CONFIDENTIALITY_PLAYBOOK,
-  DISPUTE_PLAYBOOK,
-  FORCE_MAJEURE_PLAYBOOK,
-  SUBJECT_SCOPE_PLAYBOOK,
-  WARRANTY_PLAYBOOK,
-} from './commonPlaybooks.data';
-import { TERMINATION_PLAYBOOK } from './terminationPlaybook.data';
-
-export const CLAUSE_PLAYBOOKS: ClausePlaybook[] = [
-  PAYMENT_PLAYBOOK,
-  TERM_PLAYBOOK,
-  TERMINATION_PLAYBOOK,
-  PENALTY_PLAYBOOK,
-  DELIVERY_PLAYBOOK,
-  PROBATION_PLAYBOOK,
-  WAGES_PLAYBOOK,
-  WORKING_TIME_PLAYBOOK,
-  SOCIAL_INSURANCE_PLAYBOOK,
-  DEPOSIT_PLAYBOOK,
-  MAINTENANCE_PLAYBOOK,
-  SUBLEASE_PLAYBOOK,
-  PROPERTY_STATUS_PLAYBOOK,
-  OWNERSHIP_TRANSFER_PLAYBOOK,
-  INSURANCE_EXCLUSIONS_PLAYBOOK,
-  CLAIMS_PLAYBOOK,
-  SUBJECT_SCOPE_PLAYBOOK,
-  WARRANTY_PLAYBOOK,
-  CONFIDENTIALITY_PLAYBOOK,
-  FORCE_MAJEURE_PLAYBOOK,
-  DISPUTE_PLAYBOOK,
-];
-
-export const CONTRACT_PLAYBOOKS: ContractPlaybook[] = [
-  SALES_CONTRACT_PLAYBOOK,
-  SERVICE_CONTRACT_PLAYBOOK,
-  OFFICE_LEASE_CONTRACT_PLAYBOOK,
-  LABOR_CONTRACT_PLAYBOOK,
-  HOUSING_PURCHASE_CONTRACT_PLAYBOOK,
-  LIFE_INSURANCE_CONTRACT_PLAYBOOK,
-];
-
-const playbookByClauseType = new Map(
-  CLAUSE_PLAYBOOKS.flatMap((playbook) => playbook.clauseTypes.map((type) => [type, playbook] as const)),
-);
-const playbookByContractType = new Map(CONTRACT_PLAYBOOKS.map((playbook) => [playbook.contractType, playbook]));
-
-export const getClausePlaybook = (clauseType: ClauseCategory) => playbookByClauseType.get(clauseType);
-export const getContractPlaybook = (contractType: string) => playbookByContractType.get(contractType);
 
 const CHECK_CODE_PATTERN = /^[A-Z]{2,4}-\d{2}$/;
 
@@ -123,11 +47,29 @@ function kindFits(kind: FieldKind, need: FieldNeed) {
   return true;
 }
 
+export interface PlaybookProfile {
+  code: string;
+  clauseCategories: string[];
+  parties: { code: string }[];
+}
+
 interface CheckScope {
   label: string;
   clauseTypes?: ClauseCategory[];
   contractType?: string;
   fields: Map<string, PlaybookField>;
+  profiles: PlaybookProfile[];
+  facts: Set<string>;
+}
+
+export function factsUsedByCheck(check: PlaybookCheck): string[] {
+  return [
+    ...(check.appliesTo.facts ?? []),
+    ...(check.test.kind === 'at_most_tiered' || check.test.kind === 'at_least_tiered'
+      ? check.test.tiers.flatMap((tier) => tier.facts)
+      : []),
+    ...(check.fallbackRules ?? []).flatMap((rule) => rule.facts ?? []),
+  ];
 }
 
 function findCheckProblems(check: PlaybookCheck, scope: CheckScope): string[] {
@@ -167,8 +109,12 @@ function findCheckProblems(check: PlaybookCheck, scope: CheckScope): string[] {
   if (scope.contractType && contractTypes.some((code) => code !== scope.contractType)) {
     problems.push(`${at}: a contract playbook check must apply only to "${scope.contractType}"`);
   }
+  for (const fact of new Set(factsUsedByCheck(check))) {
+    if (!scope.facts.has(fact)) problems.push(`${at}: unknown fact "${fact}"`);
+  }
+
   const profiles = contractTypes.flatMap((code) => {
-    const profile = DEFAULT_PROFILES.find((p) => p.code === code);
+    const profile = scope.profiles.find((p) => p.code === code);
     if (!profile) {
       problems.push(`${at}: unknown contract type "${code}"`);
       return [];
@@ -204,10 +150,15 @@ function indexFields(label: string, fields: PlaybookField[], problems: string[])
 }
 
 export function findPlaybookProblems(
-  clausePlaybooks: ClausePlaybook[] = CLAUSE_PLAYBOOKS,
-  contractPlaybooks: ContractPlaybook[] = CONTRACT_PLAYBOOKS,
+  { facts: factList, clausePlaybooks, contractPlaybooks }: PlaybookBundle,
+  profiles: PlaybookProfile[] = DEFAULT_PROFILES,
 ): string[] {
   const problems: string[] = [];
+  const facts = new Set<string>();
+  for (const fact of factList) {
+    if (facts.has(fact.code)) problems.push(`fact ${fact.code}: duplicate fact code`);
+    facts.add(fact.code);
+  }
   const checkCodes = new Set<string>();
   const claimCode = (label: string, code: string) => {
     if (checkCodes.has(code)) problems.push(`${label} ${code}: duplicate check code`);
@@ -230,7 +181,7 @@ export function findPlaybookProblems(
     }
     for (const check of playbook.checks) {
       claimCode(label, check.code);
-      problems.push(...findCheckProblems(check, { label, clauseTypes: playbook.clauseTypes, fields }));
+      problems.push(...findCheckProblems(check, { label, clauseTypes: playbook.clauseTypes, fields, profiles, facts }));
     }
   }
 
@@ -239,13 +190,13 @@ export function findPlaybookProblems(
     const label = `contract ${playbook.contractType}`;
     if (contractTypes.has(playbook.contractType)) problems.push(`${label}: more than one contract playbook`);
     contractTypes.add(playbook.contractType);
-    if (!DEFAULT_PROFILES.some((profile) => profile.code === playbook.contractType)) {
+    if (!profiles.some((profile) => profile.code === playbook.contractType)) {
       problems.push(`${label}: unknown contract type`);
     }
     const fields = indexFields(label, playbook.fields, problems);
     for (const check of playbook.checks) {
       claimCode(label, check.code);
-      problems.push(...findCheckProblems(check, { label, contractType: playbook.contractType, fields }));
+      problems.push(...findCheckProblems(check, { label, contractType: playbook.contractType, fields, profiles, facts }));
     }
   }
 
@@ -342,17 +293,17 @@ export const compareByContractOrder = (
   groupRank(a.checkGroup) - groupRank(b.checkGroup);
 
 export function allPlaybookChecks(
-  clausePlaybooks: ClausePlaybook[] = CLAUSE_PLAYBOOKS,
-  contractPlaybooks: ContractPlaybook[] = CONTRACT_PLAYBOOKS,
+  clausePlaybooks: ClausePlaybook[],
+  contractPlaybooks: ContractPlaybook[],
 ): PlaybookCheck[] {
   return [...clausePlaybooks, ...contractPlaybooks].flatMap((playbook) => playbook.checks);
 }
 
-export function playbookArticleRefs(checks: PlaybookCheck[] = allPlaybookChecks()) {
+export function playbookArticleRefs(checks: PlaybookCheck[]) {
   return checks.flatMap((check) => citedRefs(check).map((ref) => ({ checkCode: check.code, ref })));
 }
 
-export const requiredContentRefs = (contractPlaybooks: ContractPlaybook[] = CONTRACT_PLAYBOOKS) =>
+export const requiredContentRefs = (contractPlaybooks: ContractPlaybook[]) =>
   contractPlaybooks.flatMap((playbook) =>
     playbook.requiredContent.map((item) => ({ checkCode: `${playbook.contractType} nội dung bắt buộc`, ref: item.ref as LegalArticleRef })),
   );
@@ -373,9 +324,17 @@ export interface SourceAnchor {
   checks: string[];
 }
 
-export function playbookAnchorsForSource(sourceCode: string | null | undefined): SourceAnchor[] {
+export const bundleArticleRefs = ({ clausePlaybooks, contractPlaybooks }: PlaybookBundle) => [
+  ...playbookArticleRefs(allPlaybookChecks(clausePlaybooks, contractPlaybooks)),
+  ...requiredContentRefs(contractPlaybooks),
+];
+
+export function playbookAnchorsForSource(
+  sourceCode: string | null | undefined,
+  checks: PlaybookCheck[],
+): SourceAnchor[] {
   const anchors = new Map<string, SourceAnchor>();
-  for (const { checkCode, ref } of playbookArticleRefs()) {
+  for (const { checkCode, ref } of playbookArticleRefs(checks)) {
     if (ref.sourceCode !== sourceCode) continue;
     const key = `${ref.article}:${ref.clause ?? ''}:${ref.verifyText}`;
     const anchor = anchors.get(key) ?? { article: ref.article, clause: ref.clause, verifyText: ref.verifyText, checks: [] };
@@ -385,17 +344,19 @@ export function playbookAnchorsForSource(sourceCode: string | null | undefined):
   return [...anchors.values()];
 }
 
-export const checkCodesCitingSource = (sourceCode: string) => [
-  ...new Set(playbookArticleRefs().filter(({ ref }) => ref.sourceCode === sourceCode).map(({ checkCode }) => checkCode)),
+export const checkCodesCitingSource = (sourceCode: string, checks: PlaybookCheck[]) => [
+  ...new Set(playbookArticleRefs(checks).filter(({ ref }) => ref.sourceCode === sourceCode).map(({ checkCode }) => checkCode)),
 ];
 
-const fieldLabels = new Map(
-  [...CLAUSE_PLAYBOOKS.flatMap((playbook) => playbook.fields), ...CONTRACT_PLAYBOOKS.flatMap((playbook) => playbook.fields)].map(
-    (field) => [field.key, field.label],
-  ),
-);
+export const fieldLabelMap = (clausePlaybooks: ClausePlaybook[], contractPlaybooks: ContractPlaybook[]) =>
+  new Map(
+    [...clausePlaybooks.flatMap((playbook) => playbook.fields), ...contractPlaybooks.flatMap((playbook) => playbook.fields)].map(
+      (field) => [field.key, field.label],
+    ),
+  );
 
-export const playbookFieldLabel = (key: string) => fieldLabels.get(key.split('.').pop() ?? key);
+export const fieldLabelKey = (key: string) => key.split('.').pop() ?? key;
+
 
 const normalizeForMatch = (value: string) => value.normalize('NFC').replace(/\s+/g, ' ').toLowerCase();
 
@@ -414,7 +375,7 @@ const coversClause = (chunk: StoredArticleChunk, clause?: number) =>
   (chunk.clauseFrom <= clause && (chunk.clauseTo ?? chunk.clauseFrom) >= clause);
 
 export async function verifyPlaybookArticleRefs(
-  refs: { checkCode: string; ref: LegalArticleRef }[] = playbookArticleRefs(),
+  refs: { checkCode: string; ref: LegalArticleRef }[],
 ): Promise<ArticleRefResult[]> {
   if (refs.length === 0) return [];
   const sources = await LegalSourceModel.find({
@@ -451,28 +412,4 @@ export async function verifyPlaybookArticleRefs(
       ? { checkCode, ref, status: 'verified' as const, chunkId: String(found._id) }
       : { checkCode, ref, status: 'anchor_not_found' as const };
   });
-}
-
-export async function checkPlaybooksOnStartup(): Promise<void> {
-  const problems = findPlaybookProblems();
-  if (problems.length > 0) {
-    throw new Error(`Invalid review playbook ${PLAYBOOK_VERSION}:\n- ${problems.join('\n- ')}`);
-  }
-
-  const results = await verifyPlaybookArticleRefs([...playbookArticleRefs(), ...requiredContentRefs()]);
-  const unverified = results.filter((result) => result.status !== 'verified');
-  if (unverified.length > 0) {
-    logger.warn('Some playbook legal references cannot be verified in the legal knowledge base', {
-      references: unverified.map(
-        ({ checkCode, ref, status }) => `${checkCode} ${ref.sourceCode} Điều ${ref.article}: ${status}`,
-      ),
-    });
-  }
-
-  const checks = allPlaybookChecks();
-  logger.info(
-    `Review playbook ${PLAYBOOK_VERSION}: ${CLAUSE_PLAYBOOKS.length} clause playbooks, ${CONTRACT_PLAYBOOKS.length} contract playbooks, ` +
-      `${checks.length} checks (${checks.filter((check) => check.review.status === 'approved').length} approved), ` +
-      `${results.length - unverified.length}/${results.length} legal references verified`,
-  );
 }

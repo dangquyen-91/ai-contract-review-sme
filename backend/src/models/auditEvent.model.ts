@@ -16,6 +16,14 @@ export const AUDIT_ACTIONS = [
   'legal_source.delete',
   'legal_source.reparse',
   'legal_source.replace',
+  'playbook.unit_create',
+  'playbook.unit_update',
+  'playbook.unit_delete',
+  'playbook.unit_retire',
+  'playbook.unit_restore',
+  'playbook.publish',
+  'playbook.activate',
+  'playbook.test_run',
   // Manager: plan and top-up pack prices and limits
   'plan.update',
   'plan.update_top_up',
@@ -48,7 +56,7 @@ export const AUDIT_ACTIONS = [
   'ai_job.cancel',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
-export const AUDIT_GROUPS = ['user', 'template', 'legal_source', 'invitation', 'member', 'organization', 'subscription', 'plan', 'payment', 'account', 'ai_job', 'contract', 'review', 'draft', 'verification'] as const;
+export const AUDIT_GROUPS = ['user', 'template', 'legal_source', 'playbook', 'invitation', 'member', 'organization', 'subscription', 'plan', 'payment', 'account', 'ai_job', 'contract', 'review', 'draft', 'verification'] as const;
 /** Groups an organization Owner sees in the activity log of the organization. */
 export const ORGANIZATION_ACTIVITY_GROUPS = ['contract', 'review', 'draft', 'verification', 'member', 'invitation', 'subscription', 'payment'] as const;
 

@@ -6,6 +6,7 @@ import { LegalSourceModel } from '../../models/legalSource.model';
 import { EMBEDDING_DIMENSIONS, LegalKnowledgeChunkModel } from '../../models/legalKnowledgeChunk.model';
 import { embedTexts, isLlmConfigured, rateLimitInfoOf } from '../ai/llm.service';
 import { CURRENT_EMBEDDING, embeddingInputOf, NEEDS_EMBEDDING } from './legalKnowledgeIngest.service';
+import { requestPlaybookRecheck } from '../playbook/playbookRelease.service';
 
 const LEGAL_INGESTION_QUEUE = 'legal-ingestion';
 const MAX_ATTEMPTS = 5;
@@ -190,6 +191,7 @@ async function runIngestion(job: Job<LegalIngestionJobData>): Promise<void> {
     },
     $unset: { 'ingestion.error': '', 'ingestion.resumeAt': '' },
   });
+  requestPlaybookRecheck('legal_source_ingested');
 }
 
 async function recordFailure(job: Job<LegalIngestionJobData>, err: unknown) {

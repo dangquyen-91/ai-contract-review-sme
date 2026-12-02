@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { placeholderInstruction, Redactor } from '../ai/redaction.service';
 import { describeReviewContext, ReviewContext } from '../contract/contractProfile.service';
 import type { DocumentCheckResult, CheckResult } from './playbookEvaluation.service';
-import { CLAUSE_PLAYBOOKS } from './playbook.service';
+import type { PlaybookRegistry } from './playbookRegistry';
 import { askJson } from './playbookEvidence.service';
 import { FAILED_CHECK_LABELS, UNVERIFIED_COMPLIANCE_LABEL } from './playbookSchema';
 import { foldForMatch } from './quoteMatching';
@@ -20,6 +20,7 @@ export interface AssessmentInput {
   referrals: { clauseIndex: number; concern: string }[];
   problemOf: (result: CheckResult) => string[];
   redactor: Redactor;
+  playbook: PlaybookRegistry;
   signal?: AbortSignal;
 }
 
@@ -53,7 +54,7 @@ interface Line {
   text: string;
 }
 
-function resultLines({ results, documentFindings, referrals, problemOf }: AssessmentInput) {
+function resultLines({ results, documentFindings, referrals, problemOf, playbook }: AssessmentInput) {
   const where = (clauseIndex?: number) => (clauseIndex === undefined ? 'cả hợp đồng' : `điều khoản index=${clauseIndex}`);
   const open: Line[] = [
     ...results
@@ -74,7 +75,7 @@ function resultLines({ results, documentFindings, referrals, problemOf }: Assess
     label: 'Câu hỏi cho chuyên gia, chưa phải kết luận',
     text: `${where(referral.clauseIndex)}: ${referral.concern}`,
   }));
-  const topicOf = (code: string) => CLAUSE_PLAYBOOKS.find((playbook) => playbook.checks.some((check) => check.code === code))?.title;
+  const topicOf = (code: string) => playbook.clausePlaybookOfCheck(code)?.title;
   const openTopics = new Set(
     results.filter((result) => result.outcome !== 'passed' && result.outcome !== 'not_applicable').flatMap((result) => topicOf(result.code) ?? []),
   );

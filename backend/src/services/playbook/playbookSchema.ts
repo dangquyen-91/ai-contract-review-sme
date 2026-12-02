@@ -1,7 +1,6 @@
-import type { ClauseCategory } from '../../models/clauseTypeTaxonomy.model';
-import type { LegalSourceCode } from '../legal/legalSourceCatalog.data';
-
-export const PLAYBOOK_VERSION = '1.3.0';
+import { z } from 'zod';
+import { CLAUSE_CATEGORIES } from '../../models/clauseTypeTaxonomy.model';
+import { LEGAL_SOURCE_CATALOG, LegalSourceCode } from '../legal/legalSourceCatalog.data';
 
 export const CHECK_GROUPS = ['clarity', 'completeness', 'balance', 'compliance'] as const;
 export type CheckGroup = (typeof CHECK_GROUPS)[number];
@@ -52,191 +51,223 @@ export type FieldKind = (typeof FIELD_KINDS)[number];
 
 export const NUMERIC_FIELD_KINDS: FieldKind[] = ['money', 'number', 'percent', 'interest_rate', 'months', 'days', 'hours'];
 
-export interface PlaybookField {
-  key: string;
-  label: string;
-  aspect: Aspect;
-  kind: FieldKind;
-  deferrable?: boolean;
-  extraction: string;
-}
-
-export interface NotApplicableAspect {
-  aspect: Aspect;
-  reason: string;
-}
-
-export interface LegalArticleRef {
-  sourceCode: LegalSourceCode;
-  article: number;
-  clause?: number;
-  verifyText: string;
-}
-
-const fact = (label: string, extraction: string) => ({ label, extraction });
-
-export const CONTRACT_FACTS = {
-  commercial_contract: fact(
-    'Hợp đồng thương mại',
-    'At least one party is a trader: an enterprise ("công ty", "doanh nghiệp"), a cooperative or a registered business household.',
-  ),
-  no_foreign_exchange_exemption: fact(
-    'Không thuộc trường hợp được dùng ngoại hối',
-    'Every party is a resident of Vietnam, no party is an export-processing enterprise, and the contract is not an import/export entrustment or a contract with a foreign party.',
-  ),
-  seller_is_developer: fact(
-    'Bên bán là chủ đầu tư dự án',
-    'The seller is the investor of a real estate project ("chủ đầu tư dự án").',
-  ),
-  off_plan_home: fact(
-    'Nhà ở hình thành trong tương lai',
-    'The home or building sold is not built or not completed yet ("hình thành trong tương lai").',
-  ),
-  seller_is_foreign_invested: fact(
-    'Bên bán là tổ chức kinh tế có vốn đầu tư nước ngoài',
-    'The seller is an economic organization with foreign investment capital.',
-  ),
-  housing_sale_agreement: fact(
-    'Văn bản là hợp đồng mua bán nhà ở',
-    'This document is itself the contract to buy and sell the home ("hợp đồng mua bán nhà ở", "hợp đồng mua bán căn hộ"), not only a deposit agreement ("hợp đồng đặt cọc") to sign the sale contract later.',
-  ),
-  apartment_purchase: fact(
-    'Nhà ở mua bán là căn hộ chung cư',
-    'The home sold is an apartment in an apartment building ("căn hộ chung cư").',
-  ),
-  seller_not_real_estate_business: fact(
-    'Bên bán không kinh doanh bất động sản',
-    'The seller is an individual or an organization that does not run a real estate business, so the sale is not a real estate business transaction.',
-  ),
-  contract_term_under_one_month: fact(
-    'Hợp đồng lao động dưới 01 tháng',
-    'The labor contract has a fixed term shorter than one month.',
-  ),
-  employee_is_enterprise_manager: fact(
-    'Người lao động là người quản lý doanh nghiệp',
-    'The job is an enterprise manager position under the Law on Enterprises (for example director, general director, member of the board).',
-  ),
-  job_requires_college_degree: fact(
-    'Công việc cần trình độ cao đẳng trở lên',
-    'The job title requires professional or technical qualifications at college level or higher.',
-  ),
-  job_requires_intermediate_or_technical: fact(
-    'Công việc cần trình độ trung cấp, công nhân kỹ thuật, nhân viên nghiệp vụ',
-    'The job title requires intermediate-level qualifications, or is a technical worker or professional staff position.',
-  ),
-  standard_overtime_sector: fact(
-    'Ngành nghề không được làm thêm đến 300 giờ/năm',
-    'The job is not in a sector, trade or case that the law allows to work up to 300 overtime hours per year.',
-  ),
-  employee_is_vietnamese: fact(
-    'Người lao động là công dân Việt Nam',
-    'The employee is a Vietnamese citizen, not a foreign national working in Vietnam.',
-  ),
-  employee_in_compulsory_insurance: fact(
-    'Người lao động thuộc diện bảo hiểm xã hội bắt buộc',
-    'Under the law the employee is subject to compulsory social insurance: decide only from the employee\'s nationality and the contract term (a Vietnamese employee with a labor contract of one month or longer is subject). Ignore what the contract agrees about joining or not joining insurance; an agreement not to join does not make this false.',
-  ),
-  labor_contract_indefinite: fact(
-    'Hợp đồng lao động không xác định thời hạn',
-    'The labor contract has no fixed term.',
-  ),
-  labor_contract_12_to_36_months: fact(
-    'Hợp đồng lao động từ 12 đến 36 tháng',
-    'The labor contract has a fixed term from 12 to 36 months.',
-  ),
-  insurance_term_over_one_year: fact(
-    'Hợp đồng bảo hiểm có thời hạn trên 01 năm',
-    'The insurance contract term (the period of cover) is longer than one year.',
-  ),
-  labor_contract_under_12_months: fact(
-    'Hợp đồng lao động dưới 12 tháng',
-    'The labor contract has a fixed term shorter than 12 months.',
-  ),
-} as const;
-export type ContractFact = keyof typeof CONTRACT_FACTS;
-
-export interface Applicability {
-  contractTypes: string[];
-  partyRoles?: string[];
-  requiresUserParty?: boolean;
-  facts?: ContractFact[];
-}
-
-export type FieldCondition =
-  | { field: string; op: 'greater_than'; value: number }
-  | { field: string; op: 'less_than'; value: number }
-  | { field: string; op: 'is_true' }
-  | { field: string; op: 'not_stated' };
-
-export interface LimitTier {
-  facts: ContractFact[];
-  limit: number;
-}
-
-export type CheckTest =
-  | { kind: 'stated'; field: string }
-  | { kind: 'all_stated'; fields: string[] }
-  | { kind: 'at_most'; field: string; limit: number }
-  | { kind: 'at_least'; field: string; limit: number }
-  | { kind: 'at_most_tiered'; field: string; tiers: LimitTier[]; absoluteLimit?: number }
-  | { kind: 'at_least_tiered'; field: string; tiers: LimitTier[]; absoluteLimit?: number }
-  | { kind: 'fails_when_all'; conditions: FieldCondition[] }
-  | { kind: 'clause_present'; clauseType: ClauseCategory };
-
-export type CheckBasis =
-  | { kind: 'criterion' | 'practice' | 'policy'; statement: string; references?: LegalArticleRef[] }
-  | { kind: 'law'; statement: string; articles: LegalArticleRef[] };
-
-export interface FallbackRule {
-  contractTypes: string[];
-  facts?: ContractFact[];
-  statement: string;
-  article: LegalArticleRef;
-}
-
+export const CHECK_TEST_KINDS = [
+  'stated',
+  'all_stated',
+  'at_most',
+  'at_least',
+  'at_most_tiered',
+  'at_least_tiered',
+  'fails_when_all',
+  'clause_present',
+] as const;
+export const FIELD_CONDITION_OPS = ['greater_than', 'less_than', 'is_true', 'not_stated'] as const;
+export const BASIS_KINDS = ['criterion', 'practice', 'policy', 'law'] as const;
 export const REVIEW_STATUSES = ['draft', 'approved', 'rejected'] as const;
 export type ReviewStatus = (typeof REVIEW_STATUSES)[number];
 
-export interface CheckReview {
-  status: ReviewStatus;
-  note?: string;
-}
+const LEGAL_SOURCE_CODES = Object.keys(LEGAL_SOURCE_CATALOG) as [LegalSourceCode, ...LegalSourceCode[]];
 
-export interface PlaybookCheck {
-  code: string;
-  group: CheckGroup;
-  title: string;
-  appliesTo: Applicability;
-  test: CheckTest;
-  basis: CheckBasis;
-  question?: string;
-  whyItMatters: string;
-  suggestion?: string;
-  fallbackRules?: FallbackRule[];
-  replacesRule?: string;
-  review: CheckReview;
-}
+const text = (max: number) => z.string().trim().min(1).max(max);
+const identifier = z
+  .string()
+  .trim()
+  .regex(/^[a-z][a-z0-9_]{0,63}$/, 'Mã chỉ gồm chữ thường, số và dấu gạch dưới, bắt đầu bằng chữ.');
+const limitNumber = z.number().finite();
 
-export interface ClausePlaybook {
-  clauseTypes: ClauseCategory[];
-  title: string;
-  fields: PlaybookField[];
-  notApplicable: NotApplicableAspect[];
-  checks: PlaybookCheck[];
-}
+export const factCodeSchema = identifier;
+export const contractTypeSchema = identifier;
+export const clauseCategorySchema = z.enum(CLAUSE_CATEGORIES);
 
-export interface RequiredContentItem {
-  ref: LegalArticleRef & { point?: string };
-  content: string;
-  binding: 'law' | 'practice';
-  checks: string[];
-  notChecked?: string;
-}
+export const factDefinitionSchema = z
+  .object({
+    code: factCodeSchema,
+    label: text(200),
+    extraction: text(2000),
+  })
+  .strict();
 
-export interface ContractPlaybook {
-  contractType: string;
-  title: string;
-  fields: PlaybookField[];
-  checks: PlaybookCheck[];
-  requiredContent: RequiredContentItem[];
-}
+export const playbookFieldSchema = z
+  .object({
+    key: identifier,
+    label: text(200),
+    aspect: z.enum(ASPECTS),
+    kind: z.enum(FIELD_KINDS),
+    deferrable: z.boolean().optional(),
+    extraction: text(2000),
+  })
+  .strict();
+
+export const notApplicableAspectSchema = z
+  .object({
+    aspect: z.enum(ASPECTS),
+    reason: text(1000),
+  })
+  .strict();
+
+export const legalArticleRefSchema = z
+  .object({
+    sourceCode: z.enum(LEGAL_SOURCE_CODES),
+    article: z.number().int().positive(),
+    clause: z.number().int().positive().optional(),
+    verifyText: text(1000),
+  })
+  .strict();
+
+export const applicabilitySchema = z
+  .object({
+    contractTypes: z.array(contractTypeSchema),
+    partyRoles: z.array(identifier).optional(),
+    requiresUserParty: z.boolean().optional(),
+    facts: z.array(factCodeSchema).optional(),
+  })
+  .strict();
+
+const fieldKey = identifier;
+
+export const fieldConditionSchema = z.discriminatedUnion('op', [
+  z.object({ field: fieldKey, op: z.literal('greater_than'), value: limitNumber }).strict(),
+  z.object({ field: fieldKey, op: z.literal('less_than'), value: limitNumber }).strict(),
+  z.object({ field: fieldKey, op: z.literal('is_true') }).strict(),
+  z.object({ field: fieldKey, op: z.literal('not_stated') }).strict(),
+]);
+
+export const limitTierSchema = z
+  .object({
+    facts: z.array(factCodeSchema),
+    limit: limitNumber,
+  })
+  .strict();
+
+export const checkTestSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('stated'), field: fieldKey }).strict(),
+  z.object({ kind: z.literal('all_stated'), fields: z.array(fieldKey) }).strict(),
+  z.object({ kind: z.literal('at_most'), field: fieldKey, limit: limitNumber }).strict(),
+  z.object({ kind: z.literal('at_least'), field: fieldKey, limit: limitNumber }).strict(),
+  z
+    .object({
+      kind: z.literal('at_most_tiered'),
+      field: fieldKey,
+      tiers: z.array(limitTierSchema),
+      absoluteLimit: limitNumber.optional(),
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal('at_least_tiered'),
+      field: fieldKey,
+      tiers: z.array(limitTierSchema),
+      absoluteLimit: limitNumber.optional(),
+    })
+    .strict(),
+  z.object({ kind: z.literal('fails_when_all'), conditions: z.array(fieldConditionSchema).min(1) }).strict(),
+  z.object({ kind: z.literal('clause_present'), clauseType: clauseCategorySchema }).strict(),
+]);
+
+export const checkBasisSchema = z.discriminatedUnion('kind', [
+  z
+    .object({
+      kind: z.enum(['criterion', 'practice', 'policy']),
+      statement: text(2000),
+      references: z.array(legalArticleRefSchema).optional(),
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal('law'),
+      statement: text(2000),
+      articles: z.array(legalArticleRefSchema).min(1),
+    })
+    .strict(),
+]);
+
+export const fallbackRuleSchema = z
+  .object({
+    contractTypes: z.array(contractTypeSchema),
+    facts: z.array(factCodeSchema).optional(),
+    statement: text(2000),
+    article: legalArticleRefSchema,
+  })
+  .strict();
+
+export const checkReviewSchema = z
+  .object({
+    status: z.enum(REVIEW_STATUSES),
+    note: text(1000).optional(),
+  })
+  .strict();
+
+export const playbookCheckSchema = z
+  .object({
+    code: text(20),
+    group: z.enum(CHECK_GROUPS),
+    title: text(300),
+    appliesTo: applicabilitySchema,
+    test: checkTestSchema,
+    basis: checkBasisSchema,
+    question: text(1000).optional(),
+    whyItMatters: text(2000),
+    suggestion: text(2000).optional(),
+    fallbackRules: z.array(fallbackRuleSchema).optional(),
+    replacesRule: text(100).optional(),
+    review: checkReviewSchema,
+  })
+  .strict();
+
+export const clausePlaybookSchema = z
+  .object({
+    clauseTypes: z.array(clauseCategorySchema),
+    title: text(200),
+    fields: z.array(playbookFieldSchema),
+    notApplicable: z.array(notApplicableAspectSchema),
+    checks: z.array(playbookCheckSchema),
+  })
+  .strict();
+
+export const requiredContentItemSchema = z
+  .object({
+    ref: legalArticleRefSchema.extend({ point: text(10).optional() }).strict(),
+    content: text(1000),
+    binding: z.enum(['law', 'practice']),
+    checks: z.array(text(20)),
+    notChecked: text(1000).optional(),
+  })
+  .strict();
+
+export const contractPlaybookSchema = z
+  .object({
+    contractType: contractTypeSchema,
+    title: text(200),
+    fields: z.array(playbookFieldSchema),
+    checks: z.array(playbookCheckSchema),
+    requiredContent: z.array(requiredContentItemSchema),
+  })
+  .strict();
+
+export const factListSchema = z.array(factDefinitionSchema);
+
+export const playbookBundleSchema = z
+  .object({
+    facts: factListSchema,
+    clausePlaybooks: z.array(clausePlaybookSchema),
+    contractPlaybooks: z.array(contractPlaybookSchema),
+  })
+  .strict();
+
+export type FactDefinition = z.infer<typeof factDefinitionSchema>;
+export type ContractFact = string;
+export type PlaybookField = z.infer<typeof playbookFieldSchema>;
+export type NotApplicableAspect = z.infer<typeof notApplicableAspectSchema>;
+export type LegalArticleRef = z.infer<typeof legalArticleRefSchema>;
+export type Applicability = z.infer<typeof applicabilitySchema>;
+export type FieldCondition = z.infer<typeof fieldConditionSchema>;
+export type LimitTier = z.infer<typeof limitTierSchema>;
+export type CheckTest = z.infer<typeof checkTestSchema>;
+export type CheckBasis = z.infer<typeof checkBasisSchema>;
+export type FallbackRule = z.infer<typeof fallbackRuleSchema>;
+export type CheckReview = z.infer<typeof checkReviewSchema>;
+export type PlaybookCheck = z.infer<typeof playbookCheckSchema>;
+export type ClausePlaybook = z.infer<typeof clausePlaybookSchema>;
+export type RequiredContentItem = z.infer<typeof requiredContentItemSchema>;
+export type ContractPlaybook = z.infer<typeof contractPlaybookSchema>;
+export type PlaybookBundle = z.infer<typeof playbookBundleSchema>;

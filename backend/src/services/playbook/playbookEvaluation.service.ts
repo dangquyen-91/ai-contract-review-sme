@@ -4,9 +4,7 @@ import { DocumentFinding, runDocumentChecks } from './documentChecks.service';
 import {
   ArticleRefResult,
   ArticleRefStatus,
-  getClausePlaybook,
   applicableChecks,
-  getContractPlaybook,
   playbookArticleRefs,
   verifyPlaybookArticleRefs,
 } from './playbook.service';
@@ -19,7 +17,6 @@ import {
 import {
   CheckBasis,
   CheckGroup,
-  CONTRACT_FACTS,
   ContractFact,
   FAILED_CHECK_LABELS,
   FieldCondition,
@@ -32,6 +29,7 @@ import {
   PlaybookField,
   UNVERIFIED_COMPLIANCE_LABEL,
 } from './playbookSchema';
+import type { PlaybookRegistry } from './playbookRegistry';
 import { foldForMatch } from './quoteMatching';
 
 export type CheckOutcome = 'passed' | 'failed' | 'not_applicable' | 'not_checked' | 'unverified';
@@ -101,6 +99,7 @@ export interface EvaluateInput {
   userParty?: string;
   clauses: EvidenceClause[];
   evidence: ContractEvidence;
+  playbook: PlaybookRegistry;
 }
 
 type RawStatus = 'pass' | 'fail' | 'na' | 'unknown';
@@ -157,6 +156,7 @@ function runTest(
   fieldOf: (key: string) => FieldEvidence,
   definitionOf: (key: string) => PlaybookField | undefined,
   factOf: FactLookup,
+  factLabel: (fact: ContractFact) => string,
   presentClauseTypes: Set<ClauseCategory>,
   evidence: ContractEvidence,
 ): RawResult {
@@ -212,7 +212,7 @@ function runTest(
       }
       const unit = UNIT_SUFFIX[definitionOf(test.field)?.kind ?? 'text'] ?? '';
       const tiers = possible
-        .map((tier) => `${tier.limit.toLocaleString('vi-VN')}${unit} nếu ${tier.facts.map((fact) => CONTRACT_FACTS[fact].label.charAt(0).toLocaleLowerCase('vi') + CONTRACT_FACTS[fact].label.slice(1)).join(' và ')}`)
+        .map((tier) => `${tier.limit.toLocaleString('vi-VN')}${unit} nếu ${tier.facts.map((fact) => factLabel(fact).charAt(0).toLocaleLowerCase('vi') + factLabel(fact).slice(1)).join(' và ')}`)
         .join('; ');
       return {
         status: 'unknown',
@@ -253,6 +253,7 @@ interface CheckContext {
   evidence: ContractEvidence;
   presentClauseTypes: Set<ClauseCategory>;
   articleStatus: Map<string, ArticleRefResult>;
+  factLabel: (fact: ContractFact) => string;
 }
 
 function evaluateCheck(check: PlaybookCheck, ctx: CheckContext): CheckResult {
@@ -283,7 +284,7 @@ function evaluateCheck(check: PlaybookCheck, ctx: CheckContext): CheckResult {
   if (partyRoles && ctx.userParty && !partyRoles.includes(ctx.userParty)) return { ...base, outcome: 'not_applicable' };
   const neutral = Boolean((partyRoles || requiresUserParty) && !ctx.userParty) || undefined;
 
-  const raw = runTest(check, ctx.fieldOf, ctx.definitionOf, factOf, ctx.presentClauseTypes, ctx.evidence);
+  const raw = runTest(check, ctx.fieldOf, ctx.definitionOf, factOf, ctx.factLabel, ctx.presentClauseTypes, ctx.evidence);
   let outcome: CheckOutcome =
     raw.status === 'pass' ? 'passed' : raw.status === 'na' ? 'not_applicable' : raw.status === 'unknown' ? 'not_checked' : 'failed';
   let reason = raw.reason;
@@ -348,9 +349,10 @@ function overlaps(a: { startOffset?: number; endOffset?: number }, b: { startOff
   return a.startOffset !== undefined && a.endOffset !== undefined && a.startOffset < b.endOffset && b.startOffset < a.endOffset;
 }
 
-export async function evaluateContract({ contractType, userParty, clauses, evidence }: EvaluateInput): Promise<PlaybookEvaluation> {
+export async function evaluateContract({ contractType, userParty, clauses, evidence, playbook }: EvaluateInput): Promise<PlaybookEvaluation> {
   const presentClauseTypes = new Set(clauses.flatMap((clause) => clause.clauseTypes));
-  const contractPlaybook = getContractPlaybook(contractType);
+  const contractPlaybook = playbook.getContractPlaybook(contractType);
+  const factLabel = (fact: ContractFact) => playbook.fact(fact)?.label ?? fact;
 
   const units = [
     ...evidence.playbooks.map((group) => ({
@@ -385,6 +387,7 @@ export async function evaluateContract({ contractType, userParty, clauses, evide
         evidence,
         presentClauseTypes,
         articleStatus,
+        factLabel,
       }),
     ),
   );
@@ -417,7 +420,7 @@ export async function evaluateContract({ contractType, userParty, clauses, evide
       notApplicable: count('not_applicable'),
       notChecked: count('not_checked'),
       unverified: count('unverified'),
-      clauseTypesWithoutPlaybook: [...presentClauseTypes].filter((type) => type !== 'other' && !getClausePlaybook(type)),
+      clauseTypesWithoutPlaybook: [...presentClauseTypes].filter((type) => type !== 'other' && !playbook.getClausePlaybook(type)),
     },
   };
 }

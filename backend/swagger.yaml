@@ -18,6 +18,7 @@ tags:
   - name: ContractDrafts
   - name: Reviews
   - name: LegalKB
+  - name: Playbooks
   - name: Dashboard
 
 components:
@@ -218,6 +219,369 @@ components:
           type: object
           description: Extra data for errors the client is expected to act on, e.g. the existing contract for DUPLICATE_CONTRACT / DUPLICATE_VERSION
 
+    PlaybookTestRunSummary:
+      type: object
+      properties:
+        id: { type: string }
+        status: { type: string, enum: [queued, running, completed, failed] }
+        stage: { type: string, nullable: true, enum: [extracting, segmenting, collecting_evidence, evaluating_candidate, evaluating_active] }
+        error: { type: string, nullable: true }
+        fileName: { type: string }
+        contractType: { type: string }
+        ourParty: { type: string, nullable: true }
+        baseReleaseId: { type: string }
+        baseVersion: { type: string }
+        promptFingerprint: { type: string }
+        sourceRunId: { type: string, nullable: true }
+        summary:
+          type: object
+          nullable: true
+          properties:
+            evidenceMode: { type: string, enum: [shared, separate] }
+            clauses: { type: integer }
+            candidate: { type: object, description: Coverage counts with the drafts }
+            active: { type: object, description: Coverage counts with the active release }
+            checkDifferences: { type: integer }
+            factDifferences: { type: integer }
+            draftChangeDifferences: { type: integer, description: Check and fact differences caused by the drafts }
+            aiVarianceDifferences: { type: integer, description: Differences that come from the AI reading the contract differently between the two runs }
+        createdBy: { type: string }
+        createdAt: { type: string, format: date-time }
+        startedAt: { type: string, format: date-time, nullable: true }
+        finishedAt: { type: string, format: date-time, nullable: true }
+        expiresAt: { type: string, format: date-time }
+    PlaybookTestRunSide:
+      type: object
+      properties:
+        version: { type: string, description: Bản nháp, or the version of the active release }
+        coverage:
+          type: object
+          properties:
+            checks: { type: integer }
+            passed: { type: integer }
+            failed: { type: integer }
+            notApplicable: { type: integer }
+            notChecked: { type: integer }
+            unverified: { type: integer }
+            clauseTypesWithoutPlaybook: { type: array, items: { type: string } }
+        results:
+          type: array
+          items:
+            type: object
+            properties:
+              code: { type: string }
+              title: { type: string }
+              group: { type: string }
+              outcome: { type: string, enum: [passed, failed, not_applicable, not_checked, unverified] }
+              label: { type: string, nullable: true }
+              clauseIndex: { type: integer, nullable: true }
+              observed: { nullable: true }
+              limit: { type: number, nullable: true }
+              vagueTerm: { type: string, nullable: true }
+              reason: { type: string, nullable: true }
+              evidence:
+                type: array
+                description: What the AI read from the contract for the fields this check uses
+                items:
+                  type: object
+                  properties:
+                    key: { type: string }
+                    label: { type: string }
+                    state: { type: string, enum: [stated, deferred, absent, uncertain] }
+                    value: { nullable: true }
+                    quote: { type: string, nullable: true }
+                    clauseIndex: { type: integer, nullable: true }
+        facts:
+          type: array
+          items:
+            type: object
+            properties:
+              code: { type: string }
+              label: { type: string }
+              value: { description: true, false or unknown }
+              quote: { type: string, nullable: true }
+    PlaybookLegalCheck:
+      type: object
+      properties:
+        releaseId: { type: string }
+        version: { type: string }
+        checkedAt: { type: string, format: date-time, nullable: true }
+        trigger: { type: string, nullable: true, enum: [seed, startup, publish, activate, manual, legal_source_ingested, legal_source_updated, legal_source_deleted] }
+        legalRefs: { type: integer, nullable: true }
+        verifiedLegalRefs: { type: integer, nullable: true }
+        checks:
+          type: array
+          description: Checks to review, each with the unit that holds it
+          items:
+            type: object
+            properties:
+              checkCode: { type: string }
+              title: { type: string }
+              group: { type: string }
+              unit: { type: object, nullable: true, properties: { id: { type: string }, title: { type: string } } }
+              refs:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    sourceCode: { type: string }
+                    article: { type: integer }
+                    clause: { type: integer, nullable: true }
+                    verifyText: { type: string }
+                    status: { type: string, enum: [source_unavailable, article_not_found, anchor_not_found] }
+        requiredContent:
+          type: array
+          description: Required content items of a contract playbook whose article cannot be verified
+          items:
+            type: object
+            properties:
+              contractType: { type: string }
+              unit: { type: object, nullable: true, properties: { id: { type: string }, title: { type: string } } }
+              refs: { type: array, items: { type: object } }
+    PlaybookChanges:
+      type: object
+      description: Differences between two playbooks; a check is matched by code, a fact by code, a contract playbook by contract type and a clause playbook by its clause types
+      properties:
+        facts:
+          type: object
+          properties:
+            added: { type: array, items: { type: object, properties: { code: { type: string }, label: { type: string } } } }
+            removed: { type: array, items: { type: object, properties: { code: { type: string }, label: { type: string } } } }
+            changed: { type: array, items: { type: object, properties: { code: { type: string }, label: { type: string }, parts: { type: array, items: { type: string } } } } }
+        playbooks:
+          type: object
+          properties:
+            added: { type: array, items: { type: object, properties: { key: { type: string, example: 'clause:data_protection' }, title: { type: string } } } }
+            removed: { type: array, items: { type: object, properties: { key: { type: string }, title: { type: string } } } }
+            changed: { type: array, items: { type: object, properties: { key: { type: string }, title: { type: string } } } }
+        checks:
+          type: object
+          properties:
+            added: { type: array, items: { type: object, properties: { code: { type: string }, title: { type: string } } } }
+            removed: { type: array, items: { type: object, properties: { code: { type: string }, title: { type: string } } } }
+            changed:
+              type: array
+              items:
+                type: object
+                properties:
+                  code: { type: string }
+                  title: { type: string }
+                  parts: { type: array, items: { type: string }, example: [test, whyItMatters], description: Top-level properties of the check that changed }
+        empty: { type: boolean }
+    PlaybookUnverifiedRef:
+      type: object
+      properties:
+        checkCode: { type: string, description: A check code, or "<contract type> nội dung bắt buộc" for a required content item }
+        sourceCode: { type: string }
+        article: { type: integer }
+        clause: { type: integer }
+        verifyText: { type: string }
+        status: { type: string, enum: [source_unavailable, article_not_found, anchor_not_found] }
+    PlaybookReleaseSummary:
+      type: object
+      properties:
+        id: { type: string }
+        version: { type: string, example: 1.4.0 }
+        status: { type: string, enum: [active, superseded] }
+        notes: { type: string }
+        stats:
+          type: object
+          properties:
+            facts: { type: integer }
+            clausePlaybooks: { type: integer }
+            contractPlaybooks: { type: integer }
+            checks: { type: integer }
+            approvedChecks: { type: integer }
+            legalRefs: { type: integer }
+            verifiedLegalRefs: { type: integer }
+        units: { type: integer, description: Number of playbook units in the release }
+        verification:
+          type: object
+          nullable: true
+          description: Last verification of its cited articles against the legal knowledge base
+          properties:
+            checkedAt: { type: string, format: date-time }
+            trigger: { type: string }
+            legalRefs: { type: integer }
+            verifiedLegalRefs: { type: integer }
+            unverifiedRefs: { type: integer, description: Count; GET /manager/playbooks/legal-check lists them for the active release }
+        publishedBy: { type: string, nullable: true, description: Null for the release seeded from the built-in data }
+        publishedAt: { type: string, format: date-time }
+    PlaybookLegalArticleRef:
+      type: object
+      required: [sourceCode, article, verifyText]
+      properties:
+        sourceCode: { type: string, description: A code from GET /kb/legal-sources/catalog, example: labor_code_2019 }
+        article: { type: integer, minimum: 1, example: 25 }
+        clause: { type: integer, minimum: 1 }
+        verifyText: { type: string, maxLength: 1000, description: Words that must appear in that article of the legal knowledge base }
+    PlaybookFact:
+      type: object
+      required: [code, label, extraction]
+      properties:
+        code: { type: string, pattern: '^[a-z][a-z0-9_]{0,63}$', example: off_plan_home }
+        label: { type: string, maxLength: 200, example: Nhà ở hình thành trong tương lai }
+        extraction: { type: string, maxLength: 2000, description: Instruction sent to the AI to decide whether the fact holds for the contract }
+    PlaybookField:
+      type: object
+      required: [key, label, aspect, kind, extraction]
+      properties:
+        key: { type: string, pattern: '^[a-z][a-z0-9_]{0,63}$', example: probation_days }
+        label: { type: string, maxLength: 200 }
+        aspect: { type: string, enum: [who, what, how_much, when, where, how, condition] }
+        kind: { type: string, enum: [party, text, money, number, percent, interest_rate, months, days, hours, date_or_event, boolean] }
+        deferrable: { type: boolean, description: The contract may defer this value to another document }
+        extraction: { type: string, maxLength: 2000, description: Instruction sent to the AI to read this value from the contract }
+    PlaybookLimitTier:
+      type: object
+      required: [facts, limit]
+      properties:
+        facts: { type: array, items: { type: string }, description: Fact codes that must all hold for this limit }
+        limit: { type: number }
+    PlaybookCheckTest:
+      type: object
+      description: One of the test kinds listed by GET /manager/playbooks/meta; the properties used depend on kind
+      required: [kind]
+      properties:
+        kind: { type: string, enum: [stated, all_stated, at_most, at_least, at_most_tiered, at_least_tiered, fails_when_all, clause_present] }
+        field: { type: string, description: stated, at_most, at_least, at_most_tiered, at_least_tiered }
+        fields: { type: array, items: { type: string }, description: all_stated (at least two different fields) }
+        limit: { type: number, description: at_most, at_least }
+        tiers: { type: array, items: { $ref: '#/components/schemas/PlaybookLimitTier' }, description: at_most_tiered, at_least_tiered }
+        absoluteLimit: { type: number, description: at_most_tiered, at_least_tiered }
+        conditions:
+          type: array
+          description: fails_when_all
+          items:
+            type: object
+            required: [field, op]
+            properties:
+              field: { type: string }
+              op: { type: string, enum: [greater_than, less_than, is_true, not_stated] }
+              value: { type: number, description: greater_than, less_than }
+        clauseType: { type: string, description: clause_present, a clause taxonomy code; contract playbooks only }
+    PlaybookCheck:
+      type: object
+      required: [code, group, title, appliesTo, test, basis, whyItMatters, review]
+      properties:
+        code: { type: string, example: TV-03, description: Looks like TT-01; cannot be changed or removed once published }
+        group: { type: string, enum: [clarity, completeness, balance, compliance] }
+        title: { type: string, maxLength: 300 }
+        appliesTo:
+          type: object
+          required: [contractTypes]
+          properties:
+            contractTypes: { type: array, items: { type: string } }
+            partyRoles: { type: array, items: { type: string } }
+            requiresUserParty: { type: boolean }
+            facts: { type: array, items: { type: string } }
+        test: { $ref: '#/components/schemas/PlaybookCheckTest' }
+        basis:
+          type: object
+          required: [kind, statement]
+          description: A law basis needs articles; criterion, practice and policy may list references
+          properties:
+            kind: { type: string, enum: [law, criterion, practice, policy] }
+            statement: { type: string, maxLength: 2000 }
+            articles: { type: array, items: { $ref: '#/components/schemas/PlaybookLegalArticleRef' } }
+            references: { type: array, items: { $ref: '#/components/schemas/PlaybookLegalArticleRef' } }
+        question: { type: string, maxLength: 1000 }
+        whyItMatters: { type: string, maxLength: 2000 }
+        suggestion: { type: string, maxLength: 2000 }
+        fallbackRules:
+          type: array
+          items:
+            type: object
+            required: [contractTypes, statement, article]
+            properties:
+              contractTypes: { type: array, items: { type: string } }
+              facts: { type: array, items: { type: string } }
+              statement: { type: string }
+              article: { $ref: '#/components/schemas/PlaybookLegalArticleRef' }
+        replacesRule: { type: string }
+        review:
+          type: object
+          required: [status]
+          properties:
+            status: { type: string, enum: [draft, approved, rejected], description: Only approved checks run; rejected turns a published check off }
+            note: { type: string }
+    PlaybookClauseDefinition:
+      type: object
+      required: [clauseTypes, title, fields, notApplicable, checks]
+      properties:
+        clauseTypes: { type: array, items: { type: string }, description: Clause taxonomy codes; each belongs to one playbook only }
+        title: { type: string, maxLength: 200 }
+        fields: { type: array, items: { $ref: '#/components/schemas/PlaybookField' } }
+        notApplicable:
+          type: array
+          items:
+            type: object
+            required: [aspect, reason]
+            properties:
+              aspect: { type: string, enum: [who, what, how_much, when, where, how, condition] }
+              reason: { type: string }
+        checks: { type: array, items: { $ref: '#/components/schemas/PlaybookCheck' } }
+    PlaybookContractDefinition:
+      type: object
+      required: [contractType, title, fields, checks, requiredContent]
+      properties:
+        contractType: { type: string, description: A contract profile code; fixed once the unit exists }
+        title: { type: string, maxLength: 200 }
+        fields: { type: array, items: { $ref: '#/components/schemas/PlaybookField' } }
+        checks: { type: array, items: { $ref: '#/components/schemas/PlaybookCheck' } }
+        requiredContent:
+          type: array
+          description: Each item of the governing content article, mapped to the checks that cover it
+          items:
+            type: object
+            required: [ref, content, binding, checks]
+            properties:
+              ref:
+                allOf:
+                  - $ref: '#/components/schemas/PlaybookLegalArticleRef'
+                  - type: object
+                    properties:
+                      point: { type: string, example: d }
+              content: { type: string }
+              binding: { type: string, enum: [law, practice] }
+              checks: { type: array, items: { type: string } }
+              notChecked: { type: string, description: Why no check covers this item; required when checks is empty }
+    PlaybookUnitSummary:
+      type: object
+      properties:
+        id: { type: string }
+        kind: { type: string, enum: [facts, clause, contract] }
+        key: { type: string, description: facts, the first clause type of a clause playbook, or the contract type }
+        title: { type: string }
+        status: { type: string, enum: [active, retired] }
+        revision: { type: integer, description: Send it back when saving or deleting; a stale value gets 409 PLAYBOOK_UNIT_CHANGED }
+        hasUnpublishedChanges: { type: boolean }
+        published: { type: boolean, description: The unit is part of a published release }
+        checks: { type: integer }
+        approvedChecks: { type: integer }
+        facts: { type: integer, description: Facts unit only }
+        updatedBy: { type: string, nullable: true }
+        updatedAt: { type: string, format: date-time }
+    PlaybookUnit:
+      allOf:
+        - $ref: '#/components/schemas/PlaybookUnitSummary'
+        - type: object
+          properties:
+            draft:
+              description: The working copy; a fact list, a clause playbook or a contract playbook depending on kind
+              oneOf:
+                - type: array
+                  items: { $ref: '#/components/schemas/PlaybookFact' }
+                - $ref: '#/components/schemas/PlaybookClauseDefinition'
+                - $ref: '#/components/schemas/PlaybookContractDefinition'
+            published:
+              nullable: true
+              description: Content in the latest published release, or null if never published
+              oneOf:
+                - type: array
+                  items: { $ref: '#/components/schemas/PlaybookFact' }
+                - $ref: '#/components/schemas/PlaybookClauseDefinition'
+                - $ref: '#/components/schemas/PlaybookContractDefinition'
     Organization:
       type: object
       required: [id, name, createdAt, updatedAt]
@@ -694,6 +1058,9 @@ components:
               enum: [pending, running, completed, failed]
         analysisFocus:
           type: string
+        playbookReleaseId:
+          type: string
+          description: Playbook release pinned when the review was created, so a release published while it runs does not change its criteria. A retry that re-runs risk detection pins the release active at that time. Absent on reviews created before releases existed.
         aiModel:
           type: string
           example: gemini-3.1-flash-lite
@@ -1138,7 +1505,10 @@ components:
           description: Fixed Vietnamese label derived from checkGroup and outcome
         playbookVersion:
           type: string
-          example: 1.1.0
+          example: 1.3.0
+        playbookReleaseId:
+          type: string
+          description: Playbook release whose criteria produced this finding
         neutral:
           type: boolean
           description: True when a balance check failed but the user has not said which party they are; the asymmetry is reported without saying who it hurts
@@ -1278,7 +1648,8 @@ components:
       type: object
       description: What the playbook review checked, so a result with no issue can say "no issue found against N checks"
       properties:
-        playbookVersion: { type: string, example: 1.1.0 }
+        playbookVersion: { type: string, example: 1.3.0 }
+        playbookReleaseId: { type: string, description: Playbook release the checks came from }
         checks: { type: integer, description: Approved playbook checks that applied to this contract }
         passed: { type: integer }
         failed: { type: integer }
@@ -5425,6 +5796,487 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/ContractProfile'
+
+  /manager/playbooks/meta:
+    get:
+      tags: [Playbooks]
+      summary: Options for the playbook editor
+      description: |
+        Manager only. Everything a form needs to edit review criteria: check groups with their failed labels, basis kinds, the test kinds the engine supports (with the parameters each uses and the field kind it needs), condition operators, field kinds, 5W1H aspects, review statuses, clause types, contract types with their parties and clause types, legal source codes, and the facts of the current draft.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  checkGroups: { type: array, items: { type: object, properties: { code: { type: string }, failedLabel: { type: string } } } }
+                  basisKinds: { type: array, items: { type: object, properties: { code: { type: string }, label: { type: string } } } }
+                  testKinds:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        kind: { type: string }
+                        label: { type: string }
+                        params: { type: array, items: { type: string }, example: [field, limit] }
+                        fieldNeed: { type: string, enum: [any, numeric, condition, none] }
+                        contractPlaybookOnly: { type: boolean }
+                  conditionOps: { type: array, items: { type: object, properties: { op: { type: string }, label: { type: string }, fieldNeed: { type: string }, needsValue: { type: boolean } } } }
+                  fieldKinds: { type: array, items: { type: object, properties: { code: { type: string }, label: { type: string }, numeric: { type: boolean } } } }
+                  aspects: { type: array, items: { type: object, properties: { code: { type: string }, label: { type: string } } } }
+                  reviewStatuses: { type: array, items: { type: object, properties: { code: { type: string }, label: { type: string } } } }
+                  clauseTypes: { type: array, items: { type: object, properties: { code: { type: string }, name: { type: string } } } }
+                  contractTypes:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        code: { type: string }
+                        name: { type: string }
+                        parties: { type: array, items: { type: object, properties: { code: { type: string }, name: { type: string } } } }
+                        clauseTypes: { type: array, items: { type: string } }
+                  legalSources: { type: array, items: { type: object, properties: { code: { type: string }, label: { type: string } } } }
+                  facts: { type: array, items: { type: object, properties: { code: { type: string }, label: { type: string } } } }
+        '403': { description: Not a manager }
+
+  /manager/playbooks/units:
+    get:
+      tags: [Playbooks]
+      summary: List the editable parts of the review playbook
+      description: Manager only. The facts list first, then contract playbooks, then clause playbooks.
+      parameters:
+        - in: query
+          name: kind
+          schema: { type: string, enum: [facts, clause, contract] }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/PlaybookUnitSummary' }
+        '403': { description: Not a manager }
+    post:
+      tags: [Playbooks]
+      summary: Create a clause or contract playbook
+      description: |
+        Manager only. A clause playbook takes clause types that no other playbook covers; a contract playbook takes a contract type that has none yet. Check codes must not be used by any other playbook. The new unit is a draft until a release is published.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [kind, definition]
+              properties:
+                kind: { type: string, enum: [clause, contract] }
+                definition:
+                  oneOf:
+                    - $ref: '#/components/schemas/PlaybookClauseDefinition'
+                    - $ref: '#/components/schemas/PlaybookContractDefinition'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlaybookUnit' }
+        '400':
+          description: PLAYBOOK_DEFINITION_INVALID (meta.issues lists each problem as { path, message }, e.g. path checks.0.test.kind), PLAYBOOK_CLAUSE_TYPES_EMPTY, PLAYBOOK_CHECK_CODE_REPEATED or PLAYBOOK_CONTRACT_TYPE_UNKNOWN
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '409':
+          description: PLAYBOOK_UNIT_EXISTS, PLAYBOOK_CLAUSE_TYPE_TAKEN or PLAYBOOK_CHECK_CODE_TAKEN (meta.codes or meta.clauseTypes lists them)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /manager/playbooks/units/{id}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: string }
+    get:
+      tags: [Playbooks]
+      summary: Get a playbook unit with its draft and published content
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlaybookUnit' }
+        '404': { description: Not found }
+    patch:
+      tags: [Playbooks]
+      summary: Save the draft of a playbook unit
+      description: |
+        Manager only. Replaces the whole draft; nothing reaches reviews until a release is published. The definition is checked against the schema of the unit kind. A published check cannot be removed or renamed (set review.status to rejected to turn it off), and a contract playbook keeps its contract type. Records an audit event listing the checks, fields or facts added, removed or changed.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [revision, definition]
+              properties:
+                revision: { type: integer }
+                definition:
+                  oneOf:
+                    - type: array
+                      items: { $ref: '#/components/schemas/PlaybookFact' }
+                    - $ref: '#/components/schemas/PlaybookClauseDefinition'
+                    - $ref: '#/components/schemas/PlaybookContractDefinition'
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlaybookUnit' }
+        '400':
+          description: PLAYBOOK_DEFINITION_INVALID (meta.issues lists each problem as { path, message }), PLAYBOOK_CHECK_REMOVED (meta.codes), PLAYBOOK_CHECK_CODE_REPEATED, PLAYBOOK_CLAUSE_TYPES_EMPTY, PLAYBOOK_CONTRACT_TYPE_LOCKED or PLAYBOOK_CLAUSE_KEY_LOCKED (a clause playbook keeps the clause type it was created for)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '404': { description: Not found }
+        '409':
+          description: PLAYBOOK_UNIT_CHANGED (stale revision), PLAYBOOK_CLAUSE_TYPE_TAKEN or PLAYBOOK_CHECK_CODE_TAKEN
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+    delete:
+      tags: [Playbooks]
+      summary: Delete a playbook unit that was never published
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [revision]
+              properties:
+                revision: { type: integer }
+      responses:
+        '200':
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: { type: string }
+                  kind: { type: string }
+                  key: { type: string }
+                  title: { type: string }
+        '400': { description: PLAYBOOK_FACTS_LOCKED, the facts list cannot be deleted }
+        '404': { description: Not found }
+        '409': { description: PLAYBOOK_UNIT_PUBLISHED or PLAYBOOK_UNIT_CHANGED }
+
+  /manager/playbooks/units/{id}/retire:
+    post:
+      tags: [Playbooks]
+      summary: Stop using a clause or contract playbook from the next release
+      description: Manager only. The unit keeps its content and stays in the active release until the next publish leaves it out. The facts list cannot be retired.
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [revision], properties: { revision: { type: integer } } }
+      responses:
+        '200':
+          description: Retired
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlaybookUnit' }
+        '400': { description: PLAYBOOK_FACTS_LOCKED }
+        '409': { description: PLAYBOOK_UNIT_RETIRED or PLAYBOOK_UNIT_CHANGED }
+
+  /manager/playbooks/units/{id}/restore:
+    post:
+      tags: [Playbooks]
+      summary: Use a retired playbook again from the next release
+      description: Manager only. Refused when another playbook took its clause types or check codes in the meantime.
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [revision], properties: { revision: { type: integer } } }
+      responses:
+        '200':
+          description: Restored
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlaybookUnit' }
+        '409': { description: PLAYBOOK_UNIT_ACTIVE, PLAYBOOK_UNIT_CHANGED, PLAYBOOK_CLAUSE_TYPE_TAKEN or PLAYBOOK_CHECK_CODE_TAKEN }
+
+  /manager/playbooks/candidate:
+    get:
+      tags: [Playbooks]
+      summary: Check the drafts as the next release
+      description: |
+        Manager only. Builds the next release from the drafts of all active units and checks it: the schema, the playbook rules (fields used by tests, facts, contract types, party roles, required content coverage) and every cited legal article against the legal knowledge base. Publishing needs valid=true, which also means every article reference is verified. Send baseReleaseId and unitRevisions back to POST /manager/playbooks/publish.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  valid: { type: boolean }
+                  nothingToPublish: { type: boolean, description: The drafts equal the active release }
+                  problems: { type: array, items: { type: string }, example: ['payment TT-15: test uses unknown field "late_fee"'] }
+                  unverifiedRefs: { type: array, items: { $ref: '#/components/schemas/PlaybookUnverifiedRef' } }
+                  stats: { $ref: '#/components/schemas/PlaybookReleaseSummary/properties/stats' }
+                  changes: { $ref: '#/components/schemas/PlaybookChanges' }
+                  baseReleaseId: { type: string }
+                  baseVersion: { type: string }
+                  unitRevisions: { type: array, items: { type: object, properties: { unitId: { type: string }, revision: { type: integer } } } }
+                  pendingUnits: { type: array, items: { type: object, properties: { id: { type: string }, title: { type: string } } } }
+                  testRun:
+                    type: object
+                    description: Publishing a change to an extraction prompt (a field or fact extraction) needs a completed test run with exactly the draft prompts
+                    properties:
+                      required: { type: boolean }
+                      satisfied: { type: boolean }
+                      promptFingerprint: { type: string }
+                      testRunId: { type: string, nullable: true }
+                      promptChanges:
+                        type: object
+                        properties:
+                          facts: { type: array, items: { type: string } }
+                          fields: { type: array, items: { type: string }, example: [clause:probation.probation_days] }
+
+  /manager/playbooks/publish:
+    post:
+      tags: [Playbooks]
+      summary: Publish the drafts as a new release
+      description: |
+        Manager only. Publishes exactly the candidate that GET /manager/playbooks/candidate checked: if the active release or any unit revision changed since, the request is refused. The new release gets the next minor version (1.3.0 to 1.4.0) and becomes active at once; reviews created from then on use it, while running reviews keep the release they pinned.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [baseReleaseId, unitRevisions]
+              properties:
+                baseReleaseId: { type: string }
+                unitRevisions:
+                  type: array
+                  items:
+                    type: object
+                    required: [unitId, revision]
+                    properties:
+                      unitId: { type: string }
+                      revision: { type: integer }
+                notes: { type: string, maxLength: 1000 }
+      responses:
+        '201':
+          description: Published
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  release: { $ref: '#/components/schemas/PlaybookReleaseSummary' }
+                  changes: { $ref: '#/components/schemas/PlaybookChanges' }
+        '400':
+          description: PLAYBOOK_INVALID; meta.problems and meta.unverifiedRefs list what blocks the release
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '409': { description: PLAYBOOK_CANDIDATE_CHANGED (check again), PLAYBOOK_NOTHING_TO_PUBLISH or PLAYBOOK_TEST_RUN_REQUIRED (meta.promptChanges; run POST /manager/playbooks/test-runs first) }
+
+  /manager/playbooks/releases:
+    get:
+      tags: [Playbooks]
+      summary: List playbook releases, newest first
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/PlaybookReleaseSummary' }
+
+  /manager/playbooks/releases/{id}:
+    get:
+      tags: [Playbooks]
+      summary: Get a release with its changes from the release before it
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PlaybookReleaseSummary'
+                  - type: object
+                    properties:
+                      previousVersion: { type: string, nullable: true }
+                      changes: { $ref: '#/components/schemas/PlaybookChanges' }
+        '404': { description: Not found }
+
+  /manager/playbooks/releases/{id}/activate:
+    post:
+      tags: [Playbooks]
+      summary: Make an earlier release active again
+      description: |
+        Manager only. The release is checked again against the current contract types and legal knowledge base first. Drafts are not changed, so units edited after that release show hasUnpublishedChanges=true. Reviews created from then on use the activated release.
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Activated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  release: { $ref: '#/components/schemas/PlaybookReleaseSummary' }
+                  previousRelease:
+                    type: object
+                    nullable: true
+                    properties:
+                      id: { type: string }
+                      version: { type: string }
+        '404': { description: Not found }
+        '409': { description: PLAYBOOK_RELEASE_ACTIVE, PLAYBOOK_RELEASE_CHANGED or PLAYBOOK_RELEASE_INVALID (meta.problems and meta.unverifiedRefs) }
+
+  /manager/playbooks/releases/{id}/catalog:
+    get:
+      tags: [Playbooks]
+      summary: Export the checks of a release as a Markdown catalog
+      description: Manager only. For each contract type the required content table and every applicable check with its failed label, basis, cited articles (with whether each is verified in the legal knowledge base now) and when it applies; then the document checks and the checks not in use. Suitable for the report appendix.
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Markdown document
+          content:
+            text/markdown:
+              schema: { type: string }
+        '404': { description: Not found }
+
+  /manager/playbooks/legal-check:
+    get:
+      tags: [Playbooks]
+      summary: Checks of the active release whose cited articles cannot be verified
+      description: |
+        Manager only. Every cited article of the active release is verified again whenever a legal source finishes ingesting, is edited (for example marked repealed) or is deleted, and also at startup, publish and activate. This returns the last result, grouped by check and by contract type for required content, with the unit to edit. A compliance check whose article is not verified reports "Chưa xác minh được" instead of "Vi phạm" during reviews; fix it in the draft and publish.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlaybookLegalCheck' }
+    post:
+      tags: [Playbooks]
+      summary: Verify the cited articles of the active release again now
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlaybookLegalCheck' }
+
+  /manager/playbooks/test-runs:
+    get:
+      tags: [Playbooks]
+      summary: List the latest 50 test runs
+      description: Manager only. Test runs are kept for 7 days.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/PlaybookTestRunSummary' }
+    post:
+      tags: [Playbooks]
+      summary: Run the drafts and the active release on a sample contract
+      description: |
+        Manager only, AI rate-limited, at most 20 per manager per day. Send either a contract file (multipart, PDF, DOCX, PNG or JPEG) or sourceRunId to reuse the text of an earlier run; with the same contract type the clauses are reused too. A background job reads the file (the uploaded file is deleted right after), splits the clauses, then collects evidence and evaluates the checks twice: with the current drafts and with the active release. Nothing is billed and no contract or review is created. When the AI is overloaded the job retries up to 3 attempts (status goes back to queued with an explanatory error) before failing. The contract text and the results are stored encrypted. A completed run whose prompts match the drafts allows publishing prompt changes.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [contractType]
+              properties:
+                file: { type: string, format: binary }
+                contractType: { type: string, example: labor }
+                ourParty: { type: string, example: employer }
+                sourceRunId: { type: string }
+          application/json:
+            schema:
+              type: object
+              required: [contractType, sourceRunId]
+              properties:
+                contractType: { type: string }
+                ourParty: { type: string }
+                sourceRunId: { type: string }
+      responses:
+        '202':
+          description: Queued
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlaybookTestRunSummary' }
+        '400':
+          description: PLAYBOOK_TEST_RUN_SOURCE (send exactly one of file or sourceRunId), PLAYBOOK_CONTRACT_TYPE_UNKNOWN, PLAYBOOK_TEST_RUN_PARTY_UNKNOWN or PLAYBOOK_INVALID (meta.problems)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '429': { description: PLAYBOOK_TEST_RUN_LIMIT or the AI rate limit }
+
+  /manager/playbooks/test-runs/{id}:
+    get:
+      tags: [Playbooks]
+      summary: Get a test run with its results
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PlaybookTestRunSummary'
+                  - type: object
+                    properties:
+                      matchesCurrentDraft: { type: boolean, description: The run used exactly the current drafts }
+                      matchesCurrentPrompts: { type: boolean, description: The run used the current extraction prompts, so it counts for publishing }
+                      baseIsActive: { type: boolean }
+                      canReuseText: { type: boolean, description: The contract text was read, so the run can be repeated with sourceRunId even if it failed later }
+                      result:
+                        type: object
+                        nullable: true
+                        description: Present when completed
+                        properties:
+                          evidenceMode: { type: string, enum: [shared, separate], description: 'shared: the drafts change only checks, so the contract is read once and both sides are scored on the same evidence; every difference then comes from the drafts. separate: a field, fact or playbook prompt changed, so each side reads the contract itself and ai_variance differences can appear' }
+                          clauses: { type: array, items: { type: object, properties: { index: { type: integer }, title: { type: string, nullable: true }, category: { type: string } } } }
+                          candidate: { $ref: '#/components/schemas/PlaybookTestRunSide' }
+                          active: { $ref: '#/components/schemas/PlaybookTestRunSide' }
+                          differences:
+                            type: object
+                            properties:
+                              checks: { type: array, items: { type: object, properties: { code: { type: string }, title: { type: string }, candidate: { type: string, nullable: true }, active: { type: string, nullable: true }, cause: { type: string, enum: [draft_change, ai_variance], description: 'draft_change: the check, or a field or fact it uses, changed in the drafts. ai_variance: nothing it depends on changed, so the AI read the contract differently between the two runs' } } } }
+                              facts: { type: array, items: { type: object, properties: { code: { type: string }, label: { type: string }, candidate: { nullable: true }, active: { nullable: true }, cause: { type: string, enum: [draft_change, ai_variance], description: 'draft_change: the check, or a field or fact it uses, changed in the drafts. ai_variance: nothing it depends on changed, so the AI read the contract differently between the two runs' } } } }
+        '404': { description: Not found }
 
   /kb/legal-sources:
     get:

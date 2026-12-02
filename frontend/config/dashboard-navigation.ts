@@ -48,6 +48,7 @@ export function getDashboardNavigation(role: DashboardRole): NavigationItem[] {
     { key: "plan-catalog", href: "/management/plans", label: "Quản lý gói", icon: "sparkle", mobile: true },
     { key: "legal-sources", href: "/management/legal-sources", label: "Kho pháp lý", icon: "scales", mobile: true },
     { key: "contract-templates", href: "/management/contract-templates", label: "Mẫu hợp đồng", icon: "document", mobile: true },
+    { key: "playbooks", href: "/management/playbooks", label: "Bộ tiêu chí rà soát", icon: "shield", mobile: true },
     ...reports,
     ...supportNavigation,
   ];
