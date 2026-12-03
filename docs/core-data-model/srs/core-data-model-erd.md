@@ -1,12 +1,12 @@
 ---
 type: srs-erd
 feature: core-data-model
-updated: 2026-11-29
+updated: 2026-12-02
 ---
 
 # core-data-model — Entity Relationship Diagram
 
-> Scope: full data model of AI Contract Review — 35 entities (33 implemented, 2 planned), 7 business groups
+> Scope: full data model of AI Contract Review — 38 entities (36 implemented, 2 planned), 8 business groups
 
 ## Diagram
 
@@ -97,6 +97,14 @@ erDiagram
     USER ||--o{ DRAFT_PROPOSAL : ""
     MANAGED_TEMPLATE |o--o{ CONTRACT_DRAFT : ""
     USER |o--o{ MANAGED_TEMPLATE : ""
+    USER |o--o{ PLAYBOOK_UNIT : ""
+    PLAYBOOK_UNIT }o--o{ PLAYBOOK_RELEASE : ""
+    USER |o--o{ PLAYBOOK_RELEASE : ""
+    PLAYBOOK_RELEASE |o--o{ REVIEW : ""
+    PLAYBOOK_RELEASE |o--o{ RISK_FINDING : ""
+    PLAYBOOK_RELEASE ||--o{ PLAYBOOK_TEST_RUN : ""
+    USER ||--o{ PLAYBOOK_TEST_RUN : ""
+    PLAYBOOK_TEST_RUN |o--o{ PLAYBOOK_TEST_RUN : ""
 
     ORGANIZATION {
         ObjectId _id PK
@@ -165,6 +173,7 @@ erDiagram
         Number draftingLimit
         Number chatLimit
         Number memberLimit
+        Boolean expertSupport
     }
 
     SUBSCRIPTION {
@@ -269,6 +278,7 @@ erDiagram
         Date fulfilledAt
         ObjectId subscriptionPeriodId FK
         String fulfillmentError
+        InvoiceRequest invoiceRequest FK "embedded: buyer, tax code, invoice number"
         String providerError
     }
 
@@ -386,7 +396,14 @@ erDiagram
         String outcome
         String label
         String playbookVersion
+        ObjectId playbookReleaseId FK
+        Boolean neutral
         FindingEvidence[] evidence "embedded"
+        Mixed observed
+        Number limit
+        String vagueTerm
+        String reason
+        String question
         FindingBasis basis "embedded"
         Boolean noVerifiedLegalBasis
         String title
@@ -414,6 +431,7 @@ erDiagram
         String stageDetail
         StageStatus stages "embedded"
         String analysisFocus
+        ObjectId playbookReleaseId FK
         String aiModel
         String error
         String errorCode
@@ -658,6 +676,59 @@ erDiagram
         ObjectId createdBy FK
         ObjectId updatedBy FK
     }
+
+    PLAYBOOK_UNIT {
+        ObjectId _id PK
+        String kind
+        String key UK "unique with kind"
+        String title
+        String status
+        Number revision
+        String draftJson
+        String publishedJson
+        Boolean hasUnpublishedChanges
+        ObjectId createdBy FK
+        ObjectId updatedBy FK
+    }
+
+    PLAYBOOK_RELEASE {
+        ObjectId _id PK
+        String version UK
+        String status
+        String definitionJson
+        String notes
+        ReleaseStats stats "embedded"
+        ReleaseVerification verification "embedded"
+        UnitRevision[] unitRevisions FK "embedded: unitId, revision"
+        ObjectId publishedBy FK
+        Date publishedAt
+    }
+
+    PLAYBOOK_TEST_RUN {
+        ObjectId _id PK
+        ObjectId createdBy FK
+        String status
+        String stage
+        String error
+        String fileName
+        String mimeType
+        StoredFile sourceFile "embedded"
+        ObjectId sourceRunId FK
+        String contractType FK
+        String ourParty
+        ObjectId baseReleaseId FK
+        String baseVersion
+        String candidateFingerprint
+        String promptFingerprint
+        String candidateJson
+        String extractedText
+        String clausesJson
+        String resultJson
+        Mixed summary
+        Date startedAt
+        Date finishedAt
+        Date expiresAt
+    }
 ```
 
 ## Entity Reference
@@ -669,20 +740,20 @@ erDiagram
 | ROLE | Role | Organization & Accounts | Implemented | Role catalog (platform, organization and personal scopes), matched by code |
 | MEMBERSHIP | Membership | Organization & Accounts | Implemented | A user's membership in one organization, with role owner or staff |
 | ORG_INVITATION | OrganizationInvitation | Organization & Accounts | Implemented | Email invitation to join an organization |
-| PLAN | Plan | Plans & Payments | Implemented | Service plan catalog with limits |
+| PLAN | Plan | Plans & Payments | Implemented | Service plan catalog with limits and whether expert verification is included |
 | SUBSCRIPTION | Subscription | Plans & Payments | Implemented | Subscription state of an organization or a personal account, with scheduled downgrade |
 | SUB_PERIOD | SubscriptionPeriod | Plans & Payments | Implemented | A usage period with limits and usage counters |
 | USAGE_RUN | UsageRun | Plans & Payments | Implemented | One reservation/charge of analysis, chat or drafting credits |
 | TOP_UP_PACK | TopUpPack | Plans & Payments | Implemented | Catalog of extra-credit packs (analysis, chat or drafting) for personal and business accounts |
 | USAGE_TOP_UP | UsageTopUp | Plans & Payments | Implemented | Ledger of top-up packs credited to one subscription period |
-| PAYMENT | Payment | Plans & Payments | Implemented | Payment order via PayOS, for a plan, a top-up pack or reviewing one contract version |
+| PAYMENT | Payment | Plans & Payments | Implemented | Payment order via PayOS, for a plan, a top-up pack or reviewing one contract version, with an optional VAT invoice request |
 | CONTRACT | Contract | Contracts & Analysis | Implemented | Contract uploaded by a user |
 | CONTRACT_VER | ContractVersion | Contracts & Analysis | Implemented | One version of a contract file and its processing results |
 | CLAUSE | Clause | Contracts & Analysis | Implemented | Clause segmented from the contract text by one review |
 | CLAUSE_TYPE | ClauseTypeTaxonomy | Contracts & Analysis | Implemented | Catalog of 30 clause types |
-| CT_PROFILE | ContractProfile | Contracts & Analysis | Implemented | Contract type configuration: parties, applicable laws, clause categories, redaction policy. Expected clauses come from the contract playbook in code |
+| CT_PROFILE | ContractProfile | Contracts & Analysis | Implemented | Contract type configuration: parties, applicable laws, clause categories, redaction policy. Expected clauses and checks come from the active PLAYBOOK_RELEASE |
 | INDUSTRY | Industry | Contracts & Analysis | Implemented | Industry catalog |
-| RISK_FINDING | RiskFinding | Contracts & Analysis | Implemented | Risk detected by one review of a contract version |
+| RISK_FINDING | RiskFinding | Contracts & Analysis | Implemented | Result of one playbook check in one review of a contract version |
 | REVIEW | Review | Contracts & Analysis | Implemented | One AI review run and its result snapshot |
 | CHAT_MESSAGE | ChatMessage | Contracts & Analysis | Implemented | Q&A message about a contract version |
 | LEGAL_SOURCE | LegalSource | Legal Knowledge | Implemented | Legal document / standard template |
@@ -692,22 +763,25 @@ erDiagram
 | MANAGED_TEMPLATE | ManagedTemplate | Contract Drafting | Implemented | Contract template edited by a manager (draft, published, retired); users draft from its published copy |
 | CONTRACT_DRAFT | ContractDraft | Contract Drafting | Implemented | Contract drafted from a published template with AI help, approved and published as a CONTRACT |
 | DRAFT_PROPOSAL | DraftAssistantProposal | Contract Drafting | Implemented | One edit suggested by the drafting assistant, applied or dismissed by the user |
+| PLAYBOOK_UNIT | PlaybookUnit | Review Playbook | Implemented | One editable part of the review playbook (contract facts, one clause type or one contract type), with a draft and a published copy |
+| PLAYBOOK_RELEASE | PlaybookRelease | Review Playbook | Implemented | Immutable published version of the whole playbook; exactly one is active and used by new reviews |
+| PLAYBOOK_TEST_RUN | PlaybookTestRun | Review Playbook | Implemented | Manager's trial of a draft playbook on a sample contract, compared with the active release; deleted after 7 days |
 | EXPERT_REVIEW | ExpertReview | Expert Review & Reporting | Implemented | Expert (lawyer) verification of one completed AI review: requested, claimed, then approved or returned |
 | EXPERT_ACTION | ExpertAction | Expert Review & Reporting | Implemented | Append-only log of expert decisions on findings (confirm, adjust, reject, add, remove) with before/after snapshots |
 | EXPERT_WORK_RECORD | ExpertWorkRecord | Expert Review & Reporting | Implemented | Immutable record of one finished expert attempt (approved or returned) with a snapshot of the expert's work |
 | EXPERT_CHAT_MESSAGE | ExpertChatMessage | Expert Review & Reporting | Implemented | Message between the requester and the expert within one attempt of an expert review |
 | REPORT | — | Expert Review & Reporting | Planned | Exported PDF/DOCX review report |
-| AUDIT_EVENT | AuditEvent | Audit & Notifications | Implemented | Sensitive administrative action (accounts, templates, legal sources, members, plans, payments, password change, AI jobs): who did it, to which record, and what changed |
+| AUDIT_EVENT | AuditEvent | Audit & Notifications | Implemented | Sensitive administrative action (accounts, templates, legal sources, playbook, members, plans, payments, password change, AI jobs): who did it, to which record, and what changed |
 | NOTIFICATION | — | Audit & Notifications | Planned | In-app notification to a user |
 
 ## Notes & Assumptions
 
 - **Types follow the mongoose models:** every entity is a MongoDB collection keyed by `ObjectId _id`; field names are the camelCase names used in code; `Number` covers both integers and decimals (VND amounts are whole numbers); `Mixed` is free-form data. A type marked `"embedded"` (e.g. `LegalBasis[]`, `ReviewResult`) is a sub-document stored inside the parent, not a separate collection.
 - **Every entity has `createdAt` / `updatedAt` timestamps** — not repeated in each entity.
-- **Links matched by code, not by `ObjectId`:** `CONTRACT.type` matches `CT_PROFILE.code` or one of its aliases; `CONTRACT.industry` and `ORGANIZATION.industry` match `INDUSTRY.code`; `CT_PROFILE` points to `LEGAL_SOURCE` and `CLAUSE_TYPE` via code lists; `PAYMENT.planCode`, `SUBSCRIPTION.scheduledDowngrade.planCode` and `SUB_PERIOD.plan.code` match `PLAN.code`; `PAYMENT.packCode` and `USAGE_TOP_UP.packCode` match `TOP_UP_PACK.code`; `CONTRACT_DRAFT.templateCode` matches `MANAGED_TEMPLATE.code`; `USER.platformRole` and `MEMBERSHIP.role` match `ROLE.code`; `CONTRACT.paidReview.orderCodes` match `PAYMENT.orderCode`; `USAGE_TOP_UP.paymentReference` refers to the PAYMENT that bought the pack. These fields are marked `FK` but hold a `String` (or `Number`) code. Changing a code in a catalog entity breaks these links.
+- **Links matched by code, not by `ObjectId`:** `CONTRACT.type` matches `CT_PROFILE.code` or one of its aliases; `CONTRACT.industry` and `ORGANIZATION.industry` match `INDUSTRY.code`; `CT_PROFILE` points to `LEGAL_SOURCE` and `CLAUSE_TYPE` via code lists; `PAYMENT.planCode`, `SUBSCRIPTION.scheduledDowngrade.planCode` and `SUB_PERIOD.plan.code` match `PLAN.code`; `PAYMENT.packCode` and `USAGE_TOP_UP.packCode` match `TOP_UP_PACK.code`; `CONTRACT_DRAFT.templateCode` matches `MANAGED_TEMPLATE.code`; `PLAYBOOK_TEST_RUN.contractType` matches `CT_PROFILE.code`; `USER.platformRole` and `MEMBERSHIP.role` match `ROLE.code`; `CONTRACT.paidReview.orderCodes` match `PAYMENT.orderCode`; `USAGE_TOP_UP.paymentReference` refers to the PAYMENT that bought the pack. These fields are marked `FK` but hold a `String` (or `Number`) code. Changing a code in a catalog entity breaks these links.
 - **SUB_PERIOD snapshots the full plan details** (`plan`: code, price, limits) at grant time — changing price/limits on PLAN does not affect running periods.
-- **N:N relationships drawn without a junction table:** `CT_PROFILE` with `LEGAL_SOURCE` / `CLAUSE_TYPE` is stored as code lists inside `CT_PROFILE`; `RISK_FINDING` with `LEGAL_CHUNK` is stored as `legalKnowledgeChunkIds` inside each `RISK_FINDING.legalBasis` item; `CONTRACT_DRAFT` with `LEGAL_SOURCE` is stored as `legalSourceIds`. Only `RISK_CITATION` is a real link entity, with an extra relevance score.
-- **Embedded sub-documents:** extraction progress/quality, redaction summary and key terms on `CONTRACT_VER`; automatic classification, the paid review (`paidReview`) and its included chat counters (`reviewChat`) on `CONTRACT`; legal basis, proposed revision and latest expert decision (`verification`) on `RISK_FINDING`; finding snapshots (`before`/`after`) on `EXPERT_ACTION`; legal coverage snapshot on `CONTRACT_VER` and `REVIEW.result`; the checks behind each overall assessment point (`assessmentSources`) on `CONTRACT_VER` and `REVIEW.result`; the target of an action on `AUDIT_EVENT`; stage statuses and result snapshot on `REVIEW`; cited legal sources on `CHAT_MESSAGE`; origin (publisher, URL) on `LEGAL_SOURCE`, `RISK_CITATION` and `CHAT_MESSAGE.legalSources`; coverage, ingestion progress, uploaded parts (with cleanup, extraction and cross-check results) and replaced parts on `LEGAL_SOURCE`; address details on `ORGANIZATION`; parent headings on `LEGAL_CHUNK`; parties and industry rules on `CT_PROFILE`; scheduled downgrade on `SUBSCRIPTION`; plan snapshot on `SUB_PERIOD`.
+- **N:N relationships drawn without a junction table:** `CT_PROFILE` with `LEGAL_SOURCE` / `CLAUSE_TYPE` is stored as code lists inside `CT_PROFILE`; `RISK_FINDING` with `LEGAL_CHUNK` is stored as `legalKnowledgeChunkIds` inside each `RISK_FINDING.legalBasis` item; `CONTRACT_DRAFT` with `LEGAL_SOURCE` is stored as `legalSourceIds`; `PLAYBOOK_RELEASE` with `PLAYBOOK_UNIT` is stored as `unitRevisions` (unit id and the revision that went into the release). Only `RISK_CITATION` is a real link entity, with an extra relevance score.
+- **Embedded sub-documents:** extraction progress/quality, redaction summary and key terms on `CONTRACT_VER`; automatic classification, the paid review (`paidReview`) and its included chat counters (`reviewChat`) on `CONTRACT`; legal basis, proposed revision and latest expert decision (`verification`) on `RISK_FINDING`; finding snapshots (`before`/`after`) on `EXPERT_ACTION`; legal coverage snapshot on `CONTRACT_VER` and `REVIEW.result`; the checks behind each overall assessment point (`assessmentSources`) on `CONTRACT_VER` and `REVIEW.result`; the target of an action on `AUDIT_EVENT`; stage statuses and result snapshot on `REVIEW`; cited legal sources on `CHAT_MESSAGE`; origin (publisher, URL) on `LEGAL_SOURCE`, `RISK_CITATION` and `CHAT_MESSAGE.legalSources`; coverage, ingestion progress, uploaded parts (with cleanup, extraction and cross-check results) and replaced parts on `LEGAL_SOURCE`; address details on `ORGANIZATION`; parent headings on `LEGAL_CHUNK`; parties and industry rules on `CT_PROFILE`; scheduled downgrade on `SUBSCRIPTION`; plan snapshot on `SUB_PERIOD`; VAT invoice request (buyer details, `requestedBy` and `issuedBy` users, invoice number) on `PAYMENT`; counts and legal reference check results (`stats`, `verification`) on `PLAYBOOK_RELEASE`; the uploaded sample file on `PLAYBOOK_TEST_RUN`.
 - **`CONTRACT_VER.keyTerms[].clauseId` points to `CLAUSE`** of the same version — not drawn as a separate line to keep the diagram readable.
 - **`orgId` is repeated on CLAUSE, RISK_FINDING, REVIEW, CHAT_MESSAGE, USAGE_RUN, USAGE_TOP_UP, EXPERT_REVIEW, EXPERT_ACTION and DRAFT_PROPOSAL** to scope data per account; the diagram only draws the main ownership relationships.
 - **Accounts and memberships:** a user belongs to at most one organization through `MEMBERSHIP` (`userId` is unique), with role `owner` or `staff`; each organization has exactly one owner. Platform staff (administrator, manager, expert) have `USER.platformRole` and no membership. A user with neither is a personal account.
@@ -725,8 +799,11 @@ erDiagram
 - **RISK_CITATION keeps a copy** of `citationLabel`, `sourceTitle`, `articleRef` and `chunkText`, so a citation can be shown without loading the legal chunk.
 - **OTP sessions are not collections:** email verification and password reset codes are kept in Redis with an expiry time, so they do not appear in this ERD.
 - **Not included in the ERD:** hashed passwords/tokens (`passwordHash`, `tokenHash`, `generationToken`), the avatar storage id (`avatarPublicId`), the `embedding` vector of legal chunks, the text signature used to match versions (`textSignature`, `textSignatureVersion`), and the raw `result` stored on USAGE_RUN.
-- **Encrypted fields:** contract text and personal content (e.g. `CONTRACT_VER.extractedText`, `CLAUSE.text`, `CHAT_MESSAGE.content`, draft content, `EXPERT_WORK_RECORD.workspaceJson`) are stored encrypted; the ERD shows them as `String`.
+- **Encrypted fields:** contract text and personal content (e.g. `CONTRACT_VER.extractedText`, `CLAUSE.text`, `CHAT_MESSAGE.content`, draft content, `EXPERT_WORK_RECORD.workspaceJson`, `PLAYBOOK_TEST_RUN.extractedText`, `clausesJson` and `resultJson`) are stored encrypted; the ERD shows them as `String`.
 - **Planned entities** (REPORT, NOTIFICATION; marked `"planned"` on their `_id`) are not in code yet — their attributes are a proposed design covering report export and notifications from the project scope.
 - **Audit log:** AUDIT_EVENT is append-only and written only for sensitive administrative actions. `actorId` is empty for events with no signed-in person (e.g. a payOS webhook, `actorRole = system`); `target.id` is a string so it can name any kind of record; `changes` holds only the changed fields worth reviewing, never secrets or document text. Ordinary reads and AI runs are not audited here (AI runs are traced through USAGE_RUN and REVIEW).
 - **Expert-added findings:** when a lawyer adds a missed risk (`EXPERT_ACTION.action = add`), a new RISK_FINDING is created with `detectedBy = expert`.
 - **Legal source history:** every change to a LEGAL_SOURCE (create, append part, update, status change, resume ingestion, re-parse, replace content, delete) appends a LEGAL_SOURCE_EVENT with the actor and their role. The event keeps `code` and `title` so the history still reads after the source is deleted.
+- **Review playbook:** the checks a review runs are data managed by the platform manager, shared by every account. A manager edits PLAYBOOK_UNIT drafts (`draftJson`; `revision` goes up on each save) and publishes them together as a new PLAYBOOK_RELEASE, which stores the whole playbook as `definitionJson` and never changes afterwards. Only one release is `active` (partial unique index); publishing or rolling back makes the previous one `superseded`. Publishing is blocked while a cited article is unverified, and `verification` is re-checked when legal sources change.
+- **Pinned playbook per review:** `REVIEW.playbookReleaseId` records the release a review ran on, and each RISK_FINDING copies it with `playbookVersion`, so a rollback or a new release never changes old results. `CONTRACT_VER.checkCoverage` also stores the release id (not drawn as a line). Reviews made before the playbook moved to the database have no release id.
+- **Playbook test runs:** a PLAYBOOK_TEST_RUN runs a draft (`candidateJson`) and the base release (`baseReleaseId`) on one sample contract and stores the differences in `resultJson` and `summary`. A prompt change can be published only after a completed run with the same `promptFingerprint`. `sourceRunId` reuses the text and clauses of an earlier run; `expiresAt` (TTL index) deletes a run after 7 days.
