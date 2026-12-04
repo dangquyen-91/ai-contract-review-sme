@@ -88,7 +88,11 @@ export async function changePassword(userId: string, input: z.infer<typeof chang
     await UserModel.updateOne(
       { _id: user._id },
       {
-        $set: { passwordHash: await bcrypt.hash(input.newPassword, 10), hasPassword: true },
+        $set: {
+          passwordHash: await bcrypt.hash(input.newPassword, 10),
+          hasPassword: true,
+          mustChangePassword: false,
+        },
         $inc: { authVersion: 1, permissionsVersion: 1 },
       },
       { session },

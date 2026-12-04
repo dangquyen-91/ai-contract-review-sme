@@ -101,7 +101,13 @@ apiClient.interceptors.response.use(
       }
     }
 
-    return Promise.reject(normalizeApiError(error));
+    const normalized = normalizeApiError(error);
+    // A temporary password must be replaced before anything else; send the user there.
+    if (normalized.serverCode === "PASSWORD_CHANGE_REQUIRED" && typeof window !== "undefined"
+      && window.location.pathname !== "/change-password") {
+      window.location.assign("/change-password");
+    }
+    return Promise.reject(normalized);
   },
 );
 

@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { invitationsApi } from "@/lib/api/invitations";
-import type { CreateInvitationInput } from "@/types/invitations";
+import type { CreateInternalMemberInput, CreateInvitationInput } from "@/types/invitations";
 
 import { invitationKeys } from "@/lib/query-keys/invitations";
 import { isApiClientError } from "@/lib/api/client";
@@ -95,4 +95,29 @@ export function useRevokeInvitationMutation(orgId: string) {
 
 export function useAcceptInvitationMutation() {
   return useMutation({ mutationFn: (token: string) => invitationsApi.accept(token) });
+}
+
+export function useCreateInternalMemberMutation(orgId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: CreateInternalMemberInput) => invitationsApi.createInternalMember(orgId, input),
+    retry: false,
+    onSuccess: () => Promise.all([
+      queryClient.invalidateQueries({ queryKey: invitationKeys.membersBase(orgId) }),
+      queryClient.invalidateQueries({ queryKey: invitationKeys.subscription(orgId) }),
+      queryClient.invalidateQueries({ queryKey: dashboardKeys.all }),
+    ]),
+    onError: (error) => {
+      if (isApiClientError(error) && error.serverCode === "MEMBER_LIMIT_REACHED") {
+        return queryClient.invalidateQueries({ queryKey: invitationKeys.subscription(orgId) });
+      }
+    },
+  });
+}
+
+export function useResetMemberPasswordMutation(orgId: string) {
+  return useMutation({
+    mutationFn: (userId: string) => invitationsApi.resetMemberPassword(orgId, userId),
+    retry: false,
+  });
 }

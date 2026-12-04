@@ -16,8 +16,8 @@ export const organizationCreateFormSchema = z.object({
   industry: z
     .string()
     .trim()
-    .min(1, "Vui lòng chọn ngành kinh doanh.")
-    .max(50, "Ngành kinh doanh không hợp lệ."),
+    .min(2, "Vui lòng nhập ngành kinh doanh.")
+    .max(100, "Ngành kinh doanh tối đa 100 ký tự."),
   provinceCode: z
     .string()
     .trim()

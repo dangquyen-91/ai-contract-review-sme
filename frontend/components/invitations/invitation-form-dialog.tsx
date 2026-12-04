@@ -22,8 +22,7 @@ export function InvitationFormDialog({ organizationName, email, submitting, onEm
         <label className="block text-ui font-semibold">Email người nhận
           <input disabled={submitting} type="email" required maxLength={254} value={email} onChange={(event) => onEmailChange(event.target.value)} placeholder="dongdoi@congty.vn" className={field} />
         </label>
-        <div className="text-ui"><p className="font-semibold">Vai trò</p><p className="mt-2 rounded-lg border border-input bg-muted px-3 py-3">Staff — tải và rà soát</p><p className="mt-2 text-ui-meta text-muted-foreground">Thành viên được mời sẽ tham gia với vai trò Staff.</p></div>
-        <p className="rounded-lg bg-muted px-3 py-2.5 text-ui-meta leading-5 text-muted-foreground">Lời mời có hiệu lực 7 ngày. Chỉ email được mời mới có thể chấp nhận.</p>
+        <p className="rounded-lg bg-muted px-3 py-2.5 text-ui-meta leading-5 text-muted-foreground">Chỉ mời được email chưa có tài khoản LawScan; người nhận sẽ tạo tài khoản mới bằng email này. Lời mời có hiệu lực 7 ngày.</p>
         <div className="flex justify-end gap-3 pt-1">
           <Button variant="outline" disabled={submitting} onClick={onClose}>Hủy</Button>
           <Button type="submit" loading={submitting}>{submitting ? "Đang gửi…" : "Gửi lời mời"}</Button>

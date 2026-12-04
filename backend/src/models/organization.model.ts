@@ -13,6 +13,8 @@ const organizationSchema = new Schema(
       default: undefined,
     },
     industry: { type: String },
+    // Login domain of internal accounts: `<username>@<accountDomain>.lawscan.local`.
+    accountDomain: { type: String, unique: true, sparse: true, lowercase: true, trim: true },
   },
   { timestamps: true },
 );

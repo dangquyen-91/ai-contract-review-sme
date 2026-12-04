@@ -9,5 +9,6 @@ export const metadata: Metadata = { title: 'Hồ sơ cá nhân | LawScan', robot
 export default async function AccountPage() {
   const user = (await getSession())?.user;
   if (!user) redirect('/login?returnTo=%2Fprofile');
+  if (user.mustChangePassword) redirect('/change-password');
   return <AccountProvider><SessionKeeper /><ProfilePage initialUser={user} /></AccountProvider>;
 }

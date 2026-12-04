@@ -37,5 +37,5 @@ export default async function PaymentReceiptPage({
         </Button>
       </section>
     );
-  return <PaymentReceiptView key={`${accountId}:${orderCode}`} user={user} orgId={accountId} orderCode={orderCode} />;
+  return <PaymentReceiptView key={`${accountId}:${orderCode}`} email={user.email ?? ""} orgId={accountId} orderCode={orderCode} />;
 }

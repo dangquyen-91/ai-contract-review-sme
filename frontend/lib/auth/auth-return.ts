@@ -13,7 +13,7 @@ export function safeAuthReturn(value: unknown) {
       const plan = url.searchParams.get("plan");
       return planCodes.some(code => code === plan) ? `/pricing/confirm?plan=${plan}` : null;
     }
-    if (["/payment/result", "/payment/cancel"].includes(url.pathname)) {
+    if (["/payment/result", "/payment/cancel", "/payment/failed"].includes(url.pathname)) {
       const code = url.searchParams.get("orderCode") ?? "";
       return /^[1-9]\d{0,15}$/.test(code) && Number.isSafeInteger(Number(code)) ? `${url.pathname}?orderCode=${code}` : null;
     }
