@@ -45,6 +45,18 @@ export function isUnfinishedPayment(order: PaymentOrder) {
   );
 }
 
+/** payOS reported the order as failed or expired: it activated nothing and can be retried. */
+export function isFailedPayment(order: Pick<PaymentOrder, "status" | "paidAt" | "fulfilledAt">) {
+  return !order.paidAt && !order.fulfilledAt && ["failed", "expired"].includes(order.status);
+}
+
+/** Where to start the same purchase again after it failed. */
+export function retryPaymentHref(order: Pick<PaymentOrder, "purpose" | "planCode" | "contractId">) {
+  if (order.purpose === "contract_review" && order.contractId) return `/contract/${order.contractId}`;
+  if (order.purpose === "top_up") return "/subscription";
+  return order.planCode ? `/pricing/confirm?plan=${order.planCode}` : "/pricing";
+}
+
 export function topUpKindLabel(order: Pick<PaymentOrder, "topUpKind">) {
   return order.topUpKind === "analysis"
     ? "rà soát"
