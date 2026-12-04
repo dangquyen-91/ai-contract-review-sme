@@ -126,6 +126,7 @@ test('full text locates an unambiguous clause without using masked offsets', () 
   const { ExpertFullText } = load('../components/expert-verification/expert-full-text.tsx', {
     '@/components/ui/button': { Button: ({ children }) => React.createElement('button', null, children) },
     '@/hooks/expert-verification/use-expert-original-file': { useExpertFullText: () => response },
+    '@/lib/review/verification-display': load('../lib/review/verification-display.ts'),
   });
   const render = (clause) => renderToStaticMarkup(React.createElement(ExpertFullText, {
     reviewId: 'review', attempt: 1, clause, selection: { request: 1 },
@@ -138,6 +139,30 @@ test('full text locates an unambiguous clause without using masked offsets', () 
   const ambiguous = render({ index: 1, title: 'Điều 1. Thanh toán', text: 'Không trùng với văn bản đầy đủ' });
   assert.doesNotMatch(ambiguous, /<mark/);
   assert.match(ambiguous, /Chưa định vị được chính xác/);
+});
+
+test('original DOCX highlights the clause by its unmasked wording; other files get no target', () => {
+  let target, fullTextEnabled;
+  const { ExpertOriginalFile } = load('../components/expert-verification/expert-original-file.tsx', {
+    '@/components/ui/button': { Button: ({ children }) => React.createElement('button', null, children) },
+    '@/components/review/document/original-contract-preview': { ContractFilePreview: (props) => { target = props.target; return React.createElement('p', null, `Preview ${props.mimeType}`); } },
+    '@/hooks/expert-verification/use-expert-original-file': {
+      useExpertOriginalFile: () => ({ data: undefined }),
+      useExpertFullText: (_review, _attempt, enabled) => { fullTextEnabled = enabled; return { isFetching: false, data: { text: 'Điều 1. Thanh toán\nNguyễn Minh An thanh toán trong 15 ngày.' } }; },
+    },
+    '@/lib/review/verification-display': load('../lib/review/verification-display.ts'),
+  });
+  const clause = { _id: 'c', index: 1, title: 'Điều 1. Thanh toán', text: 'Điều 1. Thanh toán\nNguyễn Minh An thanh toán trong 15 ngày.' };
+  const render = (mimeType, props = {}) => renderToStaticMarkup(React.createElement(ExpertOriginalFile, { reviewId: 'review', attempt: 1, mimeType, onBack() {}, ...props }));
+  render('application/vnd.openxmlformats-officedocument.wordprocessingml.document', { clause, request: 3 });
+  assert.equal(fullTextEnabled, true);
+  assert.deepEqual({ ...target }, { text: clause.text, requestId: 3 });
+  render('application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+  assert.equal(target, null);
+  assert.equal(fullTextEnabled, false);
+  render('application/pdf', { clause, request: 4 });
+  assert.equal(target, null);
+  assert.equal(fullTextEnabled, false);
 });
 
 test('request form starts with consent unchecked and submit disabled', () => {

@@ -11,6 +11,7 @@ const documentModes = [
   { value: "full", label: "Văn bản đầy đủ" },
   { value: "original", label: "Xem file gốc" },
 ] as const;
+type DocumentMode = (typeof documentModes)[number]["value"];
 
 export function VerificationDocument({
   workspace,
@@ -27,14 +28,14 @@ export function VerificationDocument({
   selectedTitle?: string;
   canViewOriginal: boolean;
 }) {
-  const [view, setView] = useState<{
-    mode: (typeof documentModes)[number]["value"];
-    clauseRequest?: number;
-  }>();
-  const mode =
-    canViewOriginal && view && view.clauseRequest === selection?.request
-      ? view.mode
-      : "full";
+  const [chosenMode, setChosenMode] = useState<DocumentMode>("full");
+  const [seenRequest, setSeenRequest] = useState(selection?.request);
+  // "Xem vị trí" opens the original file; selecting a finding card keeps the current view.
+  if (selection?.request !== seenRequest) {
+    setSeenRequest(selection?.request);
+    if (selection && selection.focus !== false) setChosenMode("original");
+  }
+  const mode = canViewOriginal ? chosenMode : "full";
   const { reviewId, attempt, status, shareOriginalFile } =
     workspace.verification;
   const clause = selection
@@ -65,9 +66,7 @@ export function VerificationDocument({
               size="sm"
               aria-pressed={mode === value}
               disabled={!canViewOriginal}
-              onClick={() =>
-                setView({ mode: value, clauseRequest: selection?.request })
-              }
+              onClick={() => setChosenMode(value)}
             >
               {label}
             </Button>
@@ -112,7 +111,9 @@ export function VerificationDocument({
           reviewId={reviewId}
           attempt={attempt}
           mimeType={workspace.document.mimeType}
-          onBack={() => setView(undefined)}
+          clause={clause}
+          request={selection?.request}
+          onBack={() => setChosenMode("full")}
         />
       ) : (
         <ExpertFullText
