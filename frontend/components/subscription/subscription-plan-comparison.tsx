@@ -1,5 +1,6 @@
 import type { SubscriptionPlan } from "@/types/subscription";
 import {
+  AUDIENCE_SCOPE,
   formatMoney,
   formatPlanNumber,
 } from "@/lib/subscription/subscription-plans";
@@ -9,6 +10,7 @@ export function SubscriptionPlanComparison({
 }: {
   plans: SubscriptionPlan[];
 }) {
+  const scope = (plan: SubscriptionPlan) => AUDIENCE_SCOPE[plan.audience];
   const rows = [
     {
       label: "Giá mỗi tháng",
@@ -31,10 +33,34 @@ export function SubscriptionPlanComparison({
       values: plans.map((plan) => formatPlanNumber(plan.memberLimit)),
     },
     {
+      label: "Chuyên gia pháp lý xác minh kết quả",
+      values: plans.map((plan) => (plan.expertSupport ? "Có" : "Không")),
+    },
+    {
       label: "Phạm vi hạn mức",
       values: plans.map((plan) =>
         plan.audience === "personal" ? "Cá nhân" : "Dùng chung tổ chức",
       ),
+    },
+    {
+      label: "Loại hợp đồng rà soát và soạn",
+      values: plans.map((plan) => scope(plan).contracts),
+    },
+    {
+      label: "Làm việc nhóm",
+      values: plans.map((plan) => scope(plan).team),
+    },
+    {
+      label: "Phân quyền",
+      values: plans.map((plan) => scope(plan).roles),
+    },
+    {
+      label: "Báo cáo",
+      values: plans.map((plan) => scope(plan).reports),
+    },
+    {
+      label: "Dùng miễn phí",
+      values: plans.map((plan) => scope(plan).trial),
     },
   ];
   return (
@@ -64,7 +90,7 @@ export function SubscriptionPlanComparison({
           <thead className="bg-[#f0f5fc]">
             <tr>
               <th scope="col" className="text-left">
-                Hạn mức
+                Quyền lợi
               </th>
               {plans.map((plan) => (
                 <th scope="col" key={plan.code} className="text-center">

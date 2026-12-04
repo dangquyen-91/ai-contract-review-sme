@@ -10,7 +10,8 @@ import {
 } from '../contract/contractVersion.service';
 import { generateText, generateTextStream } from '../ai/llm.service';
 import { buildReviewContext, describeReviewContext, ReviewContext } from '../contract/contractProfile.service';
-import { createRedactor, placeholderInstruction } from '../ai/redaction.service';
+import { createRedactor, placeholderInstruction, Redactor } from '../ai/redaction.service';
+import { redactionPolicyFor } from '../contract/redactionPolicy.service';
 import { withUsage } from '../billing/usage.service';
 import { LegalRetrievalStatus, LegalSearchScope, searchLegalChunks } from '../legal/legalRetrieval.service';
 import type { LegalSourceReference } from '../legal/legalSourceAvailability';
@@ -37,14 +38,16 @@ interface ChatResult {
   legalScope?: { searchScope?: LegalSearchScope; missingSources?: string[] };
 }
 
+const showRedacted = (redactor: Redactor, text: string) => redactor.maskForDisplay(redactor.unmask(text)).text;
+
 async function loadContractContext(orgId: string, contractId: string) {
   const contract = await ContractModel.findOne({ _id: contractId, orgId });
   if (!contract) {
-    throw AppError.notFound('Contract not found');
+    throw AppError.notFound('Không tìm thấy hợp đồng.');
   }
   const version = await getCurrentVersionWithText(contractId);
   if (version.segmentationStatus !== 'completed') {
-    throw AppError.badRequest('Contract clauses have not been segmented yet');
+    throw AppError.badRequest('Hợp đồng chưa được tách điều khoản.');
   }
   return { contract, version };
 }
@@ -80,10 +83,10 @@ async function buildContractContext(
   };
   const findingLines = findings.flatMap((f) => {
     if (!f.clauseId)
-      return [`- (${f.severity}, missing clause) ${f.title}: ${f.problem.join(' ')}${legalBasisOf(f)}`];
+      return [`- (${f.label}, whole contract) ${f.title}: ${f.problem.join(' ')}${legalBasisOf(f)}`];
     const clauseIndex = clauseIndexById.get(f.clauseId.toString());
     if (clauseIndex === undefined) return [];
-    return [`- (${f.severity}, clause ${clauseIndex + 1}) ${f.title}: ${f.problem.join(' ')}${legalBasisOf(f)}`];
+    return [`- (${f.label}, clause ${clauseIndex + 1}) ${f.title}: ${f.problem.join(' ')}${legalBasisOf(f)}`];
   });
   const findingBlock =
     findingLines.length > 0 ? findingLines.join('\n') : '(no risk findings recorded)';
@@ -158,6 +161,7 @@ async function prepareChat(orgId: string, contractId: string, message: string) {
   return {
     versionId: version._id,
     redactor,
+    display: (text: string) => showRedacted(redactor, text),
     systemInstruction: SYSTEM_INSTRUCTION + placeholderInstruction(redactor),
     retrieveLegal: (signal: AbortSignal) =>
       retrieveLegalContext(redactor.mask(message), reviewContext.legalSourceCodes, signal),
@@ -188,7 +192,7 @@ export async function askAboutContract(
   idempotencyKey: string,
   signal?: AbortSignal,
 ) {
-  const { versionId, redactor, systemInstruction, retrieveLegal, buildPrompt } = await prepareChat(
+  const { versionId, redactor, display, systemInstruction, retrieveLegal, buildPrompt } = await prepareChat(
     orgId,
     contractId,
     message,
@@ -204,14 +208,14 @@ export async function askAboutContract(
     },
     async (runSignal): Promise<ChatResult> => {
       const legal = await retrieveLegal(runSignal);
-      const reply = redactor.unmask(await generateText(buildPrompt(legal.block), systemInstruction, runSignal));
+      const reply = redactor.mask(await generateText(buildPrompt(legal.block), systemInstruction, runSignal));
       runSignal.throwIfAborted();
       await saveExchange(versionId, orgId, userId, message, reply, legal.sources);
       return { reply, legalSources: legal.sources, legalRetrievalStatus: legal.status, legalScope: legal.scope };
     },
     signal,
   );
-  return { ...usage.result, runId: usage.runId, replayed: usage.replayed };
+  return { ...usage.result, reply: display(usage.result.reply), runId: usage.runId, replayed: usage.replayed };
 }
 
 export async function streamAboutContract(
@@ -223,7 +227,7 @@ export async function streamAboutContract(
   idempotencyKey: string,
   signal?: AbortSignal,
 ) {
-  const { versionId, redactor, systemInstruction, retrieveLegal, buildPrompt } = await prepareChat(
+  const { versionId, redactor, display, systemInstruction, retrieveLegal, buildPrompt } = await prepareChat(
     orgId,
     contractId,
     message,
@@ -241,32 +245,38 @@ export async function streamAboutContract(
     async (runSignal): Promise<ChatResult> => {
       const legal = await retrieveLegal(runSignal);
       const unmasker = redactor.createStreamUnmasker();
-      let reply = '';
+      let answer = '';
       const emit = (text: string) => {
-        if (!text) return;
-        reply += text;
-        onToken(text);
+        if (text) onToken(display(text));
       };
       for await (const token of generateTextStream(buildPrompt(legal.block), systemInstruction, runSignal)) {
+        answer += token;
         emit(unmasker.push(token));
       }
       emit(unmasker.flush());
       runSignal.throwIfAborted();
-      if (!reply) throw AppError.internal('LLM returned an empty response.');
+      if (!answer) throw AppError.internal('AI không trả về kết quả. Vui lòng thử lại.');
+      const reply = redactor.mask(answer);
       await saveExchange(versionId, orgId, userId, message, reply, legal.sources);
       return { reply, legalSources: legal.sources, legalRetrievalStatus: legal.status, legalScope: legal.scope };
     },
     signal,
   );
-  if (usage.replayed) onToken(usage.result.reply);
-  return { ...usage.result, runId: usage.runId, replayed: usage.replayed };
+  const reply = display(usage.result.reply);
+  if (usage.replayed) onToken(reply);
+  return { ...usage.result, reply, runId: usage.runId, replayed: usage.replayed };
 }
 
 export async function listChatMessages(orgId: string, contractId: string, versionId?: string) {
   const contract = await ContractModel.findOne({ _id: contractId, orgId });
   if (!contract) {
-    throw AppError.notFound('Contract not found');
+    throw AppError.notFound('Không tìm thấy hợp đồng.');
   }
-  const version = await resolveVersion(contractId, versionId);
-  return ChatMessageModel.find({ contractVersionId: version._id }).sort({ createdAt: 1, _id: 1 });
+  const version = await resolveVersion(contractId, versionId, true);
+  const messages = await ChatMessageModel.find({ contractVersionId: version._id }).sort({ createdAt: 1, _id: 1 });
+  const redactor = createRedactor(version.extractedText ?? '', await redactionPolicyFor(contract.type));
+  return messages.map((message) => {
+    const json = message.toJSON();
+    return message.role === 'assistant' ? { ...json, content: showRedacted(redactor, message.content) } : json;
+  });
 }

@@ -13,6 +13,7 @@ import {
 import { finishUsage, reserveUsage } from '../billing/usage.service';
 import { assertAccountReviewPolicy } from '../contract/personalReviewPolicy';
 import { assertNoOpenVerification } from './verification.service';
+import { getActiveReleaseId } from '../playbook/playbookRelease.service';
 
 const REVIEW_LEASE_MS = 30 * 60 * 1000;
 
@@ -92,6 +93,7 @@ export async function startReview({ orgId, userId, contractId, idempotencyKey, a
   await releaseLostActiveReview(orgId, contractId);
   const active = await ReviewModel.findOne({ contractId, activeLock: true }).select('_id');
   if (active) throw AppError.conflict('Hợp đồng đang được rà soát. Vui lòng chờ yêu cầu hiện tại hoàn tất.', 'REVIEW_RUNNING');
+  const playbookReleaseId = await getActiveReleaseId();
 
   const { run, replayed } = await reserveUsage(
     {
@@ -119,6 +121,7 @@ export async function startReview({ orgId, userId, contractId, idempotencyKey, a
       idempotencyKey,
       usageRunId: run._id,
       analysisFocus,
+      playbookReleaseId,
       activeLock: true,
     });
   } catch (err) {
@@ -158,6 +161,31 @@ export async function cancelReview(orgId: string, reviewId: string) {
   return getReview(orgId, reviewId);
 }
 
+/**
+ * Stops a queued or running review from the admin console and returns its units. A job
+ * whose worker is gone would never finish on its own, so it is closed here directly.
+ */
+export async function cancelReviewAsAdministrator(reviewId: string) {
+  const review = await ReviewModel.findById(reviewId).select('orgId contractId status').lean();
+  if (!review) throw AppError.notFound('Không tìm thấy yêu cầu rà soát.');
+  await cancelReview(String(review.orgId), reviewId);
+  const after = await ReviewModel.findById(reviewId).select('status').lean();
+  if (after && ['queued', 'running'].includes(after.status) && !(await isReviewJobAlive(reviewId))) {
+    await finishUnsuccessfulReview(reviewId, 'CANCELLED', 'Tác vụ đã được quản trị viên hủy và hoàn lượt.');
+  }
+  const [final, contract] = await Promise.all([
+    ReviewModel.findById(reviewId).select('status').lean(),
+    ContractModel.findById(review.contractId).select('title').lean(),
+  ]);
+  return {
+    id: reviewId,
+    status: final?.status ?? null,
+    orgId: String(review.orgId),
+    contractTitle: contract?.title ?? null,
+    previousStatus: review.status,
+  };
+}
+
 interface RetryReviewParams {
   orgId: string;
   userId: string;
@@ -194,6 +222,8 @@ export async function retryReview({ orgId, userId, reviewId, idempotencyKey, isP
   if (!(await removeIdleReviewJob(review.id))) {
     throw AppError.conflict('Yêu cầu trước vẫn đang kết thúc. Vui lòng thử lại sau ít phút.', 'REVIEW_BUSY');
   }
+  const riskDetectionDone = review.stages?.riskDetection === 'completed';
+  const playbookReleaseId = riskDetectionDone ? undefined : await getActiveReleaseId();
 
   const { run, replayed } = await reserveUsage(
     {
@@ -219,7 +249,14 @@ export async function retryReview({ orgId, userId, reviewId, idempotencyKey, isP
     retried = await ReviewModel.findOneAndUpdate(
       { _id: review._id, status: { $in: RETRYABLE_STATUSES } },
       {
-        $set: { status: 'queued', activeLock: true, usageRunId: run._id, requestedBy: userId, ...resetStages },
+        $set: {
+          status: 'queued',
+          activeLock: true,
+          usageRunId: run._id,
+          requestedBy: userId,
+          ...resetStages,
+          ...(playbookReleaseId ? { playbookReleaseId } : {}),
+        },
         $unset: {
           error: '',
           errorCode: '',

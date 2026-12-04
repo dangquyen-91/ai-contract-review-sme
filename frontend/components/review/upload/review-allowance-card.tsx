@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { RefreshCw } from "lucide-react";
 import { useReviewAllowance } from "@/hooks/review/use-review-allowance";
+import { TOP_UP_HREF } from "@/lib/subscription/quota-error";
 
 export function ReviewAllowanceCard({ orgId, role }: { orgId?: string; role?: string }) {
   const query = useReviewAllowance(orgId);
@@ -11,6 +12,8 @@ export function ReviewAllowanceCard({ orgId, role }: { orgId?: string; role?: st
   const inactive = Boolean(query.data && query.data.status !== "active");
   const blocked = Boolean(quota && (quota.available === 0 || inactive));
   const canManagePlan = role === "owner" || role === "user";
+  // Top-up packs are sold to paid plans only; a free plan has to upgrade.
+  const canTopUp = !inactive && (query.data?.plan?.price ?? 0) > 0;
   const usedShare = quota && quota.limit > 0 ? Math.min(100, ((quota.used + quota.reserved) / quota.limit) * 100) : 0;
   return (
     <section aria-label="Hạn mức rà soát AI" className={`rounded-[14px] border p-4 ${blocked ? "border-amber-200 bg-amber-50" : "border-[#e4e8ef] bg-white"}`}>
@@ -41,11 +44,14 @@ export function ReviewAllowanceCard({ orgId, role }: { orgId?: string; role?: st
           </p>
           {blocked && (
             <p className="mb-0 mt-3 text-ui-meta leading-5 text-amber-950">
-              {inactive ? "Chưa có gói AI đang hoạt động." : "Đã hết lượt rà soát."} Bạn vẫn tải lên và lưu hợp đồng được; cần thêm lượt để AI phân tích.
+              {inactive ? "Chưa có gói AI đang hoạt động." : "Đã hết lượt rà soát."} Bạn vẫn tải lên và lưu hợp đồng được; {canTopUp || inactive ? "cần thêm lượt để AI phân tích." : "gói miễn phí cần nâng cấp để AI phân tích tiếp."}
             </p>
           )}
           {blocked && (canManagePlan
-            ? <Link href="/goi-dich-vu" className="mt-2 inline-block text-ui-meta font-semibold text-primary hover:underline">Xem gói dịch vụ</Link>
+            ? <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1">
+                {canTopUp && <Link href={TOP_UP_HREF} className="text-ui-meta font-semibold text-primary hover:underline">Mua thêm lượt</Link>}
+                <Link href="/pricing" className="text-ui-meta font-semibold text-primary hover:underline">{canTopUp || inactive ? "Xem gói dịch vụ" : "Nâng cấp gói"}</Link>
+              </div>
             : <p className="mb-0 mt-2 text-ui-meta text-amber-950">Liên hệ Chủ tổ chức để kiểm tra hạn mức.</p>)}
         </>
       ) : (

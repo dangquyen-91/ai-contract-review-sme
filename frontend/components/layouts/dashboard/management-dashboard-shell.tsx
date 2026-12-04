@@ -4,13 +4,32 @@ import type { ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { DashboardShell } from "./dashboard-shell";
 import { routes } from "@/config/routes";
+import { playbooksPath } from "@/config/playbooks";
+
+const sections: { matches: (pathname: string) => boolean; key: string; label: string }[] = [
+  { matches: (pathname) => pathname.startsWith("/management/contract-templates"), key: "contract-templates", label: "Mẫu hợp đồng" },
+  { matches: (pathname) => pathname.startsWith(playbooksPath), key: "playbooks", label: "Bộ tiêu chí rà soát" },
+  { matches: (pathname) => pathname.startsWith("/management/plans"), key: "plan-catalog", label: "Quản lý gói" },
+  { matches: (pathname) => pathname.startsWith("/management/payments"), key: "payments", label: "Lịch sử giao dịch" },
+  { matches: (pathname) => pathname === "/management/reports", key: "reports", label: "Báo cáo kho pháp lý" },
+  { matches: (pathname) => pathname === "/management", key: "overview", label: "Tổng quan" },
+  { matches: (pathname) => pathname.startsWith(routes.legalSources), key: "legal-sources", label: "Kho pháp lý" },
+];
 
 export function ManagementDashboardShell({ name, children }: { name: string; children: ReactNode }) {
   const pathname = usePathname();
-  const legalSources = pathname.startsWith(routes.legalSources);
-  const overview = pathname === "/management";
-  const reports = pathname === "/management/reports";
-  return <DashboardShell role="manager" activeKey={reports ? "reports" : overview ? "overview" : legalSources ? "legal-sources" : "organizations"}
-    sectionLabel={reports ? "Báo cáo kho pháp lý" : overview ? "Tổng quan" : legalSources ? "Kho pháp lý" : "Tổ chức"} workspaceName="LawScan"
-    workspaceLabel="Không gian quản lý hệ thống" name={name} roleLabel="Quản lý hệ thống">{children}</DashboardShell>;
+  const section = sections.find((entry) => entry.matches(pathname)) ?? { key: "organizations", label: "Tổ chức" };
+  return (
+    <DashboardShell
+      role="manager"
+      activeKey={section.key}
+      sectionLabel={section.label}
+      workspaceName="LawScan"
+      workspaceLabel="Không gian quản lý hệ thống"
+      name={name}
+      roleLabel="Quản lý hệ thống"
+    >
+      {children}
+    </DashboardShell>
+  );
 }

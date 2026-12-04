@@ -198,7 +198,7 @@ export async function classifyContract(contractId: string, signal?: AbortSignal)
     };
     const text = version.extractedText ?? '';
     if (version.extractionStatus !== 'completed' || !text.trim()) {
-      throw AppError.badRequest('The contract text has not been extracted');
+      throw AppError.badRequest('Hợp đồng chưa được đọc nội dung.');
     }
 
     const profiles: ProfileOption[] = profileDocs.map((p) => ({
@@ -214,7 +214,7 @@ export async function classifyContract(contractId: string, signal?: AbortSignal)
       signal,
     );
     const parsed = llmSchema.safeParse(raw);
-    if (!parsed.success) throw AppError.internal('LLM returned an unexpected classification format.');
+    if (!parsed.success) throw AppError.internal('AI trả về kết quả phân loại không hợp lệ. Vui lòng thử lại.');
 
     const supportedTypes = new Set(profiles.map((p) => p.code));
     const type = parsed.data.type.trim();
@@ -280,9 +280,9 @@ export async function confirmContractProfile(
   isPersonal: boolean,
 ) {
   const contract = await ContractModel.findOne({ _id: contractId, orgId });
-  if (!contract) throw AppError.notFound('Contract not found');
+  if (!contract) throw AppError.notFound('Không tìm thấy hợp đồng.');
   if (await ReviewModel.exists({ contractId, activeLock: true })) {
-    throw AppError.conflict('A review is running for this contract', 'REVIEW_RUNNING');
+    throw AppError.conflict('Hợp đồng đang được rà soát. Vui lòng chờ hoàn tất.', 'REVIEW_RUNNING');
   }
 
   const profile = await resolveContractProfile(input.type);

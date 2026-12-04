@@ -25,7 +25,7 @@ export function SubscriptionConfirmation({
   const back = (
     <Link
       className="mb-6 inline-flex items-center gap-2 text-[12px] font-medium text-[#71809a] transition-colors hover:text-[#0066ff]"
-      href="/goi-dich-vu"
+      href="/pricing"
     >
       <span aria-hidden="true">←</span> Quay lại gói dịch vụ
     </Link>
@@ -161,7 +161,7 @@ export function SubscriptionConfirmation({
           </div>
           <div className="mt-5 flex items-end justify-between gap-3 border-t border-[#edf1f7] pt-5">
             <span className="pb-1 text-[12px] text-[#71809a]">
-              Tổng thanh toán
+              Giá gói
             </span>
             <div className="text-right">
               <p className="whitespace-nowrap text-[30px] font-semibold leading-tight tracking-[-1px] tabular-nums">
@@ -177,7 +177,7 @@ export function SubscriptionConfirmation({
                 cần thanh toán.
               </p>
               <Link
-                href={user ? "/dashboard" : "/dang-ky"}
+                href={user ? "/dashboard" : "/register"}
                 className="mt-5 flex min-h-12 items-center justify-center rounded-xl bg-[#0066ff] px-4 py-3 text-sm font-semibold text-white"
               >
                 {user ? "Về tài khoản" : "Tạo tài khoản miễn phí"}
@@ -188,7 +188,7 @@ export function SubscriptionConfirmation({
           )}
           <Link
             className="mt-5 block text-center text-[12px] font-medium text-[#7b89a0] transition-colors hover:text-[#0066ff]"
-            href="/goi-dich-vu"
+            href="/pricing"
           >
             Chọn gói khác
           </Link>

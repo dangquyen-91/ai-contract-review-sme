@@ -67,6 +67,12 @@ test('five allowed dashboards export three styled sheets and preserve typed numb
       assert.equal(find(summary, 'Thanh toán đã nhận').numFmt, excelFormats.money);
       assert.equal(find(summary, 'Thời gian xử lý AI').value, 82.5);
       assert.equal(find(summary, 'Thời gian xử lý AI').numFmt, excelFormats.duration);
+    } else if (role === 'manager') {
+      // Managers follow payments too, but not AI processing time.
+      assert.equal(find(summary, 'Thanh toán đã nhận').value, 3780000);
+      assert.equal(find(summary, 'Thanh toán đã nhận').numFmt, excelFormats.money);
+      assert.equal(find(summary, 'Giao dịch thành công').value, 31);
+      assert.ok(!text(book).includes('Thời gian xử lý AI'));
     } else assert.ok(!text(book).includes('Thanh toán đã nhận'));
   }
   assert.throws(() => insightExcel(dashboardInsightsFixture('staff')), /không có quyền/);
@@ -102,15 +108,15 @@ test('operational export includes exact comparisons, numeric point differences a
   assert.equal(trend.getRow(5).getCell(8).value, 'Tiền nhận (VND)');
   assert.equal(trend.getRow(6).getCell(3).value.toISOString().slice(0, 10), report.trend.buckets[0].current.date);
   assert.equal(trend.rowCount - 5, report.trend.buckets.length * 2);
-  assert.ok(!text(book).includes('Tỷ lệ rủi ro cao'));
-  assert.ok(!text(book).includes('Mức rủi ro'));
+  assert.ok(!text(book).includes('Tỷ lệ hợp đồng có vi phạm'));
+  assert.ok(!text(book).includes('Kết quả rà soát'));
   report.role = 'owner';
   report.payments = null;
   const owner = await reopen(reportExcel(report));
   assert.ok(!text(owner).includes('Thanh toán đã nhận'));
   assert.ok(!text(owner).includes('Tiền nhận (VND)'));
-  assert.ok(text(owner).includes('Tỷ lệ rủi ro cao'));
-  assert.ok(text(owner).includes('Mức rủi ro'));
+  assert.ok(text(owner).includes('Tỷ lệ hợp đồng có vi phạm'));
+  assert.ok(text(owner).includes('Kết quả rà soát'));
   assert.ok(!text(owner).includes('Không gian\n'));
 });
 

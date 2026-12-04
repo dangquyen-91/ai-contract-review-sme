@@ -115,7 +115,7 @@ export function PaymentOrderStatus({
           <Link href={workspacePath(user)}>Về tài khoản</Link>
         </Button>
         <Button asChild variant="outline">
-          <Link href="/goi-dich-vu">Xem gói dịch vụ</Link>
+          <Link href="/pricing">Xem gói dịch vụ</Link>
         </Button>
       </div>
     </section>

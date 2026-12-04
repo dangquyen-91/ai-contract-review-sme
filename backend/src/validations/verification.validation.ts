@@ -1,26 +1,33 @@
 import { z } from 'zod';
-import { RISK_CODES, RISK_SEVERITIES } from '../models/riskFinding.model';
 import { reviewIdParamSchema } from './review.validation';
+
+export const EXPERT_FINDING_GROUPS = ['clarity', 'completeness', 'balance', 'compliance', 'drafting'] as const;
 
 const note = z.string().trim().min(1).max(2000);
 const points = z.array(z.string().trim().min(1).max(2000)).max(20);
 
 export const verificationFindingParamSchema = reviewIdParamSchema.extend({
-  findingId: z.string().regex(/^[a-f\d]{24}$/i, 'Invalid finding id'),
+  findingId: z.string().regex(/^[a-f\d]{24}$/i, 'Mã vấn đề không hợp lệ.'),
 });
+
+export const expertOriginalFileQuerySchema = z.object({ attempt: z.coerce.number().int().min(1).max(100000) }).strict();
+export const shareVerificationOriginalBodySchema = z.object({
+  attempt: z.number().int().min(1).max(100000),
+  consent: z.literal(true),
+}).strict();
 
 export const requestVerificationBodySchema = z
   .object({
     note: note.optional(),
+    shareOriginalFile: z.boolean().optional(),
     consent: z.literal(true, {
-      errorMap: () => ({ message: 'Consent to share the contract with LawScan experts is required' }),
+      errorMap: () => ({ message: 'Vui lòng đồng ý chia sẻ hợp đồng với chuyên gia LawScan.' }),
     }),
   })
   .strict();
 
 const findingContent = {
-  severity: z.enum(RISK_SEVERITIES).optional(),
-  riskCode: z.enum(RISK_CODES).optional(),
+  checkGroup: z.enum(EXPERT_FINDING_GROUPS).optional(),
   title: z.string().trim().min(1).max(300).optional(),
   problem: points.optional(),
   consequences: points.optional(),
@@ -35,27 +42,26 @@ export const decideFindingBodySchema = z
   })
   .strict()
   .refine((v) => v.verdict !== 'rejected' || v.reason !== undefined, {
-    message: 'A reason is required to reject a finding',
+    message: 'Vui lòng nhập lý do bác bỏ vấn đề.',
     path: ['reason'],
   })
   .refine(
     (v) =>
       v.verdict !== 'adjusted' ||
       Object.keys(findingContent).some((key) => v[key as keyof typeof findingContent] !== undefined),
-    { message: 'Provide at least one field to adjust', path: ['verdict'] },
+    { message: 'Vui lòng nhập ít nhất một nội dung cần điều chỉnh.', path: ['verdict'] },
   )
   .refine(
     (v) =>
       v.verdict === 'adjusted' ||
       Object.keys(findingContent).every((key) => v[key as keyof typeof findingContent] === undefined),
-    { message: 'Only an adjusted finding can change its content', path: ['verdict'] },
+    { message: 'Chỉ vấn đề được điều chỉnh mới đổi được nội dung.', path: ['verdict'] },
   );
 
 export const addFindingBodySchema = z
   .object({
     clauseIndex: z.number().int().min(0).optional(),
-    severity: z.enum(RISK_SEVERITIES),
-    riskCode: z.enum(RISK_CODES),
+    checkGroup: z.enum(EXPERT_FINDING_GROUPS),
     title: z.string().trim().min(1).max(300),
     problem: points.min(1),
     consequences: points.default([]),
@@ -75,7 +81,7 @@ export const verificationQueueQuerySchema = z.object({
 const calendarDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((value) => {
   const date = new Date(`${value}T00:00:00Z`);
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
-}, 'Invalid calendar date');
+}, 'Ngày không hợp lệ.');
 
 export const expertWorkQuerySchema = z.object({
   status: z.enum(['all', 'in_progress', 'approved', 'returned']).default('all'),

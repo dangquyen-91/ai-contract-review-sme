@@ -35,7 +35,7 @@ export async function findVersionByFileHash(orgId: string, fileHash: string, con
 export async function getCurrentVersion(contractId: string) {
   const version = await ContractVersionModel.findOne({ contractId }).sort({ versionNumber: -1 });
   if (!version) {
-    throw AppError.notFound('Contract version not found');
+    throw AppError.notFound('Không tìm thấy phiên bản hợp đồng.');
   }
   return version;
 }
@@ -47,9 +47,7 @@ export async function resolveVersion(contractId: string, versionId?: string, wit
   if (withText) query.select('+extractedText');
   const version = await query;
   if (!version) {
-    throw AppError.notFound(
-      versionId ? 'Không tìm thấy phiên bản hợp đồng.' : 'Contract version not found',
-    );
+    throw AppError.notFound('Không tìm thấy phiên bản hợp đồng.');
   }
   return version;
 }
@@ -77,7 +75,7 @@ export async function getCurrentVersionWithText(contractId: string) {
     .sort({ versionNumber: -1 })
     .select('+extractedText');
   if (!version) {
-    throw AppError.notFound('Contract version not found');
+    throw AppError.notFound('Không tìm thấy phiên bản hợp đồng.');
   }
   return version;
 }
@@ -99,20 +97,31 @@ interface ClaimOptions {
   blockedBy?: AnalysisStage[];
   requireSegmented?: boolean;
   set?: Record<string, unknown>;
+  reviewId?: Types.ObjectId | string;
 }
 
 export async function claimStage(
   versionId: Types.ObjectId,
   stage: AnalysisStage,
-  { blockedBy = [], requireSegmented = false, set = {} }: ClaimOptions = {},
+  { blockedBy = [], requireSegmented = false, set = {}, reviewId }: ClaimOptions = {},
 ) {
   return ContractVersionModel.findOneAndUpdate(
     {
       _id: versionId,
       ...(requireSegmented ? { segmentationStatus: 'completed' } : {}),
-      $and: [stage, ...blockedBy].map(notRunning),
+      $and: [
+        reviewId ? { $or: [notRunning(stage), { [`${stage}ReviewId`]: reviewId }] } : notRunning(stage),
+        ...blockedBy.map(notRunning),
+      ],
     },
-    { $set: { [`${stage}Status`]: 'processing', [`${stage}StartedAt`]: new Date(), ...set } },
+    {
+      $set: {
+        [`${stage}Status`]: 'processing',
+        [`${stage}StartedAt`]: new Date(),
+        ...(reviewId ? { [`${stage}ReviewId`]: reviewId } : {}),
+        ...set,
+      },
+    },
     { new: true },
   );
 }

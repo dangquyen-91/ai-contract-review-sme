@@ -9,6 +9,7 @@ import { RiskCitationModel } from '../../models/riskCitation.model';
 import { ChatMessageModel } from '../../models/chatMessage.model';
 import { ReviewModel } from '../../models/review.model';
 import { ExpertReviewModel } from '../../models/expertReview.model';
+import { ExpertChatMessageModel } from '../../models/expertChatMessage.model';
 import { ExpertActionModel } from '../../models/expertAction.model';
 import { CreateContractInput, ListContractsQuery } from '../../validations/contract.validation';
 import { logger } from '../../config/logger';
@@ -31,7 +32,6 @@ import { redactionPolicyFor } from './redactionPolicy.service';
 import { createRedactor, SensitiveDataType } from '../ai/redaction.service';
 import { DOCX_MIME, redactDocx } from './docxRedaction.service';
 import { reviewCost } from '../billing/reviewCost';
-import { ContractReviewPurchaseModel } from '../../models/contractReviewPurchase.model';
 import { PaymentModel } from '../../models/payment.model';
 import { lockSubscriptionOrganization } from '../billing/subscription.service';
 import { contractDisplayNames } from './contractDisplayNames';
@@ -63,7 +63,7 @@ export async function createContract({
 }: CreateContractParams) {
   const profile = input.type ? await resolveContractProfile(input.type) : undefined;
   if (profile) await validateContractContext(profile, input);
-  else if (input.ourParty) throw AppError.badRequest('ourParty requires a contract type');
+  else if (input.ourParty) throw AppError.badRequest('Vui lòng chọn loại hợp đồng trước khi chọn bên của bạn.');
 
   const fileHash = file ? fileHashOf(file.buffer) : undefined;
   if (fileHash && !input.allowDuplicate) {
@@ -254,7 +254,7 @@ export async function listContractVersions(orgId: string, contractId: string) {
       .lean(),
     ReviewModel.find({ contractId, orgId })
       .sort({ createdAt: -1 })
-      .select('versionId status finishedAt result.overallRiskLevel result.findingCounts')
+      .select('versionId status finishedAt result.issueCounts')
       .lean(),
   ]);
   const latestReviewByVersion = new Map<string, (typeof reviews)[number]>();
@@ -295,8 +295,7 @@ export async function listContractVersions(orgId: string, contractId: string) {
             id: String(review._id),
             status: review.status,
             finishedAt: review.finishedAt ?? null,
-            overallRiskLevel: review.result?.overallRiskLevel ?? null,
-            findingCounts: review.result?.findingCounts ?? null,
+            issueCounts: review.result?.issueCounts ?? null,
             verificationStatus: verificationByReview.get(String(review._id)) ?? null,
           }
         : null,
@@ -358,7 +357,7 @@ export async function listContracts(
       },
     },
     { $set: { latestReviewId: { $ifNull: [{ $arrayElemAt: ['$_latestReview._id', 0] }, null] }, expertVerification: { $ifNull: [{ $arrayElemAt: ['$_verification', 0] }, null] } } },
-    { $project: { _latestReview: 0, _verification: 0 } },
+    { $project: { _latestReview: 0, _verification: 0, paidReview: 0, reviewChat: 0 } },
   ];
 
   if (query.verificationStatus) {
@@ -367,31 +366,27 @@ export async function listContracts(
       : { 'expertVerification.status': query.verificationStatus } });
   }
 
-  if (query.riskLevel) {
-    pipeline.push({ $match: { 'currentVersion.overallRiskLevel': query.riskLevel } });
-  }
+  if (query.issues === 'violations') pipeline.push({ $match: { 'currentVersion.issueCounts.violations': { $gt: 0 } } });
+  if (query.issues === 'any') pipeline.push({ $match: { 'currentVersion.issueCounts.total': { $gt: 0 } } });
+  if (query.issues === 'none') pipeline.push({ $match: { 'currentVersion.issueCounts.total': 0 } });
 
-  const sortByRisk = pagination.sortBy === 'overallRiskLevel';
-  const sortStages: PipelineStage[] = sortByRisk
-    ? [
-        {
-          $addFields: {
-            _riskRank: {
-              $switch: {
-                branches: [
-                  { case: { $eq: ['$currentVersion.overallRiskLevel', 'high'] }, then: 3 },
-                  { case: { $eq: ['$currentVersion.overallRiskLevel', 'medium'] }, then: 2 },
-                  { case: { $eq: ['$currentVersion.overallRiskLevel', 'low'] }, then: 1 },
+  const sortStages: PipelineStage[] =
+    pagination.sortBy === 'issueCount'
+      ? [
+          {
+            $addFields: {
+              _issueRank: {
+                $add: [
+                  { $multiply: [{ $ifNull: ['$currentVersion.issueCounts.violations', 0] }, 1000] },
+                  { $ifNull: ['$currentVersion.issueCounts.total', 0] },
                 ],
-                default: 0,
               },
             },
           },
-        },
-        { $sort: { _riskRank: pagination.sortOrder, _id: pagination.sortOrder } },
-        { $project: { _riskRank: 0 } },
-      ]
-    : [{ $sort: { [pagination.sortBy]: pagination.sortOrder, _id: pagination.sortOrder } }];
+          { $sort: { _issueRank: pagination.sortOrder, _id: pagination.sortOrder } },
+          { $project: { _issueRank: 0 } },
+        ]
+      : [{ $sort: { [pagination.sortBy]: pagination.sortOrder, _id: pagination.sortOrder } }];
 
   const [items, totalResult] = await Promise.all([
     ContractModel.aggregate([
@@ -407,23 +402,19 @@ export async function listContracts(
 }
 
 export async function getContractById(orgId: string, id: string) {
-  const contract = await ContractModel.findOne({ _id: id, orgId });
+  const contract = await ContractModel.findOne({ _id: id, orgId }).select('+paidReview');
   if (!contract) {
-    throw AppError.notFound('Contract not found');
+    throw AppError.notFound('Không tìm thấy hợp đồng.');
   }
   const currentVersion = await getCurrentVersion(id);
-  const purchase = await ContractReviewPurchaseModel.findOne({
-    orgId,
-    contractId: id,
-    versionId: currentVersion.id,
-  }).select('status');
+  const { paidReview, ...fields } = contract.toObject();
   return contractDisplayNames({
-    ...contract.toObject(),
+    ...fields,
     currentVersion: currentVersion.toObject(),
     reviewBilling: {
       ...reviewCost(currentVersion),
       versionId: currentVersion.id,
-      purchaseStatus: purchase?.status ?? null,
+      purchaseStatus: String(paidReview?.versionId) === currentVersion.id ? paidReview!.status : null,
     },
   });
 }
@@ -435,10 +426,10 @@ async function assertContractDeletable(
 ) {
   if (
     (await PaymentModel.exists({ orgId, contractId, isOpen: true }).session(session)) ||
-    (await ContractReviewPurchaseModel.exists({
+    (await ContractModel.exists({
+      _id: contractId,
       orgId,
-      contractId,
-      status: { $in: ['available', 'reserved'] },
+      'paidReview.status': { $in: ['available', 'reserved'] },
     }).session(session))
   )
     throw AppError.conflict(
@@ -451,7 +442,7 @@ export async function deleteContract(orgId: string, id: string) {
     await lockSubscriptionOrganization(orgId, session);
     const contract = await ContractModel.findOne({ _id: id, orgId }).session(session);
     if (!contract) {
-      throw AppError.notFound('Contract not found');
+      throw AppError.notFound('Không tìm thấy hợp đồng.');
     }
 
     await assertContractDeletable(orgId, id, session);
@@ -467,6 +458,7 @@ export async function deleteContract(orgId: string, id: string) {
     await RiskFindingModel.deleteMany({ contractVersionId: { $in: versionIds } }).session(session);
     const expertReviewIds = await ExpertReviewModel.find({ contractId: id }).distinct('_id').session(session);
     await ExpertActionModel.deleteMany({ expertReviewId: { $in: expertReviewIds } }).session(session);
+    await ExpertChatMessageModel.deleteMany({ contractId: id }).session(session);
     await ExpertReviewModel.deleteMany({ contractId: id }).session(session);
     await ReviewModel.deleteMany({ contractId: id }).session(session);
     await ClauseModel.deleteMany({ contractVersionId: { $in: versionIds } }).session(session);
@@ -500,7 +492,7 @@ export async function getContractText(
 ) {
   const contract = await ContractModel.findOne({ _id: id, orgId });
   if (!contract) {
-    throw AppError.notFound('Contract not found');
+    throw AppError.notFound('Không tìm thấy hợp đồng.');
   }
   const version = await resolveVersion(id, versionId, true);
   const text = version.extractedText ?? '';
@@ -528,12 +520,12 @@ export async function getContractText(
 
 export async function getRedactedContractDocx(orgId: string, id: string, versionId?: string) {
   const contract = await ContractModel.findOne({ _id: id, orgId });
-  if (!contract) throw AppError.notFound('Contract not found');
+  if (!contract) throw AppError.notFound('Không tìm thấy hợp đồng.');
   const version = await resolveVersion(id, versionId, true);
   if (version.mimeType !== DOCX_MIME)
-    throw AppError.badRequest('Redacted file preview is supported only for DOCX');
+    throw AppError.badRequest('Chỉ tệp DOCX mới xem trước được bản đã che thông tin.');
   const file = storedFileOf(version);
-  if (!file) throw AppError.notFound('This contract has no uploaded file');
+  if (!file) throw AppError.notFound('Hợp đồng này không có tệp gốc.');
   return {
     buffer: await redactDocx(
       await downloadContractFile(file),
@@ -547,12 +539,12 @@ export async function getRedactedContractDocx(orgId: string, id: string, version
 export async function getContractFileLink(orgId: string, id: string, versionId?: string) {
   const contract = await ContractModel.findOne({ _id: id, orgId });
   if (!contract) {
-    throw AppError.notFound('Contract not found');
+    throw AppError.notFound('Không tìm thấy hợp đồng.');
   }
   const version = await resolveVersion(id, versionId);
   const file = storedFileOf(version);
   if (!file) {
-    throw AppError.notFound('This contract has no uploaded file');
+    throw AppError.notFound('Hợp đồng này không có tệp gốc.');
   }
 
   return {

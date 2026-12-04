@@ -133,7 +133,7 @@ export function useAuthForm({
         isRegister &&
         invited &&
         error.status === 409 &&
-        error.message === "Email already registered"
+        error.message === "Email này đã được đăng ký. Vui lòng đăng nhập."
       ) {
         const message =
           "Email này đã đăng ký. Vui lòng đăng nhập để nhận lời mời.";

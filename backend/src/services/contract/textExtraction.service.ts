@@ -235,18 +235,18 @@ export async function extractContractText(
     } else if (OCR_IMAGE_MIME_TYPES.has(mimeType)) {
       extracted = await extractFromImage(buffer, onProgress);
     } else {
-      return { status: 'unsupported', error: `No text extraction available for ${mimeType}` };
+      return { status: 'unsupported', error: `Chưa hỗ trợ đọc nội dung tệp ${mimeType}.` };
     }
 
     if (!extracted.text) {
       return {
         status: 'failed',
-        error: 'No readable text was found in the file',
+        error: 'Không tìm thấy nội dung đọc được trong tệp.',
         quality: extracted.quality,
       };
     }
     return { status: 'completed', text: extracted.text, quality: extracted.quality };
   } catch (err) {
-    return { status: 'failed', error: err instanceof Error ? err.message : 'Extraction failed', errorCode: err instanceof AppError ? err.code : undefined };
+    return { status: 'failed', error: err instanceof Error ? err.message : 'Không đọc được nội dung tệp.', errorCode: err instanceof AppError ? err.code : undefined };
   }
 }

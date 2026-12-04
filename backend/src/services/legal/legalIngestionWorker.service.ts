@@ -6,6 +6,7 @@ import { LegalSourceModel } from '../../models/legalSource.model';
 import { EMBEDDING_DIMENSIONS, LegalKnowledgeChunkModel } from '../../models/legalKnowledgeChunk.model';
 import { embedTexts, isLlmConfigured, rateLimitInfoOf } from '../ai/llm.service';
 import { CURRENT_EMBEDDING, embeddingInputOf, NEEDS_EMBEDDING } from './legalKnowledgeIngest.service';
+import { requestPlaybookRecheck } from '../playbook/playbookRelease.service';
 
 const LEGAL_INGESTION_QUEUE = 'legal-ingestion';
 const MAX_ATTEMPTS = 5;
@@ -117,7 +118,7 @@ async function pauseForQuota(job: Job<LegalIngestionJobData>, delayMs: number, r
 
 async function runIngestion(job: Job<LegalIngestionJobData>): Promise<void> {
   const { legalSourceId } = job.data;
-  if (!isLlmConfigured) throw new UnrecoverableError('LLM is not configured. Set GEMINI_API_KEY.');
+  if (!isLlmConfigured) throw new UnrecoverableError('Dịch vụ AI chưa được cấu hình.');
 
   const started = await LegalSourceModel.updateOne(ownedBy(job), {
     $set: { 'ingestion.status': 'running', 'ingestion.startedAt': new Date() },
@@ -190,6 +191,7 @@ async function runIngestion(job: Job<LegalIngestionJobData>): Promise<void> {
     },
     $unset: { 'ingestion.error': '', 'ingestion.resumeAt': '' },
   });
+  requestPlaybookRecheck('legal_source_ingested');
 }
 
 async function recordFailure(job: Job<LegalIngestionJobData>, err: unknown) {

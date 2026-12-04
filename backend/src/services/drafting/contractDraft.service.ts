@@ -1,4 +1,4 @@
-import { accountTemplate, accountTemplates } from './templatePolicy';
+import { publishedAccountTemplate, publishedAccountTemplates } from './managedTemplates.service';
 import { inputErrors } from './draftInputRules';
 import { migrateTemplateInput } from './draftTemplateMigration';
 import mongoose, { FilterQuery, InferSchemaType } from 'mongoose';
@@ -13,7 +13,7 @@ import { UserModel } from '../../models/user.model';
 import { ContractModel } from '../../models/contract.model';
 import { ContractVersionModel } from '../../models/contractVersion.model';
 import { AccessTokenPayload } from '../../middlewares/auth.middleware';
-import { DraftInput, updateDraftSchema } from '../../validations/contractDraft.validation';
+import { DraftImportInput, DraftInput, updateDraftSchema } from '../../validations/contractDraft.validation';
 import { ContractTemplate, getTemplate, TemplateCode } from './templates';
 import { generateDraftContent } from './generation.service';
 import { createDraftDocx } from './docx.service';
@@ -22,7 +22,9 @@ import { countDocxPages } from '../contract/documentPageCount.service';
 import { fileHashOf } from '../contract/contractVersion.service';
 import { reserveUsage, finishUsage } from '../billing/usage.service';
 import { draftingError } from './draftingErrors';
-import { buildStudioTemplate, legacyStudioDocument } from './studioTemplate';
+import { buildStudioTemplate, importedStudioDocument, legacyStudioDocument } from './studioTemplate';
+import { readUploadText } from './uploadText.service';
+import { DRAFT_IMPORT_MAX_BYTES } from '../../config/draftImport';
 import { normalizeStudioDocument, studioInput, studioText } from './studioDocument';
 import { createStudioDocx } from './studioDocx.service';
 import { validateStudioLaws } from './studioLegalSources.service';
@@ -79,7 +81,7 @@ function requireDraftApprover(actor: AccessTokenPayload) {
 
 export async function templateCatalog(actor: AccessTokenPayload) {
   const organization = await requireDraftAccess(actor);
-  return { templates: accountTemplates(actor.role === 'user').map(({ sections: _sections, ...template }) => template), organization: { name: organization.name, taxCode: organization.taxCode ?? '', address: organization.address ?? '' }, role: actor.role };
+  return { templates: (await publishedAccountTemplates(actor.role === 'user')).map(({ sections: _sections, ...template }) => template), organization: { name: organization.name, taxCode: organization.taxCode ?? '', address: organization.address ?? '' }, role: actor.role };
 }
 export async function listDrafts(actor: AccessTokenPayload, page: number) {
   await requireDraftAccess(actor);
@@ -111,25 +113,43 @@ export async function getDraft(actor: AccessTokenPayload, id: string) {
   await requireDraftAccess(actor);
   return view(await findDraft(actor, id));
 }
-export async function createDraft(actor: AccessTokenPayload, input: DraftInput) {
+export async function createDraft(actor: AccessTokenPayload, input: DraftInput, importedText?: string) {
   const organization = await requireDraftAccess(actor);
   const personal = actor.role === 'user';
-  const template = accountTemplate(input.templateCode, personal);
+  const template = await publishedAccountTemplate(input.templateCode, personal, input.templateId);
   const defaults = Object.fromEntries(template.fields.filter(field => field.defaultValue).map(field => [field.key, field.defaultValue!])) as Record<string, string>;
   const prefilled = personal
     ? input.templateCode === 'labor' ? { partnerName: organization.name } : { representative: organization.name }
     : { companyName: organization.name, companyAddress: organization.address ?? '', companyTaxCode: organization.taxCode ?? '' };
   const values = { ...defaults, ...Object.fromEntries(Object.entries(prefilled).filter(([key]) => template.fields.some(field => field.key === key))), ...input.input };
   validateInput(input.templateCode, values, input.ourParty, false, template);
-  const document = input.editorMode === 'studio' ? buildStudioTemplate(template, values, organization.name, input.ourParty) : null;
+  const document = importedText !== undefined
+    ? importedStudioDocument(importedText, template)
+    : input.editorMode === 'studio' ? buildStudioTemplate(template, values, organization.name, input.ourParty) : null;
   const draft = await ContractDraftModel.create({
-    orgId: actor.orgId ?? null, createdBy: actor.sub, title: input.title,
+    ownerType: actor.orgId ? 'organization' : 'personal', orgId: actor.orgId ?? null, createdBy: actor.sub, title: input.title,
     templateCode: input.templateCode, templateVersion: template.version, ourParty: input.ourParty,
     templateJson: JSON.stringify(template),
     inputJson: JSON.stringify(values), organizationJson: JSON.stringify({ name: organization.name, taxCode: organization.taxCode ?? '', address: organization.address ?? '' }),
     ...(document ? { documentJson: JSON.stringify(document), content: studioText(document, template) } : {}),
   });
   return view(draft);
+}
+/** Creates a studio draft from the text of an uploaded contract file. */
+export async function importDraft(actor: AccessTokenPayload, input: DraftImportInput, file?: Express.Multer.File) {
+  await requireDraftAccess(actor);
+  if (!file || file.buffer.length > DRAFT_IMPORT_MAX_BYTES)
+    throw AppError.badRequest('Vui lòng chọn tệp hợp đồng tối đa 10 MB.');
+  const { name, text } = await readUploadText(file, 60);
+  const title = (input.title?.trim() || name.replace(/\.(docx|pdf|txt)$/i, '').trim()).slice(0, 200);
+  return createDraft(actor, {
+    templateCode: input.templateCode,
+    ...(input.templateId ? { templateId: input.templateId } : {}),
+    title: title.length >= 2 ? title : 'Hợp đồng tải lên',
+    ourParty: input.ourParty,
+    input: {},
+    editorMode: 'studio',
+  }, text);
 }
 export async function updateDraft(actor: AccessTokenPayload, id: string, input: z.infer<typeof updateDraftSchema>) {
   await requireDraftAccess(actor);
@@ -177,10 +197,10 @@ export async function copyToLatestTemplate(actor: AccessTokenPayload, id: string
   const draft = await findDraft(actor, id);
   if (draft.revision !== revision) throw AppError.conflict('Bản nháp đã thay đổi. Vui lòng tải lại.');
   const code = draft.templateCode as TemplateCode;
-  const template = accountTemplate(code, actor.role === 'user');
+  const template = await publishedAccountTemplate(code, actor.role === 'user', (JSON.parse(draft.templateJson) as ContractTemplate).id);
   const oldInput = JSON.parse(draft.inputJson) as Record<string, string>;
   const input = migrateTemplateInput(template, oldInput);
-  return createDraft(actor, { templateCode: code, title: `${draft.title.slice(0, 180)} (mẫu v${template.version})`, ourParty: draft.ourParty, input, ...(draft.documentJson ? { editorMode: 'studio' as const } : {}) });
+  return createDraft(actor, { templateCode: code, templateId: template.id, title: `${draft.title.slice(0, 180)} (mẫu v${template.version})`, ourParty: draft.ourParty, input, ...(draft.documentJson ? { editorMode: 'studio' as const } : {}) });
 }
 export async function generateDraft(actor: AccessTokenPayload, id: string, revision: number) {
   await requireDraftAccess(actor);

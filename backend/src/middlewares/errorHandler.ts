@@ -36,7 +36,7 @@ export function errorHandler(err: unknown, req: Request, res: Response, _next: N
       success: false,
       error: {
         message:
-          [...new Set(err.issues.map((issue) => issue.message))].join('; ') || 'Validation failed',
+          [...new Set(err.issues.map((issue) => issue.message))].join('; ') || 'Dữ liệu không hợp lệ.',
         details: err.flatten().fieldErrors,
         formErrors: err.flatten().formErrors,
       },
@@ -63,7 +63,7 @@ export function errorHandler(err: unknown, req: Request, res: Response, _next: N
       success: false,
       error: {
         message: tooLarge
-          ? `File exceeds the ${MAX_FILE_SIZE_BYTES / (1024 * 1024)}MB limit`
+          ? `Tệp vượt quá giới hạn ${MAX_FILE_SIZE_BYTES / (1024 * 1024)} MB.`
           : err.message,
       },
     });
@@ -79,7 +79,7 @@ export function errorHandler(err: unknown, req: Request, res: Response, _next: N
   if ((err as { code?: number })?.code === 11000) {
     return res.status(409).json({
       success: false,
-      error: { message: 'Resource already exists' },
+      error: { message: 'Dữ liệu đã tồn tại trong hệ thống. Vui lòng kiểm tra lại.' },
     });
   }
 
@@ -89,7 +89,7 @@ export function errorHandler(err: unknown, req: Request, res: Response, _next: N
   return res.status(500).json({
     success: false,
     error: {
-      message: 'Internal server error',
+      message: 'Đã có lỗi xảy ra. Vui lòng thử lại sau.',
       ...(env.NODE_ENV !== 'production' && { stack: error.stack }),
     },
   });

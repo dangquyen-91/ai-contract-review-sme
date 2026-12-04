@@ -2,7 +2,7 @@ import mongoose, { ClientSession, HydratedDocument, Types } from 'mongoose';
 import { AppError } from '../../errors/AppError';
 import { ClauseModel } from '../../models/clause.model';
 import { ContractModel } from '../../models/contract.model';
-import { ContractVersionModel, RISK_LEVELS } from '../../models/contractVersion.model';
+import { ContractVersionModel } from '../../models/contractVersion.model';
 import { EXPERT_ACTIONS, ExpertActionModel } from '../../models/expertAction.model';
 import {
   ExpertReview,
@@ -18,23 +18,33 @@ import { AddFindingInput, DecideFindingInput } from '../../validations/verificat
 import { createRedactor } from '../ai/redaction.service';
 import { listReviewFindings } from '../analysis/risk.service';
 import { getCurrentVersion } from '../contract/contractVersion.service';
+import { downloadContractFile, storedFileOf } from '../contract/storage.service';
 import { redactionPolicyFor } from '../contract/redactionPolicy.service';
 import { archiveExpertWork, historicalExpertWork } from './expertWork.service';
+import { FAILED_CHECK_LABELS } from '../playbook/playbookSchema';
+import { countIssues } from '../playbook/playbook.service';
+import { hasExpertSupport } from '../billing/subscription.service';
 
-type RiskLevel = (typeof RISK_LEVELS)[number];
 type ExpertActionType = (typeof EXPERT_ACTIONS)[number];
 type FindingDoc = HydratedDocument<RiskFinding>;
 
-const SEVERITY_RANK: Record<RiskLevel, number> = { none: 0, low: 1, medium: 2, high: 3 };
+const CONTENT_FIELDS = ['checkGroup', 'title', 'problem', 'consequences', 'recommendations'] as const;
 
-const CONTENT_FIELDS = ['severity', 'riskCode', 'title', 'problem', 'consequences', 'recommendations'] as const;
+type IssueGroup = keyof typeof FAILED_CHECK_LABELS;
+
+function applyGroup(finding: FindingDoc, group: IssueGroup) {
+  finding.set('checkGroup', group);
+  finding.set('label', FAILED_CHECK_LABELS[group]);
+  finding.set('outcome', 'failed');
+  if (finding.findingType === 'referral') finding.set('findingType', finding.clauseId ? 'clause_risk' : 'missing_clause');
+}
 
 async function snapshotOf(finding: FindingDoc) {
   const clause = finding.clauseId ? await ClauseModel.findById(finding.clauseId).select('index') : null;
   return {
     findingType: finding.findingType,
-    severity: finding.severity,
-    riskCode: finding.riskCode ?? undefined,
+    checkGroup: finding.checkGroup,
+    label: finding.label,
     title: finding.title,
     problem: [...finding.problem],
     consequences: [...finding.consequences],
@@ -75,6 +85,15 @@ async function loadVerifiableReview(orgId: string, reviewId: string) {
   return review;
 }
 
+/** Expert verification is a plan benefit; the free plan does not include it. */
+async function assertExpertSupport(orgId: string) {
+  if (!(await hasExpertSupport(orgId)))
+    throw AppError.forbidden(
+      'Gói hiện tại chưa có chuyên gia hỗ trợ xác minh. Vui lòng nâng cấp gói để gửi yêu cầu.',
+      'EXPERT_PLAN_REQUIRED',
+    );
+}
+
 async function assertExpertAvailable() {
   const hasExpert = await UserModel.exists({ platformRole: 'expert', isActive: true, deletedAt: null });
   if (!hasExpert) {
@@ -82,11 +101,12 @@ async function assertExpertAvailable() {
   }
 }
 
-export async function requestVerification(orgId: string, userId: string, reviewId: string, note?: string) {
+export async function requestVerification(orgId: string, userId: string, reviewId: string, note?: string, shareOriginalFile = false) {
   const review = await loadVerifiableReview(orgId, reviewId);
+  await assertExpertSupport(orgId);
   await assertExpertAvailable();
   const now = new Date();
-  const consent = { consentedAt: now, consentedBy: userId };
+  const consent = { consentedAt: now, consentedBy: userId, shareOriginalFile };
   const existing = await ExpertReviewModel.findOne({ reviewId: review._id });
   if (existing) {
     if (existing.status !== 'returned') {
@@ -204,13 +224,16 @@ export async function decideFinding(
   if (input.verdict === 'adjusted') {
     const changed = CONTENT_FIELDS.filter((field) => input[field] !== undefined && !sameValue(input[field], before[field]));
     if (!changed.length) throw AppError.badRequest('Nội dung điều chỉnh giống với hiện tại.', 'NOTHING_TO_ADJUST');
-    for (const field of changed) finding.set(field, input[field]);
+    for (const field of changed) {
+      if (field === 'checkGroup' && input.checkGroup) applyGroup(finding, input.checkGroup);
+      else finding.set(field, input[field]);
+    }
   }
   const after = await snapshotOf(finding);
-  const originalSeverity = finding.verification?.originalSeverity ?? (addedByExpert ? undefined : before.severity);
+  const originalGroup = finding.verification?.originalGroup ?? (addedByExpert ? undefined : before.checkGroup);
   finding.set('verification', {
     verdict: addedByExpert ? 'added' : input.verdict,
-    originalSeverity,
+    originalGroup,
     reason: input.reason ?? (addedByExpert ? finding.verification?.reason : undefined),
     verifiedBy: expertId,
     verifiedAt: new Date(),
@@ -238,8 +261,9 @@ export async function addFinding(expertId: string, reviewId: string, input: AddF
     orgId: session.orgId,
     clauseId,
     findingType: clauseId ? 'clause_risk' : 'missing_clause',
-    severity: input.severity,
-    riskCode: input.riskCode,
+    checkGroup: input.checkGroup,
+    label: FAILED_CHECK_LABELS[input.checkGroup],
+    outcome: 'failed',
     title: input.title,
     problem: input.problem,
     consequences: input.consequences,
@@ -272,16 +296,12 @@ export async function removeFinding(expertId: string, reviewId: string, findingI
 
 export async function approveVerification(expertId: string, reviewId: string, decisionNote?: string) {
   const { session, review } = await loadOwnSession(expertId, reviewId);
-  const findings = await RiskFindingModel.find({ reviewId: review._id }).select('severity verification');
+  const findings = await RiskFindingModel.find({ reviewId: review._id }).select('checkGroup outcome verification');
   const pending = findings.filter((finding) => !finding.verification);
   if (pending.length) {
     throw AppError.badRequest(`Còn ${pending.length} rủi ro chưa được xử lý.`, 'VERIFICATION_INCOMPLETE');
   }
-  let overallRiskLevel: RiskLevel = 'none';
-  for (const finding of findings) {
-    if (finding.verification?.verdict === 'rejected') continue;
-    if (SEVERITY_RANK[finding.severity] > SEVERITY_RANK[overallRiskLevel]) overallRiskLevel = finding.severity;
-  }
+  const issueCounts = countIssues(findings.filter((finding) => finding.verification?.verdict !== 'rejected'));
   const workspace = await getExpertWorkspace(expertId, reviewId);
   return mongoose.connection.transaction(async (dbSession) => {
     const approved = await ExpertReviewModel.findOneAndUpdate(
@@ -290,7 +310,7 @@ export async function approveVerification(expertId: string, reviewId: string, de
       { new: true, session: dbSession },
     );
     if (!approved) throw AppError.conflict('Yêu cầu xác minh vừa thay đổi. Vui lòng tải lại.', 'VERIFICATION_NOT_OPEN');
-    await ContractVersionModel.updateOne({ _id: review.versionId }, { $set: { overallRiskLevel } }, { session: dbSession });
+    await ContractVersionModel.updateOne({ _id: review.versionId }, { $set: { issueCounts } }, { session: dbSession });
     await archiveExpertWork(approved, workspace, dbSession);
     return approved;
   });
@@ -337,9 +357,9 @@ export async function listVerificationQueue(
     .sort({ requestedAt: 1 })
     .limit(100)
     .populate('requestedBy', 'name')
-    .populate<{ contractId: { _id: Types.ObjectId; title: string; type?: string; overallRiskLevel?: string } | null }>(
+    .populate<{ contractId: { _id: Types.ObjectId; title: string; type?: string } | null }>(
       'contractId',
-      'title type overallRiskLevel',
+      'title type',
     );
   return Promise.all(
     sessions.map(async (session) => {
@@ -446,4 +466,35 @@ export async function getExpertWorkspace(expertId: string, reviewId: string, att
       };
     }),
   };
+}
+
+export async function shareVerificationOriginal(orgId: string, userId: string, reviewId: string, attempt: number) {
+  const updated = await ExpertReviewModel.updateOne({
+    orgId, requestedBy: userId, reviewId, attempt, status: { $in: OPEN_EXPERT_REVIEW_STATUSES },
+  }, { $set: { shareOriginalFile: true } });
+  if (!updated.matchedCount) throw AppError.notFound('Không thể chia sẻ file gốc cho yêu cầu xác minh này.');
+}
+
+async function resolveSharedExpertVersion(expertId: string, reviewId: string, attempt: number, withText = false) {
+  const request = await ExpertReviewModel.findOne({ reviewId, expertId, attempt, status: 'in_progress', shareOriginalFile: true });
+  if (!request) throw AppError.notFound('Bản đầy đủ chưa được chia sẻ cho lần xác minh này.');
+
+  const review = await ReviewModel.findOne({ _id: reviewId, contractId: request.contractId, orgId: request.orgId }).select('versionId');
+  const query = review && ContractVersionModel.findOne({ _id: review.versionId, contractId: request.contractId });
+  if (withText) query?.select('+extractedText');
+  const version = await query;
+  if (!version) throw AppError.notFound('Không tìm thấy phiên bản hợp đồng đã rà soát.');
+  return version;
+}
+
+export async function getExpertFullText(expertId: string, reviewId: string, attempt: number) {
+  const version = await resolveSharedExpertVersion(expertId, reviewId, attempt, true);
+  return { text: version.extractedText ?? '' };
+}
+
+export async function getExpertOriginalFile(expertId: string, reviewId: string, attempt: number) {
+  const version = await resolveSharedExpertVersion(expertId, reviewId, attempt);
+  const file = storedFileOf(version);
+  if (!file) throw AppError.notFound('Không tìm thấy file gốc của phiên bản đã rà soát.');
+  return { buffer: await downloadContractFile(file), mimeType: version.mimeType, fileName: version.fileName };
 }

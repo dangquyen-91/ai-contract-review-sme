@@ -20,9 +20,9 @@ type InsightConfig = {
   actions: Action[];
 };
 const reviewSeries = [
-  { key: "uploads", label: "Hợp đồng tải lên", color: "#2563eb" },
-  { key: "completed", label: "Rà soát thành công", color: "#059669" },
-  { key: "failed", label: "Rà soát thất bại", color: "#be123c" },
+  { key: "uploads", label: "Hợp đồng tải lên", color: "#2a78d6" },
+  { key: "completed", label: "Rà soát thành công", color: "#1baf7a" },
+  { key: "failed", label: "Rà soát thất bại", color: "#eb6834" },
 ];
 const contractLabels = {
   uploaded: "Đã tải lên",
@@ -66,6 +66,7 @@ export const dashboardInsightConfig: Record<DashboardRole, InsightConfig> = {
       { key: "completed", label: "Rà soát thành công" },
       { key: "successRate", label: "Tỷ lệ thành công", format: "percent" },
       { key: "receivedAmount", label: "Thanh toán đã nhận", format: "money" },
+      { key: "paidOrders", label: "Giao dịch thành công" },
       {
         key: "averageDurationMs",
         label: "Thời gian xử lý AI",
@@ -78,12 +79,13 @@ export const dashboardInsightConfig: Record<DashboardRole, InsightConfig> = {
       "Tối đa 10 không gian, theo lượt rà soát thành công + thất bại trong kỳ.",
     labels: {},
     actions: [
-      { key: "queued", label: "Tác vụ AI đang chờ", href: "/admin/reports" },
-      { key: "running", label: "Tác vụ AI đang chạy", href: "/admin/reports" },
+      { key: "stuck", label: "Tác vụ AI có thể bị treo", href: "/admin/ai-jobs?status=stuck" },
+      { key: "queued", label: "Tác vụ AI đang chờ", href: "/admin/ai-jobs?status=queued" },
+      { key: "running", label: "Tác vụ AI đang chạy", href: "/admin/ai-jobs?status=running" },
       {
         key: "unfulfilled",
         label: "Thanh toán chờ hoàn tất kích hoạt",
-        href: "/admin/reports",
+        href: "/admin/audit-log?group=payment",
       },
     ],
   },
@@ -93,19 +95,17 @@ export const dashboardInsightConfig: Record<DashboardRole, InsightConfig> = {
     metrics: [
       { key: "uploads", label: "Hợp đồng tải lên" },
       { key: "completed", label: "Rà soát thành công" },
-      { key: "highRisk", label: "Hợp đồng rủi ro cao" },
+      { key: "withViolations", label: "Hợp đồng có vi phạm" },
       { key: "successRate", label: "Tỷ lệ thành công", format: "percent" },
     ],
     series: reviewSeries,
-    distributionTitle: "Phân bố rủi ro trong kỳ",
+    distributionTitle: "Kết quả rà soát trong kỳ",
     distributionNote:
-      "Mỗi hợp đồng lấy kết quả thành công mới nhất trong kỳ; thiếu kết quả được ghi riêng.",
+      "Mỗi hợp đồng lấy kết quả thành công mới nhất trong kỳ có dữ liệu phân loại vấn đề.",
     labels: {
-      high: "Rủi ro cao",
-      medium: "Trung bình",
-      low: "Rủi ro thấp",
-      none: "Không phát hiện rủi ro",
-      unknown: "Thiếu kết quả",
+      withViolations: "Có vi phạm",
+      withIssues: "Có vấn đề khác",
+      noIssues: "Không phát hiện vấn đề",
     },
     actions: [
       {
@@ -143,8 +143,8 @@ export const dashboardInsightConfig: Record<DashboardRole, InsightConfig> = {
       },
     ],
     series: [
-      { key: "approved", label: "Đã duyệt", color: "#2563eb" },
-      { key: "returned", label: "Đã trả lại", color: "#b45309" },
+      { key: "approved", label: "Đã duyệt", color: "#2a78d6" },
+      { key: "returned", label: "Đã trả lại", color: "#eb6834" },
     ],
     trendNote:
       "Kết quả những lần xác minh của bạn, theo ngày kết thúc; kỳ dài được gộp theo tháng.",
@@ -167,14 +167,16 @@ export const dashboardInsightConfig: Record<DashboardRole, InsightConfig> = {
   },
   manager: {
     title: "Tổng quan quản lý",
-    description: "Theo dõi tổ chức và tình trạng kho pháp lý của LawScan.",
+    description: "Theo dõi tổ chức, giao dịch và tình trạng kho pháp lý của LawScan.",
     metrics: [
       { key: "organizations", label: "Tổ chức", current: true },
+      { key: "paidAmount", label: "Thanh toán đã nhận", format: "money" },
+      { key: "paidOrders", label: "Giao dịch thành công" },
       { key: "legalSources", label: "Nguồn pháp lý", current: true },
       { key: "inForce", label: "Nguồn đang hiệu lực", current: true },
       { key: "updated", label: "Nguồn có cập nhật trong kỳ" },
     ],
-    series: [{ key: "updated", label: "Nguồn có cập nhật", color: "#2563eb" }],
+    series: [{ key: "updated", label: "Nguồn có cập nhật", color: "#2a78d6" }],
     trendNote:
       "Số nguồn có lần cập nhật gần nhất trong từng nhóm thời gian; kỳ dài được gộp theo tháng.",
     distributionTitle: "Hiệu lực nguồn pháp lý hiện tại",
@@ -187,6 +189,11 @@ export const dashboardInsightConfig: Record<DashboardRole, InsightConfig> = {
       not_yet_effective: "Chưa hiệu lực",
     },
     actions: [
+      {
+        key: "unfulfilled",
+        label: "Thanh toán chờ kích hoạt",
+        href: "/management/payments?status=activating",
+      },
       {
         key: "ingestionFailed",
         label: "Nguồn nạp dữ liệu thất bại",

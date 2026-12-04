@@ -16,8 +16,10 @@ import { startBackgroundWorkers, stopBackgroundWork } from './services/workers.s
 import { OrganizationInvitationModel } from './models/organizationInvitation.model';
 import { initializeSubscriptionModels } from './models/subscription.model';
 import { seedPlans } from './services/billing/subscription.service';
+import { seedTopUpPacks } from './services/billing/topUp.service';
 import { PaymentModel } from './models/payment.model';
 import { MembershipModel } from './models/membership.model';
+import { checkPlaybooksOnStartup, seedPlaybookRelease } from './services/playbook/playbookRelease.service';
 
 async function bootstrap() {
   await connectDB();
@@ -27,12 +29,15 @@ async function bootstrap() {
   await MembershipModel.init();
   await initializeSubscriptionModels();
   await seedPlans();
+  await seedTopUpPacks();
   await seedDefaultRoles();
   await seedDefaultClauseTaxonomy();
   await seedDefaultContractProfiles();
   await ensureLegalVectorIndex();
   await ensureLegalTextIndex();
   await reconcileLegalEmbeddingModel();
+  await seedPlaybookRelease();
+  await checkPlaybooksOnStartup();
 
   if (env.START_WORKERS) {
     startBackgroundWorkers();

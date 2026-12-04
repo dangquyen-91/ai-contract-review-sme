@@ -14,6 +14,9 @@ import {
   approveVerificationHandler,
   decideFindingHandler,
   getExpertWorkspaceHandler,
+  getExpertOriginalFileHandler,
+  getExpertFullTextHandler,
+  shareVerificationOriginalHandler,
   getVerificationHandler,
   listVerificationQueueHandler,
   listExpertWorkHandler,
@@ -24,6 +27,8 @@ import {
 } from '../controllers/verification.controller';
 import { reviewIdParamSchema } from '../validations/review.validation';
 import { analysisFocusBodySchema } from '../validations/contract.validation';
+import { listExpertMessagesHandler, sendExpertMessageHandler } from '../controllers/expertChat.controller';
+import { expertChatQuerySchema, sendExpertMessageSchema } from '../validations/expertChat.validation';
 import {
   addFindingBodySchema,
   approveVerificationBodySchema,
@@ -34,11 +39,27 @@ import {
   verificationQueueQuerySchema,
   expertWorkQuerySchema,
   expertWorkspaceQuerySchema,
+  expertOriginalFileQuerySchema,
+  shareVerificationOriginalBodySchema,
 } from '../validations/verification.validation';
 
 const router = Router();
 
 router.use(requireAuth);
+
+router.get(
+  '/:reviewId/verification/messages',
+  requireRole('owner', 'staff', 'user', 'expert'),
+  validate({ params: reviewIdParamSchema, query: expertChatQuerySchema }),
+  listExpertMessagesHandler,
+);
+
+router.post(
+  '/:reviewId/verification/messages',
+  requireRole('owner', 'staff', 'user', 'expert'),
+  validate({ params: reviewIdParamSchema, body: sendExpertMessageSchema }),
+  sendExpertMessageHandler,
+);
 
 router.get('/my-verifications', requireRole('expert'), validate({ query: expertWorkQuerySchema }), listExpertWorkHandler);
 
@@ -80,6 +101,27 @@ router.get(
   requireRole('expert'),
   validate({ params: reviewIdParamSchema, query: expertWorkspaceQuerySchema }),
   getExpertWorkspaceHandler,
+);
+
+router.get(
+  '/:reviewId/verification/original-file',
+  requireRole('expert'),
+  validate({ params: reviewIdParamSchema, query: expertOriginalFileQuerySchema }),
+  getExpertOriginalFileHandler,
+);
+
+router.get(
+  '/:reviewId/verification/full-text',
+  requireRole('expert'),
+  validate({ params: reviewIdParamSchema, query: expertOriginalFileQuerySchema }),
+  getExpertFullTextHandler,
+);
+
+router.post(
+  '/:reviewId/verification/share-original',
+  requireRole('owner', 'staff', 'user'),
+  validate({ params: reviewIdParamSchema, body: shareVerificationOriginalBodySchema }),
+  shareVerificationOriginalHandler,
 );
 
 router.post(

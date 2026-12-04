@@ -16,6 +16,10 @@ Lệnh dùng DB trong `backend/.env`, seed catalog vai trò qua service có sẵ
 | Expert | `expert@demo.lawscan.test` |
 | Manager | `manager@demo.lawscan.test` |
 | User | `user@demo.lawscan.test` |
+| User (luồng tổ chức) | `founder@demo.lawscan.test`, `invitee@demo.lawscan.test` |
+| User (tập dượt) | `founder2@demo.lawscan.test`, `invitee2@demo.lawscan.test` |
+
+Bốn tài khoản luồng tổ chức bắt đầu là tài khoản cá nhân, rồi tạo hoặc tham gia tổ chức ngay trong app (xem [demo/kich-ban-demo.md](demo/kich-ban-demo.md)). Chạy lại seed không kiểm tra và không thay đổi membership của các tài khoản này.
 
 Mật khẩu được sinh ngẫu nhiên khi chạy và chỉ in cho tài khoản mới tạo. Có thể truyền `DEMO_SEED_PASSWORD` qua biến môi trường để dùng mật khẩu tự chọn theo chính sách hiện tại. Không lưu mật khẩu thật vào source hoặc tài liệu.
 

@@ -49,7 +49,7 @@ import { isLlmConfigured } from '../ai/llm.service';
 import { logger } from '../../config/logger';
 import { ContractProfileModel } from '../../models/contractProfile.model';
 import { isCatalogLegalSourceCode, LEGAL_SOURCE_CATALOG, LegalSourceCode } from './legalSourceCatalog.data';
-import { LEGAL_RULES } from './legalRules.data';
+import { getActivePlaybook, requestPlaybookRecheck } from '../playbook/playbookRelease.service';
 import { fileHashOf } from '../contract/contractVersion.service';
 import {
   createFileDownloadLink,
@@ -70,11 +70,11 @@ export interface LegalFile {
 export async function analyzeLegalFile(file: LegalFile, expectedArticleCount?: number): Promise<AnalyzedLegalText> {
   const extracted = await extractLegalText(file.buffer, file.mimeType);
   if (!extracted.text.trim()) {
-    throw AppError.badRequest('No text could be extracted from the uploaded file');
+    throw AppError.badRequest('Không đọc được nội dung từ tệp đã tải lên.');
   }
   const analyzed = analyzeLegalText(extracted, expectedArticleCount);
   if (analyzed.chunks.length === 0) {
-    throw AppError.badRequest('The uploaded file contains no usable legal text');
+    throw AppError.badRequest('Tệp đã tải lên không có nội dung văn bản pháp luật.');
   }
   return analyzed;
 }
@@ -100,7 +100,7 @@ export async function crossCheckOf(
 }
 
 export function assertLlmConfigured() {
-  if (!isLlmConfigured) throw AppError.badRequest('LLM is not configured. Set GEMINI_API_KEY.');
+  if (!isLlmConfigured) throw AppError.badRequest('Dịch vụ AI chưa được cấu hình.');
 }
 
 export async function previewLegalSource(file: LegalFile, input: PreviewNewLegalSourceInput, referenceFile?: LegalFile) {
@@ -119,7 +119,7 @@ export async function previewLegalSource(file: LegalFile, input: PreviewNewLegal
     checks: {
       origin: checkOrigin(input.origin, input.gazette),
       documentNumber: numberCheck,
-      anchors: checkAnchors(input.code, chunks),
+      anchors: await checkAnchors(input.code, chunks),
       crossCheck,
     },
     chunks: chunks.map((c) => ({
@@ -147,7 +147,7 @@ export async function assertFileNotStored(fileHash: string, exceptLegalSourceId?
   }).select('code title');
   if (!existing) return;
   throw AppError.conflict(
-    `This file was already uploaded to the legal source "${existing.title}"`,
+    `Tệp này đã được tải lên cho văn bản "${existing.title}".`,
     'DUPLICATE_LEGAL_FILE',
     { legalSourceId: existing.id, code: existing.code, title: existing.title },
   );
@@ -388,7 +388,7 @@ interface CreateLegalSourceParams {
   actor: LegalActor;
 }
 
-const duplicateCode = (code: string) => AppError.conflict(`A legal source with code "${code}" already exists`);
+const duplicateCode = (code: string) => AppError.conflict(`Văn bản pháp luật có mã "${code}" đã tồn tại.`);
 
 export async function createLegalSource({ input, file, referenceFile, actor }: CreateLegalSourceParams) {
   const { expectedArticleCount, documentNumber, referenceOrigin, acknowledgeDifferences, ...metadata } = input;
@@ -398,7 +398,7 @@ export async function createLegalSource({ input, file, referenceFile, actor }: C
   const analyzed = await analyzeLegalFile(file, expectedArticleCount);
   const numberCheck = checkDocumentNumber(documentNumber, analyzed.documentNumber, metadata.textKind);
   assertDocumentNumber(numberCheck);
-  assertAnchors(checkAnchors(metadata.code, analyzed.chunks));
+  assertAnchors(await checkAnchors(metadata.code, analyzed.chunks));
   const crossCheck = await crossCheckOf(metadata.origin, analyzed.articleTexts, file, referenceFile, referenceOrigin);
   assertCrossReference(crossCheck, acknowledgeDifferences);
   const notes = [...documentNumberWarnings(numberCheck), ...crossCheckWarnings(crossCheck)];
@@ -493,7 +493,7 @@ export async function appendLegalSourcePart(
 ) {
   assertLlmConfigured();
   const source = await LegalSourceModel.findById(id);
-  if (!source) throw AppError.notFound('Legal source not found');
+  if (!source) throw AppError.notFound('Không tìm thấy văn bản pháp luật.');
   const analyzed = await analyzeLegalFile(file);
   const numberCheck = checkDocumentNumber(source.documentNumber, analyzed.documentNumber, source.textKind);
   assertDocumentNumber(numberCheck);
@@ -509,9 +509,9 @@ export async function appendLegalSourcePart(
     ...new Set(analyzed.chunks.filter((c) => c.articleKey && existingKeys.has(c.articleKey)).map((c) => c.articleKey!)),
   ];
   if (fresh.length === 0) {
-    throw AppError.conflict('Every article in this file is already part of the legal source');
+    throw AppError.conflict('Mọi điều trong tệp này đã có trong văn bản pháp luật.');
   }
-  assertAnchors(checkAnchors(source.code, fresh));
+  assertAnchors(await checkAnchors(source.code, fresh));
   const freshKeys = new Set(fresh.map((chunk) => chunk.articleKey ?? ''));
   const crossCheck = await crossCheckOf(
     source.origin,
@@ -540,7 +540,7 @@ export async function appendLegalSourcePart(
   } catch (err) {
     await discardLegalFiles(storedFiles);
     if ((err as { code?: number }).code === 11000) {
-      throw AppError.conflict('Another part of this legal source is being uploaded; try again');
+      throw AppError.conflict('Một phần khác của văn bản đang được tải lên. Vui lòng thử lại sau.');
     }
     throw err;
   }
@@ -592,7 +592,7 @@ export async function appendLegalSourcePart(
 export async function resumeLegalIngestion(id: string, actor: LegalActor) {
   assertLlmConfigured();
   const source = await LegalSourceModel.findById(id);
-  if (!source) throw AppError.notFound('Legal source not found');
+  if (!source) throw AppError.notFound('Không tìm thấy văn bản pháp luật.');
 
   const pending = await LegalKnowledgeChunkModel.countDocuments({ legalSourceId: source._id, ...NEEDS_EMBEDDING });
   if (pending === 0) {
@@ -606,12 +606,12 @@ export async function resumeLegalIngestion(id: string, actor: LegalActor) {
         },
       );
     }
-    throw AppError.conflict('Every chunk of this legal source is already embedded');
+    throw AppError.conflict('Văn bản pháp luật này đã được xử lý xong.');
   }
 
   const status = source.ingestion?.status;
   if ((status === 'queued' || status === 'running') && (await isLegalIngestionJobAlive(source.ingestion?.jobId))) {
-    throw AppError.conflict('This legal source is already being embedded');
+    throw AppError.conflict('Văn bản pháp luật đang được xử lý.');
   }
   if (!source.ingestion) {
     const total = await LegalKnowledgeChunkModel.countDocuments({ legalSourceId: source._id });
@@ -666,7 +666,7 @@ export async function listLegalSources() {
 export async function getLegalSource(id: string) {
   const source = await LegalSourceModel.findById(id);
   if (!source) {
-    throw AppError.notFound('Legal source not found');
+    throw AppError.notFound('Không tìm thấy văn bản pháp luật.');
   }
   const [chunkCount, outdatedEmbeddingCount, actors] = await Promise.all([
     LegalKnowledgeChunkModel.countDocuments({ legalSourceId: source._id }),
@@ -684,13 +684,13 @@ export async function getLegalSource(id: string) {
 
 export async function getLegalSourcePartFile(id: string, partIndex: number, previous = false, reference = false) {
   const source = await LegalSourceModel.findById(id).select('parts previousParts');
-  if (!source) throw AppError.notFound('Legal source not found');
+  if (!source) throw AppError.notFound('Không tìm thấy văn bản pháp luật.');
   const part = previous ? source.previousParts[partIndex] : source.parts[partIndex];
-  if (!part) throw AppError.notFound('Legal source part not found');
+  if (!part) throw AppError.notFound('Không tìm thấy phần văn bản pháp luật.');
   if (reference) {
     const storedReference = storedReferenceOf(part.crossCheck);
     if (!storedReference) {
-      throw AppError.notFound('This part was not compared with a reference file', 'LEGAL_REFERENCE_FILE_NOT_STORED');
+      throw AppError.notFound('Phần này chưa được so sánh với tệp tham chiếu.', 'LEGAL_REFERENCE_FILE_NOT_STORED');
     }
     return {
       ...createFileDownloadLink(storedReference),
@@ -702,7 +702,7 @@ export async function getLegalSourcePartFile(id: string, partIndex: number, prev
   const stored = storedFileOf(part);
   if (!stored) {
     throw AppError.notFound(
-      'This part was uploaded before original files were kept; upload it again to store the file',
+      'Phần này được tải lên trước khi hệ thống lưu tệp gốc. Vui lòng tải lại để lưu tệp.',
       'LEGAL_FILE_NOT_STORED',
     );
   }
@@ -716,9 +716,10 @@ export async function getLegalSourcePartFile(id: string, partIndex: number, prev
 
 export async function listLegalSourceCatalog() {
   const codes = Object.keys(LEGAL_SOURCE_CATALOG) as LegalSourceCode[];
-  const [sources, profiles] = await Promise.all([
+  const [sources, profiles, playbook] = await Promise.all([
     LegalSourceModel.find({ code: { $in: codes } }).select('code title status ingestion.status'),
     ContractProfileModel.find({ legalSourceCodes: { $in: codes } }).select('code name legalSourceCodes'),
+    getActivePlaybook(),
   ]);
 
   return codes.map((code) => {
@@ -729,7 +730,7 @@ export async function listLegalSourceCatalog() {
       usedByProfiles: profiles
         .filter((p) => p.legalSourceCodes.includes(code))
         .map((p) => ({ code: p.code, name: p.name })),
-      ruleCodes: LEGAL_RULES.filter((r) => r.citations.some((c) => c.sourceCode === code)).map((r) => r.code),
+      checkCodes: playbook.checkCodesCitingSource(code),
       legalSource: source
         ? { _id: source.id, title: source.title, status: source.status, ingestionStatus: source.ingestion?.status ?? null }
         : null,
@@ -739,13 +740,13 @@ export async function listLegalSourceCatalog() {
 
 export async function updateLegalSource(id: string, actor: LegalActor, input: UpdateLegalSourceInput) {
   const source = await LegalSourceModel.findById(id);
-  if (!source) throw AppError.notFound('Legal source not found');
+  if (!source) throw AppError.notFound('Không tìm thấy văn bản pháp luật.');
   const { expectedArticleCount, ...fields } = input;
 
   const effectiveDate = fields.effectiveDate === undefined ? source.effectiveDate : fields.effectiveDate;
   const expiryDate = fields.expiryDate === undefined ? source.expiryDate : fields.expiryDate;
   if (effectiveDate && expiryDate && expiryDate <= effectiveDate) {
-    throw AppError.badRequest('expiryDate must be after effectiveDate');
+    throw AppError.badRequest('Ngày hết hiệu lực phải sau ngày có hiệu lực.');
   }
   const textKind = fields.textKind === undefined ? source.textKind : fields.textKind;
   const consolidatedThrough =
@@ -793,6 +794,7 @@ export async function updateLegalSource(id: string, actor: LegalActor, input: Up
       actor,
       details: { changes },
     });
+    requestPlaybookRecheck('legal_source_updated');
   }
   return getLegalSource(source.id);
 }
@@ -800,7 +802,7 @@ export async function updateLegalSource(id: string, actor: LegalActor, input: Up
 export async function deleteLegalSource(id: string, actor: LegalActor) {
   const source = await LegalSourceModel.findById(id);
   if (!source) {
-    throw AppError.notFound('Legal source not found');
+    throw AppError.notFound('Không tìm thấy văn bản pháp luật.');
   }
   const chunkCount = await LegalKnowledgeChunkModel.countDocuments({ legalSourceId: source._id });
   await LegalSourceModel.deleteOne({ _id: id });
@@ -818,4 +820,5 @@ export async function deleteLegalSource(id: string, actor: LegalActor) {
       files: [...source.parts, ...source.previousParts].map((part) => ({ fileName: part.fileName, fileHash: part.fileHash })),
     },
   });
+  requestPlaybookRecheck('legal_source_deleted');
 }

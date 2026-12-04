@@ -3,7 +3,9 @@
 import { useId, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { ArrowUpRight, RefreshCw } from "lucide-react";
+import { ArrowUpRight, RefreshCw, CalendarDays } from "lucide-react";
+import { ReportPageHeader } from "@/components/reports/report-page-header";
+import styles from "@/components/reports/reports.module.css";
 import { ReportExportActions } from "@/components/reports/report-export-actions";
 import { Button } from "@/components/ui/button";
 import { dashboardInsightConfig } from "@/config/dashboard-insights";
@@ -25,6 +27,8 @@ const InsightCharts = dynamic(
   { ssr: false, loading: () => <ChartLoading panels={2} /> },
 );
 
+const SPARSE_ACTIVITY = 5;
+
 export function RoleInsights({
   role,
   scopeId,
@@ -37,13 +41,35 @@ export function RoleInsights({
   reportPage?: boolean;
 }) {
   const [period, setPeriod] = useState<InsightPeriod>("month");
-  const query = useDashboardInsights(role, period, scopeId);
+  // Staff can narrow their report from the whole organization to their own work.
+  const canNarrow = role === "staff" && reportPage;
+  const [mine, setMine] = useState(false);
+  const query = useDashboardInsights(role, period, scopeId, canNarrow && mine);
   const config = dashboardInsightConfig[role];
   const reportConfig = roleReportConfig[role];
-  const title = reportPage ? reportConfig.title : config.title;
+  const title =
+    canNarrow && mine ? "Báo cáo công việc của tôi" : reportPage ? reportConfig.title : config.title;
+  const description =
+    canNarrow && mine
+      ? "Hợp đồng bạn tải lên, lượt rà soát và xác minh bạn yêu cầu, và lượt AI bạn đã dùng trong tổ chức."
+      : reportPage
+        ? reportConfig.description
+        : config.description;
   const inputId = useId();
   const data = query.data;
   const ready = !!data && !query.isError;
+  // A handful of events makes a misleading trend chart (isolated spikes, empty axes);
+  // below this much activity in the period, show the counts instead.
+  const activity = (data?.trend ?? []).reduce(
+    (total, row) =>
+      total +
+      config.series.reduce((sum, series) => {
+        const value = row[series.key];
+        return sum + (typeof value === "number" ? value : 0);
+      }, 0),
+    0,
+  );
+  const sparse = activity < SPARSE_ACTIVITY;
   const Title = heading ? "h1" : "h2";
 
   function download() {
@@ -53,44 +79,81 @@ export function RoleInsights({
     );
     const link = document.createElement("a");
     link.href = url;
-    link.download = `lawscan-${role}-${data.period.startDate}-${data.period.endDate}.csv`;
+    link.download = `lawscan-${role}${data.scope.mine ? "-cua-toi" : ""}-${data.period.startDate}-${data.period.endDate}.csv`;
     link.click();
     URL.revokeObjectURL(url);
   }
 
   return (
-    <section className="grid min-w-0 gap-5" aria-label={title}>
-      <header className="flex flex-wrap items-end justify-between gap-5">
-        <div className="max-w-2xl">
-          {heading && (
-            <p className="mb-2 text-xs font-semibold tracking-wide text-primary">
-              LawScan · {reportPage ? "Báo cáo" : "Tổng quan"}
+    <section
+      className={reportPage ? styles.page : "grid min-w-0 gap-5"}
+      aria-label={title}
+    >
+      {reportPage ? (
+        <ReportPageHeader
+          title={title}
+          description={description}
+          scope={
+            role === "manager"
+              ? "Kho pháp lý & tổ chức"
+              : role === "expert"
+                ? "Không gian chuyên gia"
+                : canNarrow
+                  ? mine
+                    ? "Đang xem: công việc của bạn"
+                    : "Đang xem: toàn bộ tổ chức"
+                  : "Không gian tổ chức"
+          }
+        />
+      ) : (
+        <header className="flex flex-wrap items-end justify-between gap-5">
+          <div className="max-w-2xl">
+            {heading && (
+              <p className="mb-2 text-xs font-semibold tracking-wide text-primary">
+                LawScan · {reportPage ? "Báo cáo" : "Tổng quan"}
+              </p>
+            )}
+            <Title
+              className={
+                heading
+                  ? "text-balance text-3xl font-semibold leading-tight tracking-tight sm:text-4xl"
+                  : "text-xl font-semibold tracking-tight"
+              }
+            >
+              {title}
+            </Title>
+            <p className="mt-2 text-sm leading-6 text-muted-foreground">
+              {description}
             </p>
+          </div>
+          {!reportPage && permissions.reports(role) && (
+            <Button asChild variant="outline">
+              <Link href={reportConfig.href}>
+                Báo cáo chi tiết <ArrowUpRight className="size-4" />
+              </Link>
+            </Button>
           )}
-          <Title
-            className={
-              heading
-                ? "text-balance text-3xl font-semibold leading-tight tracking-tight sm:text-4xl"
-                : "text-xl font-semibold tracking-tight"
-            }
-          >
-            {title}
-          </Title>
-          <p className="mt-2 text-sm leading-6 text-muted-foreground">
-            {reportPage ? reportConfig.description : config.description}
-          </p>
-        </div>
-        {!reportPage && permissions.reports(role) && (
-          <Button asChild variant="outline">
-            <Link href={reportConfig.href}>
-              Báo cáo chi tiết <ArrowUpRight className="size-4" />
-            </Link>
-          </Button>
-        )}
-      </header>
-      <div className="flex flex-wrap items-end justify-between gap-3 rounded-xl bg-muted/40 p-3 sm:px-4">
+        </header>
+      )}
+      <div
+        className={
+          reportPage
+            ? `${styles.panel} ${styles.filters} flex flex-wrap items-center justify-between gap-4`
+            : "flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#e4e8ef] bg-white p-3 sm:px-4"
+        }
+      >
         <div className="flex flex-wrap items-center gap-3">
-          <label htmlFor={inputId} className="text-xs font-medium">
+          <label
+            htmlFor={inputId}
+            className="flex items-center gap-2 text-xs font-medium"
+          >
+            {reportPage && (
+              <CalendarDays
+                size={16}
+                aria-hidden="true"
+                className="text-blue-600"
+              />
+            )}
             Kỳ thống kê
           </label>
           <select
@@ -108,6 +171,31 @@ export function RoleInsights({
             <span className="text-xs text-muted-foreground">
               {data.period.startDate} → {data.period.endDate}
             </span>
+          )}
+          {canNarrow && (
+            <div
+              role="radiogroup"
+              aria-label="Phạm vi báo cáo"
+              className="inline-flex rounded-lg bg-muted p-1"
+            >
+              {([
+                [false, "Toàn tổ chức"],
+                [true, "Của tôi"],
+              ] as const).map(([value, label]) => (
+                <button
+                  key={label}
+                  type="button"
+                  role="radio"
+                  aria-checked={mine === value}
+                  onClick={() => setMine(value)}
+                  className={`min-h-8 rounded-md px-3 text-xs font-medium transition-colors ${
+                    mine === value ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
           )}
         </div>
         <div className="flex flex-wrap gap-2">
@@ -155,19 +243,38 @@ export function RoleInsights({
         </div>
       ) : (
         <>
-          <p role="status" className="text-xs leading-5 text-muted-foreground">
-            {query.isFetching ? "Đang cập nhật… " : ""}Cập nhật{" "}
-            {new Date(data.computedAt).toLocaleString("vi-VN", {
-              timeZone: data.timezone,
-            })}{" "}
-            · Giờ Việt Nam.
-            {data.period.partial ? " Kỳ chưa kết thúc." : ""} Chỉ số “Hiện tại”
-            không thay đổi theo bộ lọc kỳ.
-          </p>
-          <InsightMetrics data={data} />
+          <div
+            role="status"
+            className={
+              reportPage
+                ? styles.period
+                : "text-xs leading-5 text-muted-foreground"
+            }
+          >
+            <p>
+              {query.isFetching ? "Đang cập nhật… " : ""}Cập nhật{" "}
+              {new Date(data.computedAt).toLocaleString("vi-VN", {
+                timeZone: data.timezone,
+              })}{" "}
+              · Giờ Việt Nam.
+              {data.period.partial ? " Kỳ chưa kết thúc." : ""} Chỉ số “Hiện
+              tại” không thay đổi theo bộ lọc kỳ.
+            </p>
+          </div>
+          {reportPage && (
+            <div className={styles.sectionTitle}>
+              <h2>Tổng quan trong kỳ</h2>
+              <p>Chỉ số hoạt động & tình trạng công việc</p>
+            </div>
+          )}
+          <InsightMetrics data={data} reportPage={reportPage} />
           {(role === "staff" || role === "user") && (
             <section
-              className="rounded-xl bg-muted/40 px-5 py-4"
+              className={
+                reportPage
+                  ? `${styles.panel} p-5`
+                  : "rounded-xl bg-muted/40 px-5 py-4"
+              }
               aria-label="Lượt AI đã dùng trong kỳ"
             >
               <h3 className="text-sm font-semibold">
@@ -196,7 +303,11 @@ export function RoleInsights({
           {config.actions.length > 0 && (
             <nav
               aria-label="Công việc cần theo dõi"
-              className="flex flex-wrap gap-x-6 gap-y-3 rounded-xl border border-border px-5 py-4 text-sm"
+              className={
+                reportPage
+                  ? `${styles.panel} flex flex-wrap gap-x-6 gap-y-3 px-5 py-4 text-sm`
+                  : "flex flex-wrap gap-x-6 gap-y-3 rounded-xl border border-border px-5 py-4 text-sm"
+              }
             >
               {config.actions.map((action) => (
                 <Link
@@ -213,12 +324,59 @@ export function RoleInsights({
               ))}
             </nav>
           )}
-          <InsightCharts data={data} />
-          <details className="rounded-xl border border-border p-4 text-sm">
+          {reportPage && (
+            <div className={styles.sectionTitle}>
+              <h2>Phân tích hoạt động</h2>
+              <p>Xu hướng & phân bố kết quả</p>
+            </div>
+          )}
+          {sparse ? (
+            <section
+              aria-label="Tóm tắt hoạt động"
+              className={
+                reportPage
+                  ? `${styles.panel} px-5 py-8 text-sm`
+                  : "rounded-xl border border-border px-5 py-4 text-sm"
+              }
+            >
+              <p className="text-muted-foreground">
+                Chưa đủ hoạt động trong kỳ để vẽ biểu đồ xu hướng.
+              </p>
+              {data.distribution.length > 0 && (
+                <dl className="mt-3 flex flex-wrap gap-x-8 gap-y-2 tabular-nums">
+                  {data.distribution.map((row) => (
+                    <div key={row.key} className="flex gap-2">
+                      <dt className="text-muted-foreground">
+                        {insightLabel(config.labels, row)}
+                      </dt>
+                      <dd className="font-semibold">
+                        {row.value.toLocaleString("vi-VN")}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              )}
+            </section>
+          ) : (
+            <InsightCharts data={data} reportPage={reportPage} />
+          )}
+          <details
+            className={
+              reportPage
+                ? `${styles.panel} ${styles.table}`
+                : "rounded-xl border border-border p-4 text-sm"
+            }
+          >
             <summary className="cursor-pointer font-medium focus-visible:outline-2 focus-visible:outline-ring">
               Xem bảng số liệu
             </summary>
-            <div className="mt-4 overflow-x-auto">
+            <div
+              className={
+                reportPage
+                  ? "max-h-96 overflow-auto border-t border-slate-100"
+                  : "mt-4 overflow-x-auto"
+              }
+            >
               <table className="w-full text-left text-xs tabular-nums">
                 <caption className="sr-only">Dữ liệu xu hướng trong kỳ</caption>
                 <thead>
@@ -259,7 +417,10 @@ export function RoleInsights({
                 </tbody>
               </table>
             </div>
-            <dl className="mt-4 grid gap-2 border-t border-border pt-4">
+            <h3 className="border-t border-border px-4 pt-4 text-xs font-semibold text-muted-foreground">
+              {config.distributionTitle}
+            </h3>
+            <dl className="grid gap-2 p-4 pt-2">
               {data.distribution.map((row) => (
                 <div key={row.key} className="flex justify-between gap-4">
                   <dt>{insightLabel(config.labels, row)}</dt>

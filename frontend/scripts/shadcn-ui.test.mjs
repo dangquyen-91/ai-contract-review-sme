@@ -21,6 +21,29 @@ const React = require('react');
 const { createRoot } = require('react-dom/client');
 const { renderToStaticMarkup } = require('react-dom/server');
 const modules = new Map();
+// The app wraps every page in a QueryClientProvider; components rendered here get
+// the same through a shared client (react-query v5 hooks accept one explicitly).
+const ReactQuery = require('@tanstack/react-query');
+// No retries and no garbage-collection timers, so nothing keeps the test process alive.
+const testQueryClient = new ReactQuery.QueryClient({ defaultOptions: {
+  queries: { retry: false, gcTime: Infinity, staleTime: Infinity, refetchOnWindowFocus: false },
+  mutations: { retry: false, gcTime: Infinity },
+} });
+test.after(() => testQueryClient.clear());
+// Marker package that only guards client bundles; it has no runtime behavior here.
+modules.set('server-only', { exports: {} });
+// Components render outside the Next.js app router: give them an empty URL and a no-op router.
+modules.set('next/navigation', { exports: {
+  useRouter: () => ({ push() {}, replace() {}, refresh() {}, back() {} }),
+  useSearchParams: () => new URLSearchParams(),
+  usePathname: () => '/',
+} });
+modules.set('@tanstack/react-query', { exports: {
+  ...ReactQuery,
+  useQueryClient: (client) => client ?? testQueryClient,
+  useQuery: (options, client) => ReactQuery.useQuery(options, client ?? testQueryClient),
+  useMutation: (options, client) => ReactQuery.useMutation(options, client ?? testQueryClient),
+} });
 function load(relative) {
   if (modules.has(relative)) return modules.get(relative).exports;
   const loadedModule = { exports: {} };
@@ -31,6 +54,11 @@ function load(relative) {
   const resolve = (name) => {
     if (modules.has(name)) return modules.get(name).exports;
     if (name === 'next/link') return { __esModule: true, default: (props) => React.createElement('a', props) };
+    // CSS modules resolve every class name to itself.
+    if (name.endsWith('.css')) {
+      const classes = new Proxy({}, { get: (_target, key) => (key === 'default' ? classes : key === '__esModule' ? false : String(key)) });
+      return classes;
+    }
     if (name.startsWith('@/')) {
       const path = name.slice(2);
       return load(fs.existsSync(new URL(`../${path}.tsx`, import.meta.url)) ? `${path}.tsx` : `${path}.ts`);
@@ -49,22 +77,22 @@ const { cn } = load('lib/utils.ts');
 const { Badge } = load('components/ui/badge.tsx');
 const { InvitationFormDialog } = load('components/invitations/invitation-form-dialog.tsx');
 const { MemberCapacityDialog } = load('components/members/member-capacity-dialog.tsx');
-const { SectionDetailDialog } = load('components/management/section-detail-dialog.tsx');
-const { ReviewBlockedNotice } = load('components/review/review-blocked-notice.tsx');
+const { AuditEventDialog } = load('components/admin-operations/audit-event-dialog.tsx');
+const { ReviewBlockedNotice } = load('components/review/timeline/review-blocked-notice.tsx');
 let shareState;
-modules.set('hooks/use-contract-share-summary.ts', { exports: { useContractShareSummary: () => shareState } });
-const { ShareSummaryDialog } = load('components/review/share-summary-dialog.tsx');
-modules.set('hooks/use-review-allowance.ts', { exports: { useReviewAllowance: () => ({}) } });
-const { AnalysisFocusDialog } = load('components/review/analysis-focus-dialog.tsx');
-const { ReviewResultHeader } = load('components/review/review-result-header.tsx');
-const { ContractUploadForm } = load('components/review/contract-upload-form.tsx');
+modules.set('hooks/contracts/use-contract-share-summary.ts', { exports: { useContractShareSummary: () => shareState } });
+const { ShareSummaryDialog } = load('components/review/sharing/share-summary-dialog.tsx');
+modules.set('hooks/review/use-review-allowance.ts', { exports: { useReviewAllowance: () => ({}) } });
+const { AnalysisFocusDialog } = load('components/review/upload/analysis-focus-dialog.tsx');
+const { ReviewResultHeader } = load('components/review/results/review-result-header.tsx');
+const { ContractUploadForm } = load('components/review/upload/contract-upload-form.tsx');
 const wait = () => new Promise((resolve) => setTimeout(resolve, 20));
 
 test('Legal detail opens in place, restores focus, and keeps the parent open through nested actions and pending mutations', async () => {
   const source = { _id: '0123456789abcdef01234567', title: 'Luật Thương mại 2005', sourceType: 'law', citationLabel: '36/2005/QH11', chunkCount: 325, status: 'in_force', ingestion: { status: 'failed', embeddedChunks: 100, totalChunks: 325 } };
   let query = { data: undefined, isPending: true, isFetching: false, isError: false, refetch: () => { retries++; return Promise.resolve(); } };
   let resumeRequests = 0, deleteRequests = 0, retries = 0, resumeDone, deleteDone, rejectDelete;
-  modules.set('hooks/use-legal-sources.ts', { exports: {
+  modules.set('hooks/legal-sources/use-legal-sources.ts', { exports: {
     useLegalSource: () => query,
     useResumeLegalSourceMutation: () => {
       const [isPending, setPending] = React.useState(false);
@@ -76,7 +104,7 @@ test('Legal detail opens in place, restores focus, and keeps the parent open thr
     },
     useAppendLegalSourcePartMutation: () => ({ mutateAsync() {} }),
   } });
-  modules.set('hooks/use-legal-source-upload.ts', { exports: { useLegalSourceUpload: () => ({ pending: false, preview: null, error: '', reset() {}, submit(event) { event.preventDefault(); } }) } });
+  modules.set('hooks/legal-sources/use-legal-source-upload.ts', { exports: { useLegalSourceUpload: () => ({ pending: false, preview: null, error: '', reset() {}, submit(event) { event.preventDefault(); } }) } });
   const { LegalSourceTable } = load('components/legal-sources/legal-source-table.tsx');
   const { LegalSourceDetailDialog } = load('components/legal-sources/legal-source-detail-dialog.tsx');
   const host = document.createElement('div'); document.body.append(host);
@@ -147,7 +175,7 @@ test('Homepage and catalog share the same modern plan cards, live data and selec
   assert.equal(plans.length, 4);
   const changedPlans = plans.map((plan) => plan.code === 'business_starter' ? { ...plan, price: 512345, analysisLimit: 301 } : plan);
   let query = { data: changedPlans, isPending: false, isError: false, isFetching: false, refetch() {} };
-  modules.set('hooks/use-subscription-plans.ts', { exports: { useSubscriptionPlans: () => query } });
+  modules.set('hooks/subscription/use-subscription-plans.ts', { exports: { useSubscriptionPlans: () => query } });
   const { PricingPlans } = load('components/landing/pricing-plans.tsx');
   const { SubscriptionCatalog } = load('components/subscription/subscription-catalog.tsx');
   const { SubscriptionConfirmation } = load('components/subscription/subscription-confirmation.tsx');
@@ -158,13 +186,13 @@ test('Homepage and catalog share the same modern plan cards, live data and selec
     const homepageCard = host.querySelector('[data-plan-code="business_starter"]');
     const cardClasses = homepageCard.className;
     assert.match(homepageCard.textContent, /512\.345/);
-    assert.match(homepageCard.textContent, /301 lượt phân tích/);
+    assert.match(homepageCard.textContent, /301 lượt rà soát/);
     assert.match(homepageCard.textContent, /500 lượt chat/);
     assert.ok(!host.textContent.includes('trang mỗi tháng'));
     assert.equal(host.querySelector('input[value="yearly"]'), null);
     await React.act(async () => host.querySelector('input[value="personal"]').click());
     assert.equal(host.querySelectorAll('[data-plan-code]').length, 2);
-    assert.match(host.querySelector('[data-plan-code="personal_free"]').textContent, /3 lượt phân tích/);
+    assert.match(host.querySelector('[data-plan-code="personal_free"]').textContent, /3 lượt rà soát/);
     assert.equal(host.querySelector('[data-plan-code="personal_free"] a').getAttribute('href'), '/dang-ky');
     assert.match(host.querySelector('[data-plan-code="personal_pro"]').textContent, /99\.000/);
     await React.act(async () => host.querySelector('[data-plan-code="personal_pro"] button').click()); await flush();
@@ -174,8 +202,13 @@ test('Homepage and catalog share the same modern plan cards, live data and selec
     const catalogCard = host.querySelector('[data-plan-code="business_starter"]');
     assert.equal(catalogCard.className, cardClasses);
     assert.equal(catalogCard.dataset.planVariant, 'catalog');
-    assert.equal(catalogCard.querySelectorAll('ul svg').length, 4);
-    assert.match(catalogCard.textContent, /301 lượt phân tích/);
+    // Review, chat, drafting, contract types, seats, team, quota scope and expert verification.
+    assert.equal(catalogCard.querySelectorAll('ul svg').length, 8);
+    assert.match(catalogCard.textContent, /Hợp đồng mua bán, dịch vụ, lao động, thuê văn phòng/);
+    assert.match(catalogCard.textContent, /Mời Staff, phân quyền Owner – Staff, báo cáo tổ chức/);
+    assert.match(host.querySelector('table').textContent, /Báo cáo tổ chức theo kỳ/);
+    assert.match(catalogCard.textContent, /Chuyên gia pháp lý xác minh kết quả rà soát/);
+    assert.match(catalogCard.textContent, /301 lượt rà soát/);
     assert.match(catalogCard.textContent, /512\.345/);
     assert.match(host.querySelector('table').textContent, /512\.345/);
     await React.act(async () => catalogCard.querySelector('button').click()); await flush();
@@ -186,7 +219,7 @@ test('Homepage and catalog share the same modern plan cards, live data and selec
     assert.match(host.querySelector('table').textContent, /99\.000/);
     await React.act(async () => root.render(React.createElement(SubscriptionConfirmation, { planCode: 'business_starter' })));
     assert.match(host.textContent, /512\.345/);
-    assert.match(host.textContent, /301 lượt phân tích/);
+    assert.match(host.textContent, /301 lượt rà soát/);
     assert.ok(!host.textContent.includes('Doanh nghiệp mẫu'));
     query = { ...query, data: undefined, isPending: true };
     await React.act(async () => root.render(React.createElement(PricingPlans)));
@@ -211,7 +244,7 @@ test('Homepage and catalog share the same modern plan cards, live data and selec
 });
 
 test('Legal source charts preserve unknown statuses, show true totals and filter via their actions', async () => {
-  const { getLegalSourceAnalytics } = load('lib/legal-source-analytics.ts');
+  const { getLegalSourceAnalytics } = load('lib/legal-sources/legal-source-analytics.ts');
   const { LegalSourceCharts } = load('components/legal-sources/legal-source-charts.tsx');
   const sources = [
     { _id: 'law', sourceType: 'law' },
@@ -246,9 +279,9 @@ test('Legal source charts preserve unknown statuses, show true totals and filter
 
 test('Create legal source dialog preserves fields across preview/back and confirms discarding edits', async () => {
   modules.set('next/navigation', { exports: { useRouter: () => ({ push() {} }) } });
-  modules.set('hooks/use-legal-sources.ts', { exports: { useCreateLegalSourceMutation: () => ({ mutateAsync() {} }) } });
+  modules.set('hooks/legal-sources/use-legal-sources.ts', { exports: { useCreateLegalSourceMutation: () => ({ mutateAsync() {} }), useLegalSourceCatalog: () => ({ data: undefined, isPending: false }) } });
   let pending = false;
-  modules.set('hooks/use-legal-source-upload.ts', { exports: { useLegalSourceUpload: () => {
+  modules.set('hooks/legal-sources/use-legal-source-upload.ts', { exports: { useLegalSourceUpload: () => {
     const [preview, setPreview] = React.useState(null);
     return { pending, preview, error: '', reset: () => setPreview(null), submit: (event) => { event.preventDefault(); setPreview({ chunks: [] }); } };
   } } });
@@ -381,6 +414,10 @@ test('Starting review accepts an empty focus and trims a supplied focus', async 
     const root = createRoot(host);
     try {
       await React.act(async () => root.render(React.createElement(AnalysisFocusDialog, { contractTitle: 'Test', isReviewing: false, onReview: (focus) => calls.push(focus), onDismiss() {} }))); await flush();
+      // The optional focus field starts collapsed; open it to type a focus.
+      const toggle = document.querySelector('button[aria-controls$="-focus-panel"]');
+      assert.equal(toggle.getAttribute('aria-expanded'), 'false');
+      await React.act(async () => toggle.click());
       const input = document.querySelector('textarea');
       assert.ok(input.getAttribute('aria-describedby'));
       if (value) await React.act(async () => {
@@ -407,33 +444,37 @@ test('Busy focus dialog disables review and deferral and blocks Escape dismissal
   } finally { await React.act(async () => root.unmount()); await flush(); host.remove(); }
 });
 
-test('Result header shows all severity counts and version update time; incomplete or missing data never implies safety', () => {
-  const result = { contract: { _id: 'contract', title: 'Test contract', updatedAt: '2026-10-15T08:00:00Z', currentVersion: { updatedAt: '2026-10-14T23:00:00Z', summaryStatus: 'completed', riskDetectionStatus: 'completed' } }, findings: [{ severity: 'low' }, { severity: 'high' }, { severity: 'medium' }, { severity: 'high' }] };
+test('Result header shows every issue group and version update time; incomplete or missing data never implies safety', () => {
+  const failed = (checkGroup) => ({ checkGroup, outcome: 'failed' });
+  const noIssues = { violations: 0, unclear: 0, missing: 0, negotiable: 0, drafting: 0, unverified: 0, referrals: 0, total: 0 };
+  const result = { contract: { _id: 'contract', title: 'Test contract', updatedAt: '2026-10-15T08:00:00Z', currentVersion: { updatedAt: '2026-10-14T23:00:00Z', summaryStatus: 'completed', riskDetectionStatus: 'completed', issueCounts: noIssues } }, findings: [failed('drafting'), failed('compliance'), failed('clarity'), failed('compliance')] };
   const render = () => {
     const host = document.createElement('div');
     host.innerHTML = renderToStaticMarkup(React.createElement(ReviewResultHeader, { result, onShareSummary() {} }));
     return host;
   };
   let header = render();
-  assert.deepEqual([...header.querySelectorAll('dl dd')].map((node) => node.textContent), ['2', '1', '1']);
+  assert.deepEqual([...header.querySelectorAll('dl dd')].map((node) => node.textContent), ['Vi phạm2', 'Chưa rõ ràng1', 'Thiếu nội dung0', 'Nên thương lượng0', 'Lỗi soạn thảo1']);
   assert.equal(header.querySelector('time').dateTime, '2026-10-14T23:00:00.000Z');
   assert.equal(header.querySelector('button').disabled, false);
   assert.match(header.textContent, /Đã hoàn tất phân tích/);
   result.contract.currentVersion.riskDetectionStatus = 'failed';
   result.contract.currentVersion.updatedAt = 'invalid';
   result.findings = [];
+  delete result.contract.currentVersion.issueCounts;
   header = render();
   assert.match(header.textContent, /Phân tích chưa hoàn tất/);
   assert.match(header.textContent, /có thể chưa đầy đủ/);
   assert.equal(header.querySelector('button').disabled, true);
   assert.equal(header.querySelector('time'), null);
   assert.match(header.textContent, /Chưa có thời điểm cập nhật/);
-  assert.ok(!header.textContent.includes('Không có rủi ro'));
+  assert.match(header.textContent, /Chưa có kết quả theo tiêu chí mới/);
+  assert.ok(!header.textContent.includes('Không phát hiện vấn đề'));
 });
 
 test('Share summary supports copying edited text, restoring the draft and returning focus to the full report', async () => {
   const original = 'TÓM TẮT\nNội dung đã che';
-  shareState = { isPending: false, isError: false, data: { redacted: true, text: original, findingCounts: { high: 4, medium: 4, low: 1 } } };
+  shareState = { isPending: false, isError: false, data: { redacted: true, text: original, issueCounts: { violations: 4, unclear: 4, missing: 0, negotiable: 1, drafting: 0, unverified: 0, referrals: 0, total: 9 } } };
   const copies = [];
   Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (text) => { copies.push(text); } } });
   const host = document.createElement('div'); document.body.append(host);
@@ -450,7 +491,7 @@ test('Share summary supports copying edited text, restoring the draft and return
     const opener = button('Open summary'); opener.focus();
     await React.act(async () => opener.click()); await flush();
     assert.ok(document.querySelector('article[aria-label="Bản xem trước tóm tắt"]'));
-    assert.match(document.body.textContent, /Mức rủi ro theo kết quả/);
+    assert.match(document.body.textContent, /9vấn đề\s*đã xác định/);
     assert.equal(document.querySelector('textarea'), null);
     await React.act(async () => button('Chỉnh nội dung').click());
     const input = document.querySelector('textarea');
@@ -507,15 +548,18 @@ test('Share button opens a clearly labelled UI preview with email disabled and n
   } finally { await React.act(async () => root.unmount()); await flush(); host.remove(); }
 });
 
-test('Formatted summary preserves ordinary text and renders each recognized priority as a labelled risk card', () => {
-  const { ShareSummaryPreview } = load('components/review/share-summary-preview.tsx');
+test('Formatted summary preserves ordinary text and renders each recognized priority as a labelled issue card', () => {
+  const { ShareSummaryPreview } = load('components/review/sharing/share-summary-preview.tsx');
   const html = renderToStaticMarkup(React.createElement(ShareSummaryPreview, {
-    text: 'TÓM TẮT\nVẤN ĐỀ ƯU TIÊN\n1. [Cao] High item\n2. [Trung bình] Medium item\n3. [Thấp] Low item\nCustom edited line',
-    counts: { high: 1, medium: 1, low: 1 },
+    text: 'TÓM TẮT\nVẤN ĐỀ CẦN XỬ LÝ\n1. [Vi phạm] Violation item\n2. [Chưa rõ ràng] Unclear item\n3. [Không rõ] Unknown label\nCustom edited line',
+    counts: { violations: 1, unclear: 1, missing: 0, negotiable: 0, drafting: 0, unverified: 0, referrals: 0, total: 2 },
   }));
-  assert.match(html, /Rủi ro cao/); assert.match(html, /Rủi ro trung bình/); assert.match(html, /Rủi ro thấp/);
-  assert.match(html, /High item/); assert.match(html, /Custom edited line/);
-  assert.match(html, /bg-rose-100/); assert.match(html, /bg-amber-100/); assert.match(html, /bg-blue-50/);
+  assert.match(html, /<h3[^>]*>VẤN ĐỀ CẦN XỬ LÝ<\/h3>/);
+  assert.match(html, /bg-\[#fdebec\][^"]*">Vi phạm<\/span><p[^>]*>Violation item/);
+  assert.match(html, /bg-\[#fbf3db\][^"]*">Chưa rõ ràng<\/span><p[^>]*>Unclear item/);
+  // An unknown label stays plain text instead of becoming an issue card.
+  assert.match(html, /<p class="break-words text-muted-foreground">3\. \[Không rõ\] Unknown label<\/p>/);
+  assert.match(html, /Custom edited line/);
 });
 
 test('A failed share request does not show a stale draft and prevents copying', async () => {
@@ -536,17 +580,39 @@ test('Quota notice offers plans to owners and personal users, directs members to
     assert.match(html, /Hợp đồng đã lưu/);
     assert.match(html, /chưa được bắt đầu/);
     assert.ok(!html.includes('Tiếp tục theo dõi'));
-    assert.match(html, new RegExp(`/dashboard/${role}/contract`));
-    if (role === 'owner' || role === 'user') assert.match(html, /href="\/goi-dich-vu"/);
-    else { assert.ok(!html.includes('/goi-dich-vu')); assert.match(html, /Liên hệ Chủ tổ chức/); }
+    assert.match(html, /href="\/contract"/);
+    if (role === 'owner' || role === 'user') {
+      assert.match(html, /href="\/goi-dich-vu"/);
+      // Until the plan is known, no top-up is offered: a free plan cannot buy units.
+      assert.ok(!html.includes('mua-them-luot'));
+    } else {
+      assert.ok(!html.includes('/goi-dich-vu'));
+      assert.ok(!html.includes('mua-them-luot'));
+      assert.match(html, /Liên hệ Chủ tổ chức/);
+    }
   }
+});
+
+test('Quota notice offers extra units to a paid plan and only an upgrade to a free plan', () => {
+  const notice = (price) => {
+    const accountId = `account-${price}`;
+    testQueryClient.setQueryData(['org-subscription', accountId], { status: 'active', plan: { price } });
+    return renderToStaticMarkup(React.createElement(ReviewBlockedNotice, { reason: 'quota', role: 'user', accountId }));
+  };
+  const free = notice(0);
+  assert.ok(!free.includes('mua-them-luot'));
+  assert.match(free, /Gói miễn phí không mua thêm lượt được/);
+  assert.match(free, />Nâng cấp gói</);
+  const pro = notice(99000);
+  assert.match(pro, /href="\/subscription#mua-them-luot"/);
+  assert.match(pro, />Xem gói dịch vụ</);
 });
 async function flush() { await React.act(async () => { await wait(); }); }
 
-test('Organization editing trims values, clears optional fields and keeps failed saves open for retry', async () => {
+test('Organization editing trims values, submits once and keeps failed saves open for retry', async () => {
   const calls = [];
   let rejectSave;
-  modules.set('hooks/use-organizations.ts', { exports: { useUpdateOrganization: () => {
+  modules.set('hooks/organizations/use-organizations.ts', { exports: { useUpdateOrganization: () => {
     const [isPending, setPending] = React.useState(false);
     const [error, setError] = React.useState(null);
     return { isPending, error, mutateAsync: async (input) => {
@@ -556,17 +622,22 @@ test('Organization editing trims values, clears optional fields and keeps failed
       finally { setPending(false); }
     } };
   } } });
+  modules.set('hooks/organizations/use-industry-options.ts', { exports: { useIndustryOptionsQuery: () => ({ industries: [{ code: 'other', name: 'Khác' }], isPending: false, isError: false, refetch() {} }) } });
   const { OrganizationEditDialog } = load('components/organizations/organization-edit-dialog.tsx');
   const host = document.createElement('div'); document.body.append(host);
   const root = createRoot(host);
   const originalFormData = globalThis.FormData; globalThis.FormData = dom.window.FormData;
   let closed = 0;
   try {
-    await React.act(async () => root.render(React.createElement(OrganizationEditDialog, { organization: { id: 'org', name: '  Updated name  ', taxCode: '', address: '' }, onClose: () => { closed++; } })));
+    await React.act(async () => root.render(React.createElement(OrganizationEditDialog, { organization: {
+      id: 'org', name: '  Updated name  ', taxCode: '0312345678', industry: 'other',
+      // Tax code, industry and address are required, as when creating the organization.
+      addressDetails: { provinceCode: '01', wardCode: '00004', addressLine: '  12 Test  ' },
+    }, onClose: () => { closed++; } })));
     await flush();
     const form = document.querySelector('[role="dialog"] form');
     await React.act(async () => { form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
-    assert.deepEqual(calls, [{ name: 'Updated name', taxCode: null, address: null }]);
+    assert.deepEqual(calls, [{ name: 'Updated name', taxCode: '0312345678', industry: 'other', addressDetails: { provinceCode: '01', wardCode: '00004', addressLine: '12 Test' } }]);
     assert.equal(form.querySelector('button[type="submit"]').disabled, true);
     await React.act(async () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
     assert.equal(closed, 0);
@@ -582,9 +653,11 @@ test('Subscription management confirms downgrades, exposes the effective date an
   const starter = { code: 'business_starter', name: 'Starter', audience: 'business', price: 499000, memberLimit: 5 };
   const pro = { code: 'business_pro', name: 'Pro', audience: 'business', price: 999000, memberLimit: 15 };
   const subscription = { data: { status: 'active', plan: pro, endsAt: '2026-11-01T00:00:00Z', scheduledDowngrade: { planCode: starter.code, effectiveAt: '2026-11-01T00:00:00Z' }, members: { count: 2, limit: 15 }, analysis: { available: 100, limit: 600 }, chat: { available: 200, limit: 1500 } } };
-  modules.set('hooks/use-subscription-management.ts', { exports: { useSubscriptionManagement: () => ({ subscription, schedule: { reset() {}, mutateAsync: async (code) => calls.push(['schedule', code]) }, cancel: { reset() {}, mutateAsync: async () => calls.push(['cancel']) } }) } });
-  modules.set('hooks/use-subscription-plans.ts', { exports: { useSubscriptionPlans: () => ({ data: [starter, pro] }) } });
+  modules.set('hooks/subscription/use-subscription-management.ts', { exports: { useSubscriptionManagement: () => ({ subscription, schedule: { reset() {}, mutateAsync: async (code) => calls.push(['schedule', code]) }, cancel: { reset() {}, mutateAsync: async () => calls.push(['cancel']) } }) } });
+  modules.set('hooks/subscription/use-subscription-plans.ts', { exports: { useSubscriptionPlans: () => ({ data: [starter, pro] }), useTopUpPacks: () => ({ data: [] }) } });
   modules.set('components/subscription/payment-history.tsx', { exports: { PaymentHistory: () => null } });
+  // Buying extra units has its own section and tests; this one covers downgrades.
+  modules.set('components/subscription/top-up-packs.tsx', { exports: { TopUpPacks: () => null } });
   const { SubscriptionManagement } = load('components/subscription/subscription-management.tsx');
   const host = document.createElement('div'); document.body.append(host);
   const root = createRoot(host);
@@ -656,19 +729,21 @@ test('Capacity Dialog offers the correct action for pending invitations and rest
   } finally { await React.act(async () => { root.unmount(); }); await flush(); host.remove(); }
 });
 
-test('Management detail retains its field values, closes by Escape and restores the selected-row button', async () => {
+test('Audit event detail reads its changes as from → to, closes by Escape and restores the row button', async () => {
   const host = document.createElement('div'); document.body.append(host);
   const root = createRoot(host);
+  const event = {
+    id: 'e1', action: 'user.update', createdAt: '2026-11-28T03:00:00.000Z', orgId: 'o1',
+    organization: { id: 'o1', type: 'organization', name: 'Công ty FPT' },
+    actor: { id: 'a1', role: 'administrator', name: 'Admin LawScan', email: 'admin@example.com' },
+    target: { type: 'user', id: 'u1', label: 'staff@example.com' },
+    changes: { isActive: { from: true, to: false }, role: { from: 'staff', to: 'expert' } },
+  };
   function App() {
-    const [open, setOpen] = React.useState(false);
-    const trigger = React.useRef(null);
+    const [selected, setSelected] = React.useState(null);
     return React.createElement(React.Fragment, null,
-      React.createElement('button', { id: 'detail-opener', ref: trigger, onClick: () => setOpen(true) }, 'Details'),
-      open && React.createElement(SectionDetailDialog, {
-        section: 'users', selected: ['Test User', 'test@example.com', 'Staff', 'Test organization', 'Hoạt động'],
-        config: { title: 'Người dùng', columns: ['Tên', 'Email', 'Vai trò', 'Tổ chức', 'Trạng thái'], rows: [], statusIndex: 4 },
-        previousFocusRef: trigger, onClose: () => setOpen(false),
-      }),
+      React.createElement('button', { id: 'detail-opener', onClick: () => setSelected(event) }, 'Xem'),
+      React.createElement(AuditEventDialog, { event: selected, onClose: () => setSelected(null) }),
     );
   }
   try {
@@ -676,8 +751,12 @@ test('Management detail retains its field values, closes by Escape and restores 
     const opener = document.getElementById('detail-opener'); opener.focus();
     await React.act(async () => { opener.click(); }); await flush();
     const dialog = document.querySelector('[role="dialog"]');
-    assert.equal(document.getElementById(dialog.getAttribute('aria-labelledby')).textContent, 'Test User');
-    assert.equal([...dialog.querySelectorAll('dd')].map((cell) => cell.textContent).join('|'), 'Test User|test@example.com|Staff|Test organization|Hoạt động');
+    assert.equal(document.getElementById(dialog.getAttribute('aria-labelledby')).textContent, 'Cập nhật tài khoản');
+    for (const text of ['Admin LawScan', 'Quản trị viên', 'admin@example.com', 'Tài khoản', 'staff@example.com', 'Tổ chức: Công ty FPT'])
+      assert.ok(dialog.textContent.includes(text), text);
+    const change = (field) => [...dialog.querySelectorAll(`[data-change="${field}"] dd span`)].map((cell) => cell.textContent);
+    assert.deepEqual(change('isActive'), ['Đang hoạt động', 'Đã khóa']);
+    assert.deepEqual(change('role'), ['Nhân viên', 'Chuyên gia']);
     await React.act(async () => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); }); await flush();
     assert.equal(document.querySelector('[role="dialog"]'), null);
     assert.equal(document.activeElement.id, opener.id);
@@ -714,7 +793,8 @@ test('Invitation Dialog labels itself, blocks dismissal while sending and restor
     assert.equal(dialog.getAttribute('aria-busy'), 'true');
     assert.equal(dialog.querySelector('[data-slot="dialog-close"]').disabled, true);
     assert.equal(dialog.querySelector('input').disabled, true);
-    assert.equal(dialog.querySelector('select').disabled, true);
+    // Only Staff can be invited, so there is no role selector to lock.
+    assert.equal(dialog.querySelector('select'), null);
     assert.equal([...dialog.querySelectorAll('button')].every((button) => button.disabled), true);
     await React.act(async () => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); });
     assert.ok(document.querySelector('[role="dialog"]'));
@@ -732,4 +812,48 @@ test('Invitation Dialog labels itself, blocks dismissal while sending and restor
   } finally {
     await React.act(async () => { root.unmount(); }); await flush(); host.remove();
   }
+});
+
+test('creating an organization from the menu opens a form in place instead of leaving the page', async () => {
+  const submitted = [];
+  modules.set('hooks/onboarding/use-onboarding-workflow.ts', { exports: { useOnboardingWorkflow: () => ({
+    busy: false, error: '', setupCompleted: false, clearError() {}, createOrganization: async (values) => { submitted.push(values); },
+  }) } });
+  modules.set('hooks/organizations/use-industry-options.ts', { exports: { useIndustryOptionsQuery: () => ({ industries: [{ code: 'legal', name: 'Pháp lý' }], isPending: false, isFetching: false, refetch() {} }) } });
+  modules.set('hooks/organizations/use-vietnam-addresses.ts', { exports: { useVietnamAddresses: () => ({ data: { provinces: [] }, isPending: false, isError: false, refetch() {} }) } });
+  let membership = null;
+  modules.set('hooks/dashboard/use-organization-membership.ts', { exports: { useOrganizationMembership: () => membership } });
+  const { DashboardNavigation } = load('components/layouts/dashboard/dashboard-sidebar.tsx');
+  const items = [
+    { key: 'review', href: '/review', label: 'Tải & rà soát', icon: 'upload' },
+    { key: 'create-organization', href: '/chon-to-chuc', dialog: 'create-organization', label: 'Tạo tổ chức', icon: 'building' },
+  ];
+  const host = document.createElement('div'); document.body.append(host);
+  const root = createRoot(host);
+  try {
+    await React.act(async () => root.render(React.createElement(DashboardNavigation, { items, activeKey: 'review' })));
+    assert.equal(host.querySelector('a[href="/chon-to-chuc"]'), null);
+    assert.ok(host.querySelector('a[href="/review"]'));
+    const trigger = [...host.querySelectorAll('button')].find((node) => node.textContent.includes('Tạo tổ chức'));
+    assert.equal(trigger.getAttribute('aria-haspopup'), 'dialog');
+    assert.equal(document.querySelector('[role="dialog"]'), null);
+    await React.act(async () => trigger.click()); await flush();
+    const dialog = document.querySelector('[role="dialog"]');
+    assert.ok(dialog);
+    assert.match(dialog.textContent, /Tạo tổ chức của bạn/);
+    assert.ok(dialog.querySelector('#organization-name'));
+    // The onboarding page's "back to choices" link has no place in the dialog.
+    assert.ok(!dialog.textContent.includes('Quay lại lựa chọn'));
+    assert.equal(window.location.pathname, '/');
+  } finally { await React.act(async () => root.unmount()); await flush(); host.remove(); }
+  // An account already in an organization cannot create another: the item is hidden, its group heading kept.
+  membership = { orgId: 'org', role: 'staff' };
+  const grouped = [
+    { key: 'review', href: '/review', label: 'Tải & rà soát', icon: 'upload' },
+    { key: 'create-organization', href: '/chon-to-chuc', dialog: 'create-organization', label: 'Tạo tổ chức', icon: 'building', group: 'Hỗ trợ' },
+    { key: 'subscription', href: '/subscription', label: 'Gói dịch vụ', icon: 'sparkle' },
+  ];
+  const html = renderToStaticMarkup(React.createElement(DashboardNavigation, { items: grouped, activeKey: 'review' }));
+  assert.doesNotMatch(html, /Tạo tổ chức/);
+  assert.match(html, /Hỗ trợ<\/p>.*Gói dịch vụ/s);
 });

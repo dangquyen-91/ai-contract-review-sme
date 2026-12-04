@@ -1,8 +1,8 @@
 import { getApiSession } from "@/lib/auth/api-session";
 import { NextRequest, NextResponse } from "next/server";
 import type { ContractClause, UpstreamPayload } from "@/types/contracts";
-
-const apiBaseUrl = process.env.API_BASE_URL ?? "http://localhost:4000";
+import { clauseLabel } from "@/lib/review/clause-label";
+import { backendApiUrl } from "@/lib/api/backend";
 
 async function readPayload(response: Response): Promise<UpstreamPayload> {
   return response.json().catch(() => ({ success: false, error: { message: "Máy chủ trả về dữ liệu không hợp lệ." } }));
@@ -21,7 +21,7 @@ export async function GET(request: NextRequest, context: RouteContext<"/api/cont
   const auth = await access(id);
   if (auth.response) return auth.response;
   const headers = { Authorization: `Bearer ${auth.token}` };
-  const base = `${apiBaseUrl}/api/v1/contracts/${id}`;
+  const base = backendApiUrl(`/contracts/${id}`);
   try {
     const responses = await Promise.all(["", "/clauses", "/risks"].map((path) =>
       fetch(`${base}${path}`, { headers, cache: "no-store" }),
@@ -36,8 +36,11 @@ export async function GET(request: NextRequest, context: RouteContext<"/api/cont
       delete version.extractedText;
       contract.currentVersion = version;
     }
-    // Only positions cross the browser boundary here. Document text is loaded on demand.
-    const clauses = (payloads[1].data as ContractClause[]).map(({ id, _id, index, startOffset, endOffset }) => ({ id, _id, index, startOffset, endOffset }));
+    // Keep document text private; expose only positions and a safe article label.
+    const clauses = (payloads[1].data as ContractClause[]).map((clause) => ({
+      id: clause.id, _id: clause._id, index: clause.index,
+      label: clauseLabel(clause), startOffset: clause.startOffset, endOffset: clause.endOffset,
+    }));
     return NextResponse.json({ success: true, data: {
       contract, clauses, findings: payloads[2].data,
     } }, { headers: { "Cache-Control": "private, no-store" } });

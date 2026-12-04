@@ -171,7 +171,7 @@ async function readPdf(buffer: Buffer): Promise<{ pages: string[]; extraction: L
   try {
     const pageCount = doc.countPages();
     if (pageCount > MAX_LEGAL_PDF_PAGES) {
-      throw AppError.badRequest(`The PDF has ${pageCount} pages; split it into files of at most ${MAX_LEGAL_PDF_PAGES} pages`);
+      throw AppError.badRequest(`Tệp PDF có ${pageCount} trang; vui lòng tách thành các tệp tối đa ${MAX_LEGAL_PDF_PAGES} trang.`);
     }
     const pages: string[] = new Array(pageCount).fill('');
     const scanned: number[] = [];
@@ -187,7 +187,7 @@ async function readPdf(buffer: Buffer): Promise<{ pages: string[]; extraction: L
     }
     if (scanned.length > MAX_LEGAL_OCR_PAGES) {
       throw AppError.badRequest(
-        `${scanned.length} pages have no text layer and would need OCR (at most ${MAX_LEGAL_OCR_PAGES} per file); upload a text PDF or a DOCX from Công báo or vbpl.vn instead`,
+        `Có ${scanned.length} trang không có lớp chữ và cần OCR (tối đa ${MAX_LEGAL_OCR_PAGES} trang mỗi tệp). Vui lòng tải PDF có chữ hoặc DOCX từ Công báo hoặc vbpl.vn.`,
         'LEGAL_OCR_LIMIT',
       );
     }
@@ -250,7 +250,7 @@ async function readLegalText(buffer: Buffer, mimeType: string): Promise<Extracte
   if (mimeType === DOCX_MIME_TYPE) return plain((await mammoth.extractRawText({ buffer })).value, 'docx');
   if (mimeType === DOC_MIME_TYPE) return plain((await new WordExtractor().extract(buffer)).getBody(), 'doc');
   if (mimeType === TXT_MIME_TYPE) return plain(buffer.toString('utf-8'), 'txt');
-  throw AppError.badRequest(`Unsupported file type: ${mimeType}`);
+  throw AppError.badRequest(`Định dạng tệp không được hỗ trợ: ${mimeType}`);
 }
 
 export async function extractLegalText(buffer: Buffer, mimeType: string): Promise<ExtractedLegalText> {
@@ -260,7 +260,7 @@ export async function extractLegalText(buffer: Buffer, mimeType: string): Promis
     return { ...extracted, text: normalizeExtractedText(extracted.text) };
   } catch (err) {
     if (err instanceof AppError) throw err;
-    throw AppError.badRequest('The legal document could not be read; check that the file is not corrupted');
+    throw AppError.badRequest('Không đọc được văn bản pháp luật. Vui lòng kiểm tra tệp có bị hỏng không.');
   }
 }
 

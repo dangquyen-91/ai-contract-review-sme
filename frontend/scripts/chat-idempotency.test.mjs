@@ -5,12 +5,13 @@ import vm from 'node:vm';
 import { randomUUID } from 'node:crypto';
 import ts from 'typescript';
 import { NextRequest, NextResponse } from 'next/server.js';
+import { withBackendHelper } from './fixtures/inline-backend.mjs';
 
 function load(file, deps, globals = {}) {
   const exports = {};
-  const source = ts.transpileModule(fs.readFileSync(new URL(file, import.meta.url), 'utf8'), {
+  const source = withBackendHelper(ts.transpileModule(fs.readFileSync(new URL(file, import.meta.url), 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  }).outputText;
+  }).outputText);
   vm.runInNewContext(source, {
     exports, require: (name) => {
       assert.ok(name in deps, `Missing module ${name}`);
@@ -27,6 +28,11 @@ class ApiClientError extends Error {
 }
 
 const contractId = 'a'.repeat(24);
+// Proxies verify the session server-side; the test session carries the cookie's token.
+const proxyDeps = {
+  'next/server': { NextResponse },
+  '@/lib/auth/api-session': { getApiSession: async () => ({ accessToken: 'test-token' }) },
+};
 const quotaMessage = 'chat quota exhausted. Upgrade your plan or wait for the next period.';
 const keyPattern = /^[A-Za-z0-9_-]{8,128}$/;
 
@@ -38,7 +44,7 @@ function request(url, options) {
 
 test('streaming chat reaches quota validation with a unique valid key per question', async () => {
   const keys = [];
-  const proxy = load('../lib/api/contract-proxy.ts', { 'next/server': { NextResponse } }, {
+  const proxy = load('../lib/api/contract-proxy.ts', proxyDeps, {
     fetch: async (_url, options) => {
       const key = options.headers['Idempotency-Key'];
       assert.match(key, keyPattern);
@@ -66,7 +72,7 @@ test('streaming chat reaches quota validation with a unique valid key per questi
 
 test('regular chat forwards the generated key and preserves quota errors', async () => {
   const keys = [];
-  const proxy = load('../lib/api/contract-proxy.ts', { 'next/server': { NextResponse } }, {
+  const proxy = load('../lib/api/contract-proxy.ts', proxyDeps, {
     fetch: async (_url, options) => {
       assert.match(options.headers['Idempotency-Key'], keyPattern);
       keys.push(options.headers['Idempotency-Key']);
@@ -80,6 +86,7 @@ test('regular chat forwards the generated key and preserves quota errors', async
       }), contractId, '/chat', { method: 'POST' }),
     },
     '@/lib/api/contract-stream': {},
+    '@/lib/review/issue-counts': { reviewIssueCounts: () => undefined },
   });
   for (let i = 0; i < 2; i++) {
     const response = await contractsApi.askAboutContract(contractId, 'Question');

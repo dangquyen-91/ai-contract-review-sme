@@ -3,20 +3,23 @@ import mongoose, { HydratedDocument } from 'mongoose';
 import type { PaymentLink, Webhook } from '@payos/node';
 import { env } from '../../config/env';
 import { AppError } from '../../errors/AppError';
-import { ContractModel } from '../../models/contract.model';
-import { PaymentAction, PaymentModel, Payment as PaymentData } from '../../models/payment.model';
-import { PlanCode, PlanModel } from '../../models/subscription.model';
+import {
+  PaymentAction,
+  PaymentModel,
+  Payment as PaymentData,
+  isReplaceableOrder,
+} from '../../models/payment.model';
+import { PlanCode, PlanModel, TopUpPackCode } from '../../models/subscription.model';
 import {
   activatePaidSubscription,
   lockSubscriptionOrganization,
+  quotePlanCheckout,
   requireSubscriptionAccess,
-  validatePaidSubscriptionPurchase,
 } from './subscription.service';
 import * as provider from './payos.service';
-import {
-  contractReviewQuote,
-  activateContractReviewPurchase,
-} from './contractReviewPurchase.service';
+import { activateContractReviewPurchase } from './contractReviewPurchase.service';
+import { activateTopUp, quoteTopUp } from './topUp.service';
+import { recordAudit } from '../audit/audit.service';
 
 type Payment = HydratedDocument<PaymentData>;
 type Purchase =
@@ -27,18 +30,29 @@ type Purchase =
       contractId: string;
       versionId: string;
       expectedAmount: number;
+    }
+  | {
+      purpose: 'top_up';
+      action: 'purchase';
+      packCode: TopUpPackCode;
+      expectedAmount: number;
     };
+const isTopUp = (input: Purchase): input is Extract<Purchase, { purpose: 'top_up' }> =>
+  'purpose' in input && input.purpose === 'top_up';
 const isReviewPurchase = (
   input: Purchase,
 ): input is Extract<Purchase, { purpose: 'contract_review' }> =>
   'purpose' in input && input.purpose === 'contract_review';
 const reference = (orderCode: number) => `payos:${orderCode}`;
 
-function view(order: Payment) {
+export function view(order: Payment) {
   return {
     orderCode: order.orderCode,
     orgId: order.orgId,
-    planCode: order.planCode,
+    planCode: order.planCode ?? null,
+    packCode: order.packCode ?? null,
+    topUpKind: order.topUpKind ?? null,
+    topUpUnits: order.topUpUnits ?? null,
     purpose: order.purpose ?? 'subscription',
     contractId: order.contractId?.toString() ?? null,
     versionId: order.versionId?.toString() ?? null,
@@ -68,59 +82,70 @@ export async function createPayment(
   provider.getPayOS();
   const previous = await PaymentModel.findOne({ orgId, idempotencyKey });
   if (previous) return repeat(previous, input);
-  const reviewQuote = isReviewPurchase(input)
-    ? await contractReviewQuote(userId, orgId, input.contractId)
-    : null;
-  const plan = !isReviewPurchase(input)
-    ? await PlanModel.findOne({ code: input.planCode }).lean()
-    : null;
-  if (isReviewPurchase(input)) {
-    if (
-      !reviewQuote?.canPurchase ||
-      reviewQuote.versionId !== input.versionId ||
-      reviewQuote.amount !== input.expectedAmount
-    )
+  if (isReviewPurchase(input))
+    throw AppError.conflict(
+      'LawScan không còn bán lượt rà soát theo từng hợp đồng. Hãy nâng cấp gói hoặc mua thêm lượt cho gói trả phí.',
+      'CONTRACT_REVIEW_PURCHASE_CLOSED',
+    );
+  const topUp = isTopUp(input) ? await quoteTopUp(orgId, input.packCode) : null;
+  const plan =
+    !isTopUp(input)
+      ? await PlanModel.findOne({ code: input.planCode }).lean()
+      : null;
+  // The server decides the plan action and price; the client's action must agree.
+  const planQuote =
+    !isTopUp(input)
+      ? await quotePlanCheckout(userId, orgId, input.planCode)
+      : null;
+  if (planQuote) {
+    if (planQuote.needsSchedule)
       throw AppError.conflict(
-        'Phí hoặc phiên bản hợp đồng đã thay đổi. Hãy kiểm tra lại trước khi thanh toán.',
-        'REVIEW_QUOTE_CHANGED',
+        'Gói thấp hơn được chọn bằng cách đặt lịch hạ gói, rồi thanh toán khi gia hạn.',
+        'DOWNGRADE_NOT_SCHEDULED',
       );
-  } else if (!plan || plan.price <= 0) throw AppError.badRequest('Choose a paid plan');
-  const amount = reviewQuote?.amount ?? plan!.price;
-  const itemName = reviewQuote ? 'Rà soát hợp đồng LawScan' : plan!.name;
-  const purchase = reviewQuote
+    if (planQuote.action !== (input as { action: PaymentAction }).action)
+      throw AppError.conflict(
+        'Thông tin gói đã thay đổi. Vui lòng tải lại trang trước khi thanh toán.',
+        'PLAN_QUOTE_CHANGED',
+      );
+    if (planQuote.blockReason)
+      throw new AppError(
+        planQuote.blockReason,
+        planQuote.blockStatus ?? 409,
+        true,
+        planQuote.blockCode ?? undefined,
+      );
+  }
+  if (isTopUp(input)) {
+    if (topUp!.pack.price !== input.expectedAmount)
+      throw AppError.conflict(
+        'Giá gói mua thêm lượt đã thay đổi. Hãy kiểm tra lại trước khi thanh toán.',
+        'TOP_UP_PRICE_CHANGED',
+      );
+  } else if (!plan || plan.price <= 0) throw AppError.badRequest('Vui lòng chọn gói trả phí.');
+  const amount = topUp?.pack.price ?? planQuote!.amount!;
+  const itemName = topUp ? `LawScan ${topUp.pack.name}` : plan!.name;
+  const purchase = topUp
     ? {
-        purpose: 'contract_review',
+        purpose: 'top_up',
         action: 'purchase',
-        contractId: reviewQuote.contractId,
-        versionId: reviewQuote.versionId,
-        pageCount: reviewQuote.pageCount,
-        reviewUnits: reviewQuote.units,
-        unitPrice: reviewQuote.unitPrice,
+        packCode: topUp.pack.code,
+        topUpKind: topUp.pack.kind,
+        topUpUnits: topUp.pack.units,
+        subscriptionPeriodId: topUp.periodId,
       }
     : input;
   const orderCode = randomInt(1_000_000_000_000, 10_000_000_000_000);
-  if (!isReviewPurchase(input))
-    await validatePaidSubscriptionPurchase({
-      orgId,
-      ...input,
-      amount,
-      paymentReference: reference(orderCode),
-    });
+  await releaseAbandonedOrder(orgId, idempotencyKey);
   const { order, created } = await mongoose.connection.transaction(async (session) => {
     await lockSubscriptionOrganization(orgId, session);
-    if (
-      reviewQuote &&
-      !(await ContractModel.exists({
-        _id: reviewQuote.contractId,
-        orgId,
-        uploadedBy: userId,
-      }).session(session))
-    )
-      throw AppError.notFound('Hợp đồng không còn tồn tại.');
     const existing = await PaymentModel.findOne({ orgId, idempotencyKey }).session(session);
     if (existing) return { order: existing, created: false };
     if (await PaymentModel.exists({ orgId, isOpen: true }).session(session)) {
-      throw AppError.conflict('An unfinished payment exists. Synchronize or cancel it first.');
+      throw AppError.conflict(
+        'Đang có đơn thanh toán chưa hoàn tất. Hãy kiểm tra hoặc hủy đơn đó trước khi tạo đơn mới.',
+        'PAYMENT_IN_PROGRESS',
+      );
     }
     const [order] = await PaymentModel.create(
       [
@@ -131,6 +156,7 @@ export async function createPayment(
           orderCode,
           ...purchase,
           amount,
+          ...(planQuote ? { quotedAt: planQuote.quotedAt } : {}),
           expiresAt: new Date(Date.now() + 15 * 60_000),
         },
       ],
@@ -150,7 +176,7 @@ export async function createPayment(
       expiredAt: Math.floor(order.expiresAt.getTime() / 1000),
     });
     if (link.orderCode !== orderCode || link.amount !== order.amount || link.currency !== 'VND') {
-      throw new AppError('payOS returned mismatched order information', 502);
+      throw new AppError('Cổng thanh toán trả về thông tin đơn không khớp.', 502);
     }
     // A webhook may arrive before the create request returns. Never overwrite its state.
     await PaymentModel.updateOne(
@@ -174,31 +200,105 @@ export async function createPayment(
       { _id: order._id, status: 'creating' },
       {
         $set: {
-          providerError: 'Payment creation was not confirmed. Synchronize or cancel this order.',
+          providerError: 'Chưa xác nhận được việc tạo đơn ở cổng thanh toán. Hãy kiểm tra hoặc hủy đơn này.',
         },
       },
     );
-    throw new AppError(`Payment creation was not confirmed. Synchronize order ${orderCode}.`, 502);
+    throw new AppError(
+      `Chưa xác nhận được đơn #${orderCode} ở cổng thanh toán. Hãy kiểm tra lại đơn trước khi thanh toán.`,
+      502,
+    );
   }
 }
 
+/**
+ * A new checkout replaces an unpaid order whose payment link was confirmed, e.g. a
+ * payOS tab the owner closed. payOS is asked to cancel it first; if it was paid in
+ * the meantime it is settled instead and the new checkout stops, so nothing is
+ * charged twice. A link payOS will no longer cancel (it expired) is read back
+ * instead, and an order payOS never created is closed once its checkout window has
+ * passed. Anything still uncertain (unreachable payOS, partial payment) keeps
+ * blocking until it is synchronized or cancelled explicitly.
+ */
+async function releaseAbandonedOrder(orgId: string, idempotencyKey: string) {
+  const open = await PaymentModel.findOne({ orgId, isOpen: true });
+  // A retry of this same checkout returns that order; never cancel its own link.
+  if (!open || open.idempotencyKey === idempotencyKey) return;
+  try {
+    if (isReplaceableOrder(open)) {
+      try {
+        await reconcile(open, await provider.cancelPaymentLink(open.orderCode));
+      } catch {
+        await refresh(open);
+      }
+    } else if (neverConfirmed(open) && open.expiresAt <= new Date()) await refresh(open);
+    else return;
+  } catch {
+    return; // Leave it open; the transaction below reports the unfinished order.
+  }
+  const settled = await PaymentModel.findById(open._id);
+  if (settled?.paidAt)
+    throw AppError.conflict(
+      `Đơn #${open.orderCode} vừa được thanh toán. Kiểm tra lại gói và lịch sử thanh toán trước khi tạo đơn mới.`,
+      'PREVIOUS_ORDER_PAID',
+    );
+}
+
 function repeat(order: Payment, input: Purchase) {
-  const matches = isReviewPurchase(input)
-    ? order.purpose === 'contract_review' &&
-      order.contractId?.toString() === input.contractId &&
-      order.versionId?.toString() === input.versionId &&
+  const matches = isTopUp(input)
+    ? order.purpose === 'top_up' &&
+      order.packCode === input.packCode &&
       order.amount === input.expectedAmount
-    : order.purpose !== 'contract_review' && order.planCode === input.planCode;
+    : isReviewPurchase(input)
+      ? order.purpose === 'contract_review' &&
+        order.contractId?.toString() === input.contractId &&
+        order.versionId?.toString() === input.versionId &&
+        order.amount === input.expectedAmount
+      : (order.purpose ?? 'subscription') === 'subscription' &&
+        order.planCode === input.planCode;
   if (!matches || order.action !== input.action) {
-    throw AppError.conflict('Idempotency-Key was already used for another purchase');
+    throw AppError.conflict('Mã yêu cầu thanh toán đã được dùng cho giao dịch khác. Vui lòng tải lại trang.');
   }
   return view(order);
+}
+
+const neverConfirmed = (order: Payment) => !order.paidAt && !order.paymentLinkId;
+
+/**
+ * payOS answered that it has no such order: creating its link failed or timed out
+ * before payOS stored it. Nothing can be paid on it, so once its checkout window has
+ * passed it is closed instead of blocking every later purchase of the account.
+ */
+async function closeNeverCreated(order: Payment, error: unknown) {
+  if (!(error instanceof AppError) || error.code !== provider.PROVIDER_REJECTED || !neverConfirmed(order))
+    throw error;
+  if (order.expiresAt > new Date())
+    throw AppError.conflict(
+      `Cổng thanh toán chưa ghi nhận đơn #${order.orderCode}; chưa có khoản tiền nào bị trừ. Hãy kiểm tra lại sau ${order.expiresAt.toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit' })} để đóng đơn.`,
+      'PAYMENT_NOT_CREATED_YET',
+    );
+  await PaymentModel.updateOne(
+    { _id: order._id, paidAt: null, paymentLinkId: null },
+    { $set: { status: 'failed', isOpen: false }, $unset: { providerError: 1 } },
+  );
+  return view((await PaymentModel.findById(order._id))!);
+}
+
+/** Reads the order back from payOS and applies its state. */
+async function refresh(order: Payment) {
+  let remote: PaymentLink;
+  try {
+    remote = await provider.getPaymentLink(order.orderCode);
+  } catch (error) {
+    return closeNeverCreated(order, error);
+  }
+  return reconcile(order, remote);
 }
 
 async function ownedOrder(userId: string, orgId: string, orderCode: number) {
   await requireSubscriptionAccess(userId, orgId, true);
   const order = await PaymentModel.findOne({ orgId, orderCode });
-  if (!order) throw AppError.notFound('Payment not found');
+  if (!order) throw AppError.notFound('Không tìm thấy đơn thanh toán.');
   return order;
 }
 
@@ -215,21 +315,45 @@ export async function listPayments(userId: string, orgId: string, page: number) 
   return { items: orders.map(view), page, pageSize: 20 };
 }
 
+/** Marks the order fulfilled once and records it; repeated notifications record nothing. */
+async function markFulfilled(order: Payment, extra: Record<string, unknown> = {}) {
+  const result = await PaymentModel.updateOne(
+    { _id: order._id, fulfilledAt: null },
+    { $set: { fulfilledAt: new Date(), isOpen: false, ...extra }, $unset: { fulfillmentError: 1, providerError: 1 } },
+  );
+  if (result.modifiedCount)
+    await recordAudit({
+      action: 'payment.fulfilled',
+      actor: { role: 'system' },
+      orgId: order.orgId.toString(),
+      target: { type: 'payment', id: String(order.orderCode), label: order.planCode ?? order.packCode ?? order.purpose ?? null },
+      changes: { amount: order.amount, purpose: order.purpose ?? 'subscription', action: order.action },
+    });
+}
+
 async function fulfill(order: Payment) {
   if (order.fulfilledAt) return;
   try {
     if (order.purpose === 'contract_review') {
       await activateContractReviewPurchase(order);
-      await PaymentModel.updateOne(
-        { _id: order._id, fulfilledAt: null },
-        {
-          $set: { fulfilledAt: new Date(), isOpen: false },
-          $unset: { fulfillmentError: 1, providerError: 1 },
-        },
-      );
+      await markFulfilled(order);
       return;
     }
-    if (!order.planCode) throw AppError.conflict('Missing subscription plan');
+    if (order.purpose === 'top_up') {
+      await activateTopUp(
+        {
+          orgId: order.orgId.toString(),
+          packCode: order.packCode!,
+          amount: order.amount,
+          paymentReference: reference(order.orderCode),
+          periodId: order.subscriptionPeriodId?.toString(),
+        },
+        order.paidAt!,
+      );
+      await markFulfilled(order);
+      return;
+    }
+    if (!order.planCode) throw AppError.conflict('Đơn thanh toán thiếu thông tin gói dịch vụ.');
     const period = await activatePaidSubscription(
       {
         orgId: order.orgId.toString(),
@@ -237,28 +361,33 @@ async function fulfill(order: Payment) {
         action: order.action,
         amount: order.amount,
         paymentReference: reference(order.orderCode),
+        orderedAt: order.quotedAt ?? order.createdAt,
       },
       order.paidAt!,
     );
     // Stable paymentReference makes a crash between activation and this update recoverable.
-    await PaymentModel.updateOne(
-      { _id: order._id, fulfilledAt: null },
-      {
-        $set: { fulfilledAt: new Date(), subscriptionPeriodId: period._id, isOpen: false },
-        $unset: { fulfillmentError: 1, providerError: 1 },
-      },
-    );
+    await markFulfilled(order, { subscriptionPeriodId: period._id });
   } catch (error) {
+    await recordAudit({
+      action: 'payment.activation_failed',
+      actor: { role: 'system' },
+      orgId: order.orgId.toString(),
+      target: { type: 'payment', id: String(order.orderCode), label: order.planCode ?? order.packCode ?? order.purpose ?? null },
+      changes: { reason: error instanceof AppError ? error.message : 'Kích hoạt chưa thành công.' },
+    });
     await PaymentModel.updateOne(
       { _id: order._id, fulfilledAt: null },
       {
         $set: {
           fulfillmentError:
-            error instanceof AppError ? error.message : 'Activation failed; retry synchronization.',
+            error instanceof AppError ? error.message : 'Kích hoạt chưa thành công; hãy kiểm tra lại đơn.',
         },
       },
     );
-    throw new AppError('Payment received, but activation is pending. Retry synchronization.', 503);
+    throw new AppError(
+      'Đã nhận thanh toán nhưng chưa kích hoạt xong. Hãy bấm kiểm tra lại; không thanh toán thêm.',
+      503,
+    );
   }
 }
 
@@ -268,13 +397,11 @@ async function reconcile(order: Payment, remote: PaymentLink) {
     remote.amount !== order.amount ||
     (order.paymentLinkId && remote.id !== order.paymentLinkId)
   ) {
-    throw AppError.conflict('payOS order information does not match the stored purchase');
+    throw AppError.conflict('Thông tin đơn ở cổng thanh toán không khớp với đơn đã lưu.');
   }
   if (remote.status === 'PAID') {
     if (remote.amountPaid !== order.amount || remote.amountRemaining !== 0) {
-      throw AppError.conflict(
-        'Paid amount does not match the stored purchase; manual review required',
-      );
+      throw AppError.conflict('Số tiền đã thanh toán không khớp với đơn; cần bộ phận hỗ trợ kiểm tra.');
     }
     // Serialize concurrent notifications; preserve the time first confirmed as paid.
     await PaymentModel.updateOne(
@@ -330,14 +457,21 @@ async function reconcile(order: Payment, remote: PaymentLink) {
 export async function syncPayment(userId: string, orgId: string, orderCode: number) {
   const order = await ownedOrder(userId, orgId, orderCode);
   if (order.fulfilledAt) return view(order);
-  return reconcile(order, await provider.getPaymentLink(orderCode));
+  return refresh(order);
 }
 
 export async function cancelPayment(userId: string, orgId: string, orderCode: number) {
   const order = await ownedOrder(userId, orgId, orderCode);
-  if (order.paidAt) throw AppError.conflict('A paid order cannot be cancelled here');
+  if (order.paidAt) throw AppError.conflict('Đơn đã thanh toán không thể hủy.');
+  let remote: PaymentLink;
+  try {
+    remote = await provider.cancelPaymentLink(orderCode);
+  } catch {
+    // payOS refuses to cancel a link that expired or was never created; read its real state.
+    return refresh(order);
+  }
   // Cancellation can race with payment; the authoritative response may already be PAID.
-  return reconcile(order, await provider.cancelPaymentLink(orderCode));
+  return reconcile(order, remote);
 }
 
 export async function receivePaymentWebhook(body: Webhook) {
@@ -352,7 +486,7 @@ export async function receivePaymentWebhook(body: Webhook) {
     data.amount <= 0 ||
     (order.paymentLinkId && data.paymentLinkId !== order.paymentLinkId)
   ) {
-    throw AppError.badRequest('Webhook does not match the stored purchase');
+    throw AppError.badRequest('Dữ liệu webhook không khớp với đơn hàng.');
   }
   if (order.fulfilledAt) return;
   // Reconcile total paid from payOS; webhook amount can be a partial transfer.

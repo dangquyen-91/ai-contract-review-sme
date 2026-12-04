@@ -40,7 +40,7 @@ export function AccountMenu({
           <DropdownMenu.Separator className="my-1 h-px bg-slate-100" />
           <DropdownMenu.Item asChild>
             <Link
-              href="/ho-so"
+              href="/profile"
               className="flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 outline-none focus:bg-blue-50"
             >
               <Icon name="user" className="h-4 w-4" />
@@ -71,7 +71,7 @@ export function AccountSummary({
   const name = data?.user.name ?? fallbackName;
   return (
     <Link
-      href="/ho-so"
+      href="/profile"
       className="flex items-center gap-2 rounded-lg px-2 py-1 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-blue-500"
       aria-label="Mở hồ sơ cá nhân"
     >

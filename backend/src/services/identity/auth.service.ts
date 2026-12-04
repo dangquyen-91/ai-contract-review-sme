@@ -60,7 +60,7 @@ export async function register(input: RegisterInput) {
   if (input.invitationToken) await getPendingInvitation(input.invitationToken, input.email);
   const existing = await UserModel.findOne({ email: input.email });
   if (existing) {
-    throw AppError.conflict('Email already registered');
+    throw AppError.conflict('Email này đã được đăng ký. Vui lòng đăng nhập.');
   }
 
   return startEmailVerification({
@@ -74,12 +74,12 @@ export async function register(input: RegisterInput) {
 export async function login(input: LoginInput) {
   const user = await UserModel.findOne({ email: input.email }).select('+passwordHash');
   if (!user || !user.isActive) {
-    throw AppError.unauthorized('Invalid credentials');
+    throw AppError.unauthorized('Email hoặc mật khẩu không đúng.');
   }
 
   const valid = await bcrypt.compare(input.password, user.passwordHash);
   if (!valid) {
-    throw AppError.unauthorized('Invalid credentials');
+    throw AppError.unauthorized('Email hoặc mật khẩu không đúng.');
   }
 
   if (input.invitationToken) await getPendingInvitation(input.invitationToken, user.email);
@@ -111,14 +111,14 @@ export async function refresh(
       workspace?: Workspace;
     };
   } catch {
-    throw AppError.unauthorized('Invalid or expired refresh token');
+    throw AppError.unauthorized('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
   }
 
   const user = await UserModel.findById(payload.sub);
   if (!user || !user.isActive || (payload.authVersion ?? 0) !== (user.authVersion ?? 0)) {
-    throw AppError.unauthorized('Invalid refresh token');
+    throw AppError.unauthorized('Phiên đăng nhập không còn hiệu lực. Vui lòng đăng nhập lại.');
   }
-  if (!user.emailVerifiedAt) throw AppError.unauthorized('Verify your email by signing in again');
+  if (!user.emailVerifiedAt) throw AppError.unauthorized('Vui lòng đăng nhập lại để xác minh email.');
 
   if (invitationToken) await getPendingInvitation(invitationToken, user.email);
 
@@ -138,7 +138,7 @@ export async function completeOnboarding(userId: string) {
   );
 
   if (!user || !user.isActive) {
-    throw AppError.unauthorized('User is inactive or no longer exists');
+    throw AppError.unauthorized('Tài khoản đã bị khóa hoặc không còn tồn tại.');
   }
 
   return { user, access: await loadAccess(user) };

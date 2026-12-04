@@ -6,6 +6,6 @@ import { needsOnboarding } from "@/lib/routing/workspace-path";
 export async function requirePermission(permission: keyof typeof permissions) {
   const session = await requireSession();
   if (!permissions[permission](session.user.role)) notFound();
-  if (needsOnboarding(session.user) && !["administrator", "manager", "staff", "expert"].includes(session.user.role)) redirect("/chon-to-chuc");
+  if (needsOnboarding(session.user) && !["administrator", "manager", "staff", "expert"].includes(session.user.role)) redirect("/select-organization");
   return session;
 }

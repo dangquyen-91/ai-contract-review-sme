@@ -13,7 +13,7 @@ export function PricingSection() {
         <PricingPlans />
         <p className="text-center text-[length:12px] text-[#6c7a91] mt-7">
           Giá và hạn mức theo tháng. Thanh toán gói trả phí chưa được kết nối trên giao diện này.
-          {" "}<Link href="/goi-dich-vu" className="text-[color:var(--ls-blue)] text-[length:17px] [@media_(max-width:_600px)]:text-[length:14px]">Xem trang gói dịch vụ →</Link>
+          {" "}<Link href="/pricing" className="text-[color:var(--ls-blue)] text-[length:17px] [@media_(max-width:_600px)]:text-[length:14px]">Xem trang gói dịch vụ →</Link>
         </p>
       </div>
     </section>

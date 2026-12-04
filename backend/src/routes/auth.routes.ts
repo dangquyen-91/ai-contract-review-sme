@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { validate } from '../middlewares/validate.middleware';
 import {
   completeOnboardingHandler,
+  listWorkspacesHandler,
   loginHandler,
   refreshHandler,
   registerHandler,
@@ -36,7 +37,7 @@ const authLimiter = (keyField?: string) =>
     legacyHeaders: false,
     message: {
       success: false,
-      error: { message: 'Too many authentication requests. Please try again later.' },
+      error: { message: 'Bạn đã thử quá nhiều lần. Vui lòng thử lại sau.' },
     },
   });
 const verificationLimiter = rateLimit({
@@ -47,7 +48,7 @@ const verificationLimiter = rateLimit({
   legacyHeaders: false,
   message: {
     success: false,
-    error: { message: 'Too many verification requests. Please try again later.' },
+    error: { message: 'Bạn đã thử quá nhiều lần. Vui lòng thử lại sau.' },
   },
 });
 
@@ -97,5 +98,6 @@ router.post(
 router.post('/refresh', validate({ body: refreshSchema }), refreshHandler);
 
 router.post('/onboarding/complete', requireAuth, completeOnboardingHandler);
+router.get('/workspaces', requireAuth, listWorkspacesHandler);
 
 export default router;

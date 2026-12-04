@@ -8,6 +8,7 @@ export type ExpertVerification = {
   contractId: string;
   status: ExpertVerificationStatus;
   attempt: number;
+  shareOriginalFile?: boolean;
   requestedBy: string | VerificationPerson;
   requestedAt: string;
   requestNote?: string;
@@ -20,6 +21,8 @@ export type ExpertVerification = {
 export type ExpertVerificationResult = {
   verification: ExpertVerification | null;
   actions: { _id: string; action: string; reason?: string; createdAt: string }[];
+  // Whether the plan in use lets this account send a review to an expert.
+  expertSupport?: boolean;
 };
 
 export type RequestVerificationInput = { note?: string; consent: true };

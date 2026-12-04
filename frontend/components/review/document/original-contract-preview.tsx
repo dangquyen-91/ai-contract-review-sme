@@ -4,17 +4,57 @@ import { Button } from "@/components/ui/button";
 
 import { useEffect, useRef, useState } from "react";
 import { useContractFile } from "@/hooks/contracts/use-contracts";
+import type { UseQueryResult } from "@tanstack/react-query";
 
 function normalizeText(value: string) {
   return value.normalize("NFKC").replace(/[\u00ad\u200b-\u200d\ufeff]/g, "").replace(/\s+/g, " ").trim();
+}
+
+function locateParagraph(paragraphs: HTMLElement[], target: { text: string; context?: string }) {
+  if (target.context !== undefined) {
+    // The quote may appear in several articles; locate its clause before the quote.
+    let cursor = 0;
+    const blocks = paragraphs.map((element) => ({ element, text: normalizeText(element.textContent ?? "") }))
+      .filter((block) => block.text.length > 0)
+      .map((block) => {
+        const start = cursor;
+        cursor += block.text.length + 1;
+        return { ...block, start, end: start + block.text.length };
+      });
+    const documentText = blocks.map((block) => block.text).join(" ");
+    const context = normalizeText(target.context);
+    const quote = normalizeText(target.text);
+    if (!context || !quote) return;
+    const contextStart = documentText.indexOf(context);
+    const quoteStart = context.indexOf(quote);
+    if (contextStart < 0 || quoteStart < 0 || documentText.indexOf(context, contextStart + 1) >= 0) return;
+    const position = contextStart + quoteStart;
+    return blocks.find((block) => block.start <= position && position < block.end)?.element;
+  }
+
+  const lines = target.text.split(/\r?\n/).map(normalizeText).filter((line) => line.length >= 8).slice(0, 8);
+  return lines.reduce<HTMLElement | undefined>((match, line) =>
+    match ?? paragraphs.find((item) => normalizeText(item.textContent ?? "").includes(line.slice(0, 120))), undefined);
 }
 
 export function OriginalContractPreview({ contractId, mimeType, fileName, target, version, redacted = false, onTextFallback }: {
   contractId: string;
   mimeType: string;
   fileName?: string;
-  target?: { text: string; requestId: number } | null;
+  target?: { text: string; context?: string; requestId: number } | null;
   version?: string;
+  redacted?: boolean;
+  onTextFallback?: () => void;
+}) {
+  const fileQuery = useContractFile(contractId, version, redacted);
+  return <ContractFilePreview fileQuery={fileQuery} mimeType={mimeType} fileName={fileName} target={target} redacted={redacted} onTextFallback={onTextFallback} />;
+}
+
+export function ContractFilePreview({ fileQuery, mimeType, fileName, target, redacted = false, onTextFallback }: {
+  fileQuery: UseQueryResult<Blob, Error>;
+  mimeType: string;
+  fileName?: string;
+  target?: { text: string; context?: string; requestId: number } | null;
   redacted?: boolean;
   onTextFallback?: () => void;
 }) {
@@ -26,7 +66,6 @@ export function OriginalContractPreview({ contractId, mimeType, fileName, target
   const [fileUrl, setFileUrl] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   const isDocx = mimeType === "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
-  const fileQuery = useContractFile(contractId, version, redacted);
   const blob = fileQuery.isError ? undefined : fileQuery.data;
   const error = fileQuery.isError || renderError;
 
@@ -94,9 +133,7 @@ export function OriginalContractPreview({ contractId, mimeType, fileName, target
     if (redacted || !isDocx || !rendered || !target || !containerRef.current) return;
     const container = containerRef.current;
     const paragraphs = Array.from(container.querySelectorAll<HTMLElement>("p"));
-    const lines = target.text.split(/\r?\n/).map(normalizeText).filter((line) => line.length >= 8).slice(0, 8);
-    const paragraph = lines.reduce<HTMLElement | undefined>((match, line) =>
-      match ?? paragraphs.find((item) => normalizeText(item.textContent ?? "").includes(line.slice(0, 120))), undefined);
+    const paragraph = locateParagraph(paragraphs, target);
 
     if (!paragraph) {
       setLocationNotFound(true);
@@ -125,8 +162,8 @@ export function OriginalContractPreview({ contractId, mimeType, fileName, target
   }, [redacted, isDocx, rendered, target]);
 
   const errorMessage = error && <div role="alert" className="m-4 rounded-xl border border-[#e4e8ef] bg-white p-5 text-ui text-[#607087]">
-    <p className="m-0">{redacted ? "Chưa thể hiển thị bản DOCX đã che. Tài liệu chứa ảnh hoặc nội dung nhúng có thể chưa được hỗ trợ. Bạn có thể xem văn bản đã che." : "Không thể hiển thị file gốc. Bạn vẫn có thể chọn “Văn bản đầy đủ” để xem nội dung."}</p>
-    {redacted && onTextFallback && <Button variant="outline" size="sm" type="button" onClick={onTextFallback} className="mt-3 mr-2">Xem văn bản đã che</Button>}
+    <p className="m-0">{redacted ? "Chưa thể hiển thị bản DOCX đã che. Tài liệu chứa ảnh hoặc nội dung nhúng có thể chưa được hỗ trợ. Bạn có thể xem văn bản đã che." : onTextFallback ? "Không thể hiển thị file gốc." : "Không thể hiển thị file gốc. Bạn vẫn có thể chọn “Văn bản đầy đủ” để xem nội dung."}</p>
+    {onTextFallback && <Button variant="outline" size="sm" type="button" onClick={onTextFallback} className="mt-3 mr-2">{redacted ? "Xem văn bản đã che" : "Xem văn bản đầy đủ"}</Button>}
     <Button variant="outline" size="sm" type="button" disabled={fileQuery.isFetching} onClick={() => { void fileQuery.refetch().then((response) => { if (!response.isError) setAttempt((value) => value + 1); }); }} className="mt-3">{fileQuery.isFetching ? "Đang tải lại…" : "Thử tải lại file"}</Button>
   </div>;
   const loadingMessage = !error && !rendered && <p role="status" className="m-4 text-ui text-[#607087]">{redacted ? "Đang chuẩn bị bản DOCX đã che…" : "Đang tải file gốc…"}</p>;

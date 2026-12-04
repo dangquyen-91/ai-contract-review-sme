@@ -5,7 +5,8 @@ import { UsageRunModel, SubscriptionPeriodModel } from '../../models/subscriptio
 import { assertUsageAvailable, type UsageKind } from './usagePolicy';
 import { assertUsageAccess, assertNoActiveReview, calculateUsageCost } from './usageAccess.service';
 import { lockSubscriptionOrganization, resolveSubscription } from './subscription.service';
-import { ContractReviewPurchaseModel } from '../../models/contractReviewPurchase.model';
+import { ContractModel } from '../../models/contract.model';
+import { findContractBilling, reviewChatLeft, settleContractCharge } from './contractCharge';
 
 export interface UsageInput {
   orgId: string;
@@ -65,23 +66,28 @@ export async function reserveUsage(input: UsageInput, now = new Date(), leaseMs 
     if (existing) return { run: existing, replayed: true };
     const cost = await calculateUsageCost(input, session);
     await assertNoActiveReview(input, session);
-    const purchase =
-      input.kind === 'analysis'
-        ? await ContractReviewPurchaseModel.findOne({
-            orgId: input.orgId,
-            userId: input.userId,
-            contractId: input.contractId,
-            versionId: cost.versionId,
-          }).session(session)
+    const contract =
+      input.contractId && (input.kind === 'analysis' || input.kind === 'chat')
+        ? await findContractBilling(input.orgId, input.contractId, session)
         : null;
-    if (purchase) {
-      if (purchase.status !== 'available')
-        throw AppError.conflict(
-          purchase.status === 'consumed'
-            ? 'Hợp đồng đã được rà soát bằng lần thanh toán này. Hãy mở kết quả đã lưu.'
-            : 'Lần rà soát đã thanh toán đang được xử lý.',
-          purchase.status === 'consumed' ? 'PAID_REVIEW_COMPLETED' : 'REVIEW_RUNNING',
+    const paidReview = input.kind === 'analysis' ? contract?.paidReview : null;
+    // A purchase already spent on an earlier review no longer applies: a re-review
+    // uses the plan quota like any other request.
+    if (paidReview && paidReview.status !== 'consumed') {
+      if (paidReview.status !== 'available')
+        throw AppError.conflict('Lần rà soát đã thanh toán đang được xử lý.', 'REVIEW_RUNNING');
+      // Paid units cover part of the review; the rest comes from the plan quota.
+      const planUnits = Math.max(0, cost.units - paidReview.units);
+      if (planUnits > 0) {
+        if (!period)
+          throw AppError.forbidden('Cần gói dịch vụ AI đang hoạt động để thực hiện thao tác này.', 'AI_PLAN_REQUIRED');
+        assertUsageAvailable(period, 'analysis', planUnits);
+        await SubscriptionPeriodModel.updateOne(
+          { _id: period._id },
+          { $inc: { analysisReserved: planUnits } },
+          { session },
         );
+      }
       const [run] = await UsageRunModel.create(
         [
           {
@@ -89,7 +95,8 @@ export async function reserveUsage(input: UsageInput, now = new Date(), leaseMs 
             userId: input.userId,
             contractId: input.contractId,
             ...cost,
-            reviewPurchaseId: purchase._id,
+            chargedToContract: true,
+            ...(planUnits > 0 ? { periodId: period!._id, planUnits } : {}),
             kind: input.kind,
             idempotencyKey: input.idempotencyKey,
             fingerprint,
@@ -98,9 +105,45 @@ export async function reserveUsage(input: UsageInput, now = new Date(), leaseMs 
         ],
         { session },
       );
-      purchase.status = 'reserved';
-      purchase.runId = run._id;
-      await purchase.save({ session });
+      // A purchase left on an earlier version moves to the version being reviewed.
+      await ContractModel.updateOne(
+        { _id: input.contractId, 'paidReview.status': 'available' },
+        {
+          $set: {
+            'paidReview.status': 'reserved',
+            'paidReview.runId': run._id,
+            'paidReview.versionId': cost.versionId,
+            'paidReview.pageCount': cost.pageCount,
+          },
+        },
+        { session },
+      );
+      return { run, replayed: false };
+    }
+    // A paid review includes chat about that contract; spend it before the plan's
+    // shared chat quota so plan questions stay available for other contracts.
+    if (input.kind === 'chat' && contract && reviewChatLeft(contract.reviewChat).available > 0) {
+      await ContractModel.updateOne(
+        { _id: contract._id },
+        { $inc: { 'reviewChat.reserved': cost.units } },
+        { session },
+      );
+      const [run] = await UsageRunModel.create(
+        [
+          {
+            orgId: input.orgId,
+            userId: input.userId,
+            contractId: input.contractId,
+            ...cost,
+            chargedToContract: true,
+            kind: input.kind,
+            idempotencyKey: input.idempotencyKey,
+            fingerprint,
+            leaseExpiresAt: new Date(now.getTime() + leaseMs),
+          },
+        ],
+        { session },
+      );
       return { run, replayed: false };
     }
     if (!period) {
@@ -181,19 +224,7 @@ export async function finishUsage(
       if (run.status !== 'reserved') return;
     }
     if (success && commit) await commit(session);
-    if (run.reviewPurchaseId)
-      await ContractReviewPurchaseModel.updateOne(
-        {
-          _id: run.reviewPurchaseId,
-          status: 'reserved',
-          runId: run._id,
-        },
-        {
-          $set: { status: success ? 'consumed' : 'available' },
-          ...(!success ? { $unset: { runId: '' } } : {}),
-        },
-        { session },
-      );
+    if (run.chargedToContract) await settleContractCharge(run, success, session);
     else
       await SubscriptionPeriodModel.updateOne(
         { _id: run.periodId },

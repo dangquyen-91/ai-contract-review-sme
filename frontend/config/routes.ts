@@ -1,7 +1,7 @@
 import type { DashboardRole } from "@/config/dashboard-roles";
 export const routes = {
   dashboard: "/dashboard", contracts: "/contract", reviewWorkspace: "/review",
-  members: "/members", settings: "/settings", subscription: "/subscription",
+  members: "/members", settings: "/settings", subscription: "/subscription", activity: "/activity",
   management: "/management", organizations: "/management/organizations", legalSources: "/management/legal-sources",
   admin: "/admin", users: "/admin/users",
   contract: (id: string) => "/contract/" + encodeURIComponent(id),

@@ -58,9 +58,9 @@ export function StatusPage({ kind, onRetry }: StatusPageProps) {
             {kind === "error" && onRetry ? (
               <Button onClick={onRetry}><Icon name="arrow" />Thử lại</Button>
             ) : kind === "unauthorized" ? (
-              <Button asChild><a href="/dang-nhap">Đăng nhập lại<Icon name="arrow" /></a></Button>
+              <Button asChild><a href="/login">Đăng nhập lại<Icon name="arrow" /></a></Button>
             ) : kind === "organization" ? (
-              <Button asChild><a href="/chon-to-chuc">Chọn tổ chức<Icon name="arrow" /></a></Button>
+              <Button asChild><a href="/select-organization">Chọn tổ chức<Icon name="arrow" /></a></Button>
             ) : (
               <Button asChild><a href="/">Về trang chủ<Icon name="arrow" /></a></Button>
             )}

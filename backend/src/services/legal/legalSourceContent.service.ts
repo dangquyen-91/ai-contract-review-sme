@@ -106,7 +106,7 @@ export async function analyzeContent(files: LegalFile[], expectedArticleCount?: 
 
 async function loadSource(id: string) {
   const source = await LegalSourceModel.findById(id);
-  if (!source) throw AppError.notFound('Legal source not found');
+  if (!source) throw AppError.notFound('Không tìm thấy văn bản pháp luật.');
   return source;
 }
 
@@ -114,7 +114,7 @@ export async function loadStoredPartFiles(source: HydratedDocument<LegalSource>)
   const missing = source.parts.flatMap((part, index) => (storedFileOf(part) && part.mimeType ? [] : [index]));
   if (missing.length > 0) {
     throw new AppError(
-      `Part(s) ${missing.join(', ')} were uploaded before original files were kept; replace the content with a new file instead`,
+      `Phần ${missing.join(', ')} được tải lên trước khi hệ thống lưu tệp gốc. Vui lòng thay nội dung bằng tệp mới.`,
       409,
       true,
       'LEGAL_FILE_NOT_STORED',
@@ -126,7 +126,7 @@ export async function loadStoredPartFiles(source: HydratedDocument<LegalSource>)
       const buffer = await downloadContractFile(storedFileOf(part)!);
       if (part.fileHash && fileHashOf(buffer) !== part.fileHash) {
         throw new AppError(
-          `The stored file of part ${index} no longer matches its recorded SHA-256`,
+          `Tệp đã lưu của phần ${index} không còn khớp với bản đã ghi nhận.`,
           409,
           true,
           'LEGAL_FILE_CHANGED',
@@ -213,7 +213,7 @@ async function analyzeStoredContent(source: HydratedDocument<LegalSource>, expec
   const content = await analyzeContent(files, expectedCountOf(source, expectedArticleCount));
   const documentNumber = checkDocumentNumber(source.documentNumber, content.documentNumber, source.textKind);
   noteDocumentNumber(content, documentNumber, false);
-  const anchors = checkAnchors(source.code, content.drafts);
+  const anchors = await checkAnchors(source.code, content.drafts);
   noteAnchors(content, anchors, false);
   return { content, checks: { documentNumber, anchors } };
 }
@@ -227,7 +227,7 @@ export async function previewReparse(id: string, expectedArticleCount?: number) 
 export async function assertReplacementFile(source: HydratedDocument<LegalSource>, fileHash: string) {
   if (source.parts.length === 1 && source.parts[0].fileHash === fileHash) {
     throw AppError.conflict(
-      'This file is identical to the stored file; use reparse to read it again',
+      'Tệp này giống hệt tệp đã lưu. Vui lòng dùng chức năng Phân tích lại.',
       'SAME_LEGAL_FILE',
     );
   }
@@ -251,7 +251,7 @@ async function replacementChecks(
     ),
     origin: checkOrigin(input.origin ?? source.origin, source.gazette),
     documentNumber: checkDocumentNumber(source.documentNumber, content.documentNumber, input.textKind ?? source.textKind),
-    anchors: checkAnchors(source.code, content.drafts),
+    anchors: await checkAnchors(source.code, content.drafts),
   };
 }
 
@@ -330,7 +330,7 @@ async function commitContent({ source, content, set, unset = {}, push, history }
     );
     if (!updated.matchedCount) {
       throw AppError.conflict(
-        'The legal source changed while it was being read again; preview it again and retry',
+        'Văn bản pháp luật vừa thay đổi trong lúc phân tích lại. Vui lòng xem trước và thử lại.',
         'LEGAL_SOURCE_CHANGED',
       );
     }

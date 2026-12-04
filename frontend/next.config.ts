@@ -7,6 +7,8 @@ const nextConfig: NextConfig = {
     // On Windows this workspace spends tens of seconds compacting the disk
     // cache. Keep Turbopack's in-memory cache and avoid that extra filesystem IO.
     turbopackFileSystemCacheForDev: process.platform !== "win32",
+    // proxy.ts buffers API request bodies; legal documents may be uploaded up to 20 MB.
+    proxyClientMaxBodySize: "25mb",
   },
   async redirects() {
     return [
@@ -32,6 +34,20 @@ const nextConfig: NextConfig = {
       { source: "/dashboard/:role(owner|staff|expert|user)", destination: "/dashboard", permanent: true },
       { source: "/admin/management", destination: "/admin/users", permanent: true },
       { source: "/admin/userManagement", destination: "/admin/users", permanent: true },
+      // Legacy Vietnamese routes (links already sent in emails, payOS return URLs, bookmarks).
+      { source: "/dang-nhap", destination: "/login", permanent: true },
+      { source: "/dang-ky", destination: "/register", permanent: true },
+      { source: "/quen-mat-khau", destination: "/forgot-password", permanent: true },
+      { source: "/xac-minh-email", destination: "/verify-email", permanent: true },
+      { source: "/loi-moi", destination: "/invitation", permanent: true },
+      { source: "/ho-so", destination: "/profile", permanent: true },
+      { source: "/bao-cao-mau", destination: "/sample-report", permanent: true },
+      { source: "/chon-to-chuc", destination: "/select-organization", permanent: true },
+      { source: "/goi-dich-vu/xac-nhan", destination: "/pricing/confirm", permanent: true },
+      { source: "/goi-dich-vu", destination: "/pricing", permanent: true },
+      { source: "/thanh-toan/ket-qua", destination: "/payment/result", permanent: true },
+      { source: "/thanh-toan/huy", destination: "/payment/cancel", permanent: true },
+      { source: "/thanh-toan/bien-nhan", destination: "/payment/receipt", permanent: true },
     ];
   },
 };

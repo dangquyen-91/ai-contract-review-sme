@@ -29,7 +29,7 @@ export function useSessionKeeper() {
       } catch (error) {
         if (active && isApiClientError(error) && error.status === 401) {
           await clearSessionCache(queryClient);
-          if (active) { router.replace("/dang-nhap"); router.refresh(); }
+          if (active) { router.replace("/login"); router.refresh(); }
         }
       } finally { pending = false; }
     }

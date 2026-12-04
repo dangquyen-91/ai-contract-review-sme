@@ -6,6 +6,7 @@ import type { AuthUser } from "@/types/auth";
 import { isSameOriginRequest } from "@/lib/api/request-origin";
 import { emailVerificationCookie, emailVerificationCookieAge, encodeEmailVerification } from "@/lib/auth/email-verification-session";
 import { getApiSession } from "@/lib/auth/api-session";
+import { backendApiUrl } from "@/lib/api/backend";
 
 const allowedActions = new Set(["login", "register", "refresh", "workspace", "logout", "verify-email", "resend-verification", "google", "forgot-password", "reset-password"]);
 
@@ -18,7 +19,7 @@ export async function GET(request: NextRequest, context: RouteContext<"/api/auth
   }
   if (action !== "google") return NextResponse.json({ success: false }, { status: 404 });
   const clientId = process.env.GOOGLE_CLIENT_ID;
-  if (!clientId) return NextResponse.json({ success: false, error: { message: "Google sign-in is not configured" } }, { status: 503 });
+  if (!clientId) return NextResponse.json({ success: false, error: { message: "Máy chủ chưa cấu hình đăng nhập Google. Vui lòng liên hệ quản trị viên." } }, { status: 503 });
   const nonce = randomBytes(32).toString("hex");
   const response = NextResponse.json({ success: true, data: { clientId, nonce } });
   response.headers.set("Cache-Control", "no-store");
@@ -44,7 +45,6 @@ export async function POST(request: NextRequest, context: RouteContext<"/api/aut
     return NextResponse.json({ success: false, error: { message: "Endpoint không hợp lệ." } }, { status: 404 });
   }
 
-  const apiBaseUrl = process.env.API_BASE_URL ?? "http://localhost:4000";
   const secure = process.env.NODE_ENV === "production";
 
   if (action === "logout") {
@@ -80,7 +80,7 @@ export async function POST(request: NextRequest, context: RouteContext<"/api/aut
     if (action === "google") {
       const nonce = request.cookies.get("lawscan_google_nonce")?.value;
       if (!isSameOriginRequest(request) || !nonce || requestBody.nonce !== nonce) {
-        return NextResponse.json({ success: false, error: { message: "Google sign-in session expired. Reload this page." } }, { status: 403 });
+        return NextResponse.json({ success: false, error: { message: "Phiên đăng nhập Google đã hết hạn. Hãy tải lại trang và chọn tài khoản một lần nữa." } }, { status: 403 });
       }
     }
     let remember = isRefresh
@@ -98,7 +98,7 @@ export async function POST(request: NextRequest, context: RouteContext<"/api/aut
     }
 
     const upstreamBody = isRefresh ? { refreshToken, ...(switchingWorkspace ? { workspace: requestBody.workspace } : {}) } : requestBody;
-    const upstream = await fetch(`${apiBaseUrl}/api/v1/auth/${isRefresh ? "refresh" : action}`, {
+    const upstream = await fetch(backendApiUrl(`/auth/${isRefresh ? "refresh" : action}`), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(upstreamBody),

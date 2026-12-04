@@ -9,8 +9,8 @@ export function needsOnboarding(user: AuthUser) {
 }
 
 export function workspacePath(user: AuthUser | null) {
-  if (!user) return "/dang-nhap";
+  if (!user) return "/login";
   if (["administrator", "manager", "staff", "expert"].includes(user.role)) return routes.home(user.role);
-  if (needsOnboarding(user)) return "/chon-to-chuc";
+  if (needsOnboarding(user)) return "/select-organization";
   return user.role === "user" ? routes.reviewWorkspace : routes.dashboard;
 }

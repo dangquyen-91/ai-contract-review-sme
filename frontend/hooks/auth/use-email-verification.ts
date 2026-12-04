@@ -12,16 +12,16 @@ function errorMessage(error: unknown) {
     return "Không thể xác minh lúc này. Vui lòng thử lại.";
   if (error.status === 429)
     return "Bạn đã thử quá nhiều lần. Vui lòng đợi trước khi gửi lại mã.";
-  if (error.message === "Incorrect verification code")
+  if (error.message === "Mã xác minh chưa đúng.")
     return "Mã OTP chưa đúng. Vui lòng kiểm tra email.";
   if (
-    error.message.includes("expired") ||
-    error.message.includes("unavailable")
+    error.message.includes("hết hạn") ||
+    error.message.includes("không còn hiệu lực")
   )
     return "Mã OTP đã hết hạn hoặc không còn hiệu lực. Hãy gửi lại mã.";
-  if (error.message.includes("Invitation"))
+  if (error.message.includes("Lời mời"))
     return "Lời mời không còn hợp lệ. Hãy mở lại link hoặc liên hệ Owner.";
-  if (error.message === "Email already registered")
+  if (error.message === "Email này đã được đăng ký. Vui lòng đăng nhập.")
     return "Email đã có tài khoản. Hãy quay lại đăng nhập.";
   if (!error.status || error.status >= 500)
     return "Không thể kết nối hoặc gửi email lúc này. Vui lòng thử lại.";
