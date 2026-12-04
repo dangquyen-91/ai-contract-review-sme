@@ -29,7 +29,7 @@ export const createPlaybookUnitHandler = asyncHandler(async (req, res) => {
     target: { type: 'playbook_unit', id: unit.id, label: unit.title },
     changes: { kind: unit.kind, key: unit.key, ...changes },
   });
-  res.set('Location', `/api/v1/manager/playbooks/units/${unit.id}`);
+  res.set('Location', `/api/v1/playbook/units/${unit.id}`);
   ok(res, unit, 201);
 });
 
@@ -92,7 +92,7 @@ export const publishPlaybookHandler = asyncHandler(async (req, res) => {
       playbooks: changes.playbooks.added.length + changes.playbooks.removed.length + changes.playbooks.changed.length,
     },
   });
-  res.set('Location', `/api/v1/manager/playbooks/releases/${release.id}`);
+  res.set('Location', `/api/v1/playbook/releases/${release.id}`);
   ok(res, { release, changes }, 201);
 });
 
@@ -132,7 +132,7 @@ export const createTestRunHandler = asyncHandler(async (req, res) => {
     target: { type: 'playbook_test_run', id: run.id, label: run.fileName },
     changes: { contractType: run.contractType, baseVersion: run.baseVersion, reused: Boolean(run.sourceRunId) },
   });
-  res.set('Location', `/api/v1/manager/playbooks/test-runs/${run.id}`);
+  res.set('Location', `/api/v1/playbook/test-runs/${run.id}`);
   ok(res, run, 202);
 });
 

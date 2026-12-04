@@ -85,7 +85,7 @@ export function PaymentOrderCard({
               className="h-8 shrink-0 rounded-lg px-2 text-[11px] text-[#7488a5] shadow-none hover:bg-[#f2f6fd] hover:text-[#0066ff]"
             >
               <Link
-                href={`/thanh-toan/bien-nhan?orderCode=${order.orderCode}`}
+                href={`/payment/receipt?orderCode=${order.orderCode}`}
                 aria-label={`Biên nhận đơn ${order.orderCode}`}
               >
                 Biên nhận
@@ -99,7 +99,7 @@ export function PaymentOrderCard({
             className="h-8 shrink-0 rounded-lg px-2 text-[11px] text-[#7488a5] shadow-none hover:bg-[#f2f6fd] hover:text-[#0066ff]"
           >
             <Link
-              href={`/thanh-toan/ket-qua?orderCode=${order.orderCode}`}
+              href={`/payment/result?orderCode=${order.orderCode}`}
               aria-label={`Chi tiết đơn ${order.orderCode}`}
             >
               Chi tiết <Icon name="diagonal" className="size-3" />

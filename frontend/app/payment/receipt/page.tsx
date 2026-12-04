@@ -28,8 +28,8 @@ export default async function PaymentReceiptPage({
           <Link
             href={
               orderCode && !user
-                ? `/dang-nhap?returnTo=${encodeURIComponent(`/thanh-toan/bien-nhan?orderCode=${orderCode}`)}`
-                : "/goi-dich-vu"
+                ? `/login?returnTo=${encodeURIComponent(`/payment/receipt?orderCode=${orderCode}`)}`
+                : "/pricing"
             }
           >
             {orderCode && !user ? "Đăng nhập" : "Xem gói dịch vụ"}

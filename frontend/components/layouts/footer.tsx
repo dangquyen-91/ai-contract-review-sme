@@ -10,7 +10,7 @@ export function Footer() {
           <div className="footer-brand-block">
             <Link href="/" aria-label="LawScan — về trang chủ"><Brand /></Link>
             <p className="text-[#c4d2e9] text-[length:19px] leading-[1.55] tracking-[-0.3px] mt-5 [@media_(max-width:_600px)]:text-[length:18px] [@media_(max-width:_600px)]:mt-4">Hiểu rõ điều khoản.<br />Chủ động trước khi ký.</p>
-            <Link className="inline-flex gap-3 items-center text-[#88baff] text-[length:14px] mt-5 hover:text-[white]" href="/bao-cao-mau">
+            <Link className="inline-flex gap-3 items-center text-[#88baff] text-[length:14px] mt-5 hover:text-[white]" href="/sample-report">
               Khám phá LawScan <Icon name="diagonal" width="18" height="18" />
             </Link>
           </div>
@@ -23,7 +23,7 @@ export function Footer() {
           <nav aria-label="Hỗ trợ">
             <h2>Hỗ trợ</h2>
             <Link href="/#cau-hoi">Câu hỏi thường gặp</Link>
-            <Link href="/bao-cao-mau">Khám phá bản mẫu</Link>
+            <Link href="/sample-report">Khám phá bản mẫu</Link>
           </nav>
           <div className="[&_details]:text-[length:14px] [&_details]:text-[#abbdd8] [&_summary]:[list-style:none] [&_summary]:leading-[2.3] [&_summary]:flex [&_summary]:justify-between [&_summary]:gap-3 [&_summary_span]:text-[#79acfa] [&_summary_span]:transition-transform [&_summary_span]:duration-200 [&_summary_span]:ease-[ease] [&_summary_span]:delay-0 [&_details[open]_summary_span]:[transform:rotate(45deg)] [&_summary::-webkit-details-marker]:hidden [&_summary]:hover:text-white [&_p]:text-[length:12px] [&_p]:[padding-block:8px] [&_p]:max-w-[300px] [&_details]:[@media_(max-width:_600px)]:text-[length:13px] [@media_(max-width:_600px)]:col-span-full [@media_(max-width:_600px)]:max-w-xs">
             <h2>Thông tin sử dụng</h2>

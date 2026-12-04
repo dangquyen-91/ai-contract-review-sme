@@ -54,7 +54,7 @@ export function TopUpPacks({
       const order = await paymentsApi.createTopUp(orgId, pack, keys.current.get(fingerprint)!);
       window.location.assign(
         (!order.paidAt && !order.fulfilledAt && safeCheckoutUrl(order.checkoutUrl)) ||
-          `/thanh-toan/ket-qua?orderCode=${order.orderCode}`,
+          `/payment/result?orderCode=${order.orderCode}`,
       );
     } catch (error) {
       setError(error instanceof Error ? error.message : "Chưa tạo được thanh toán.");
@@ -134,7 +134,7 @@ export function TopUpPacks({
               Đang có đơn #{open.orderCode} chưa hoàn tất.{" "}
               <Link
                 className="font-semibold text-primary hover:underline"
-                href={`/thanh-toan/ket-qua?orderCode=${open.orderCode}`}
+                href={`/payment/result?orderCode=${open.orderCode}`}
               >
                 Kiểm tra đơn
               </Link>

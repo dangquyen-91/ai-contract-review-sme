@@ -45,7 +45,7 @@ export function TrustSection() {
           <div className="flex flex-col items-start justify-center [&_small]:text-[#80aff2] [&_small]:[font-family:var(--font-geist-mono),monospace] [&_small]:text-[length:8px] [&_small]:font-[650] [&_small]:tracking-[1.3px] [&_strong]:text-[length:17px] [&_strong]:mt-[7px] [&_a]:inline-flex [&_a]:items-center [&_a]:gap-[9px] [&_a]:text-[#83b6ff] [&_a]:text-[length:11px] [&_a]:mt-[21px] [&_a]:hover:text-white [&_svg]:w-[15px]">
             <small>TRẠNG THÁI HIỆN TẠI</small>
             <strong>Biết rõ trước khi trải nghiệm</strong>
-            <Link href="/bao-cao-mau">Mở báo cáo mẫu <Icon name="arrow" /></Link>
+            <Link href="/sample-report">Mở báo cáo mẫu <Icon name="arrow" /></Link>
           </div>
           <dl>
             <div><dt>Loại hợp đồng</dt><dd>Mua bán và dịch vụ <span className="text-[#7de0c0] [background:#0b8a6825]">Có trong bản mẫu</span></dd></div>

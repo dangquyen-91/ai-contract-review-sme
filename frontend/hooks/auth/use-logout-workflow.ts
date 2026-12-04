@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { useLogoutMutation } from "@/hooks/auth/use-auth";
 import { clearSessionCache } from "@/lib/auth/session-cache";
 
-export function useLogoutWorkflow({ destination = "/dang-nhap", onSuccess, onError, successMessage }: {
+export function useLogoutWorkflow({ destination = "/login", onSuccess, onError, successMessage }: {
   destination?: string;
   onSuccess?: () => void;
   onError?: () => void;

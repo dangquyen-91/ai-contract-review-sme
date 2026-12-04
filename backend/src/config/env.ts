@@ -26,7 +26,7 @@ const envSchema = z.object({
   JWT_REFRESH_EXPIRES_IN: z.string().default('7d'),
   JWT_REFRESH_REMEMBER_EXPIRES_IN: z.string().default('30d'),
   CORS_ORIGIN: z.string().default('http://localhost:3000'),
-  INVITATION_ACCEPT_URL: z.string().url().default('http://localhost:3000/loi-moi'),
+  INVITATION_ACCEPT_URL: z.string().url().default('http://localhost:3000/invitation'),
   BREVO_API_KEY: z.string().optional(),
   GOOGLE_CLIENT_ID: z.string().trim().default(''),
   BREVO_SENDER_EMAIL: z.union([z.string().trim().email(), z.literal('')]).optional(),
@@ -34,8 +34,8 @@ const envSchema = z.object({
   PAYOS_CLIENT_ID: z.string().trim().default(''),
   PAYOS_API_KEY: z.string().trim().default(''),
   PAYOS_CHECKSUM_KEY: z.string().trim().default(''),
-  PAYOS_RETURN_URL: z.string().url().default('http://localhost:3000/thanh-toan/ket-qua'),
-  PAYOS_CANCEL_URL: z.string().url().default('http://localhost:3000/thanh-toan/huy'),
+  PAYOS_RETURN_URL: z.string().url().default('http://localhost:3000/payment/result'),
+  PAYOS_CANCEL_URL: z.string().url().default('http://localhost:3000/payment/cancel'),
 
   DATA_ENCRYPTION_KEY: z
     .string()

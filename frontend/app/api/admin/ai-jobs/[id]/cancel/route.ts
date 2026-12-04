@@ -3,5 +3,5 @@ import { invalidId, isObjectId, proxyAdminOperation } from "@/lib/api/admin-oper
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!isObjectId(id)) return invalidId();
-  return proxyAdminOperation(request, `/admin/ai-jobs/${id}/cancel`);
+  return proxyAdminOperation(request, `/ai-jobs/${id}/cancel`);
 }

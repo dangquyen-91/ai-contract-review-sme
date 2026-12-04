@@ -8,6 +8,6 @@ import { ProfilePage } from '@/components/profile/profile-page';
 export const metadata: Metadata = { title: 'Hồ sơ cá nhân | LawScan', robots: { index: false, follow: false } };
 export default async function AccountPage() {
   const user = (await getSession())?.user;
-  if (!user) redirect('/dang-nhap?returnTo=%2Fho-so');
+  if (!user) redirect('/login?returnTo=%2Fprofile');
   return <AccountProvider><SessionKeeper /><ProfilePage initialUser={user} /></AccountProvider>;
 }

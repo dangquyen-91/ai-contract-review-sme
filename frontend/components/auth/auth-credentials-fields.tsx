@@ -61,7 +61,7 @@ export function AuthCredentialsFields({
         )}
         {accountExists && (
           <Link
-            href={`/dang-nhap${inviteQuery}`}
+            href={`/login${inviteQuery}`}
             className="text-sm font-semibold text-[#0868ed] underline"
           >
             Đăng nhập để nhận lời mời
@@ -80,7 +80,7 @@ export function AuthCredentialsFields({
           <input type="checkbox" {...register("remember")} />
           <span>Ghi nhớ đăng nhập trên thiết bị này</span>
         </label>
-        <Link href={`/quen-mat-khau${inviteQuery}`} className="text-xs font-semibold text-[#0868ed] hover:underline">Quên mật khẩu?</Link>
+        <Link href={`/forgot-password${inviteQuery}`} className="text-xs font-semibold text-[#0868ed] hover:underline">Quên mật khẩu?</Link>
         </div>
       )}
     </>

@@ -10,8 +10,8 @@ const navigationItems = [
   ["/#tinh-nang", "Tính năng"],
   ["/#quy-trinh", "Quy trình"],
   ["/#phan-tich", "Phân tích mẫu"],
-  ["/bao-cao-mau", "Báo cáo mẫu"],
-  ["/goi-dich-vu", "Gói dịch vụ"],
+  ["/sample-report", "Báo cáo mẫu"],
+  ["/pricing", "Gói dịch vụ"],
   ["/#cau-hoi", "FAQ"],
 ] as const;
 
@@ -72,18 +72,18 @@ export function MobileMenu({ user }: { user: AuthUser | null }) {
                 <small>{user.email}</small>
               </span>
             </Link>
-            <Link href="/ho-so" onClick={() => setOpen(false)}>
+            <Link href="/profile" onClick={() => setOpen(false)}>
               Hồ sơ cá nhân
             </Link>
           </>
         ) : (
           <>
-            <Link href="/dang-nhap" onClick={() => setOpen(false)}>
+            <Link href="/login" onClick={() => setOpen(false)}>
               Đăng nhập
             </Link>
             <Link
               className="text-[white] [background:#0066ff] text-center mt-1.5 rounded-lg hover:text-[white] hover:[background:#0058dc]"
-              href="/dang-ky"
+              href="/register"
               onClick={() => setOpen(false)}
             >
               Đăng ký

@@ -114,7 +114,9 @@ async function classifyBatch(
   sections: { id: number; text: string }[],
 ): Promise<SectionResult[]> {
   const schemas = sectionSchemas(spec);
-  const raw = await generateJson(buildSectionPrompt(spec, sections), schemas.response, spec.signal);
+  const raw = await generateJson(buildSectionPrompt(spec, sections), schemas.response, spec.signal, {
+    accept: (response) => schemas.result.safeParse(response).success,
+  });
   const parsed = schemas.result.safeParse(raw);
   if (!parsed.success) {
     throw AppError.internal('AI trả về kết quả phân loại điều khoản không hợp lệ. Vui lòng thử lại.');
@@ -234,7 +236,12 @@ ${contractText}
 async function segmentByMarkers(spec: ClassificationSpec, contractText: string): Promise<SegmentedClause[]> {
   const { masked, toOriginalOffset } = spec.redactor.maskWithOffsets(contractText);
   const schemas = markerSchemas(spec);
-  const raw = await generateJson(buildMarkerPrompt(spec, masked), schemas.response, spec.signal);
+  const raw = await generateJson(buildMarkerPrompt(spec, masked), schemas.response, spec.signal, {
+    accept: (response) => {
+      const result = schemas.result.safeParse(response);
+      return result.success && splitByStartMarkers(masked, result.data.clauses.map((c) => c.startMarker)).length > 0;
+    },
+  });
 
   const parsed = schemas.result.safeParse(raw);
   if (!parsed.success) {

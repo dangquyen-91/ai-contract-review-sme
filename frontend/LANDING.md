@@ -65,14 +65,14 @@ Nội dung tĩnh là Server Components. `MobileMenu` và `ContractDemo` dùng st
 
 - Giao diện dựng bằng HTML, Tailwind, CSS và SVG theo hai ảnh tham chiếu; không dùng ảnh chụp làm giao diện.
 - Logo, giấy hợp đồng, đường chú thích và thẻ rà soát được dựng lại bằng CSS/SVG. Hiệu ứng giấy, cây trang trí và chữ viết tay là mô phỏng, không phải asset gốc.
-- Các CTA marketing dẫn đến section thật; header có lối vào hai route `/dang-nhap` và `/dang-ky`.
+- Các CTA marketing dẫn đến section thật; header có lối vào hai route `/login` và `/register`.
 - Giá, hạn mức, hồ sơ và kết quả phân tích đều là minh họa; chưa có thanh toán gói dịch vụ.
 - Footer dùng thông tin phạm vi và dữ liệu mẫu thay cho liên kết chính sách chưa được triển khai.
 - Header/Footer nằm trong route group marketing; không tự áp dụng lên dashboard sau này.
-- Header có CTA tới `/dang-nhap` và `/dang-ky`. Hai form gửi tới Next route handler `/api/auth/[action]`, handler gọi backend từ `API_BASE_URL` và đặt access/refresh token trong cookie HttpOnly. Mặc định backend là `http://localhost:4000`.
+- Header có CTA tới `/login` và `/register`. Hai form gửi tới Next route handler `/api/auth/[action]`, handler gọi backend từ `API_BASE_URL` và đặt access/refresh token trong cookie HttpOnly. Mặc định backend là `http://localhost:4000`.
 - Hai trang tài khoản dùng chung panel thương hiệu riêng, gồm hợp đồng nhiều lớp, hai chú thích rà soát, nguồn tham chiếu và quy trình ba bước. Panel là HTML/CSS tĩnh và được ẩn trên mobile để ưu tiên form.
 - Homepage có section `/\#pham-vi` công khai trạng thái bản mẫu, phạm vi hợp đồng và những phần backend chưa hoàn thiện. Nội dung không đưa ra cam kết lưu trữ hoặc bảo mật chưa được triển khai.
-- Route `/bao-cao-mau` là báo cáo tĩnh bằng HTML/CSS, gồm tổng quan, ba điểm cần xem, nguồn và phạm vi. Nút “In hoặc lưu PDF” dùng hộp thoại in của trình duyệt; không cần API và không tải tài liệu người dùng.
+- Route `/sample-report` là báo cáo tĩnh bằng HTML/CSS, gồm tổng quan, ba điểm cần xem, nguồn và phạm vi. Nút “In hoặc lưu PDF” dùng hộp thoại in của trình duyệt; không cần API và không tải tài liệu người dùng.
 
 ## Kiểm tra giao diện
 

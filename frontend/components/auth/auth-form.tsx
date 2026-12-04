@@ -34,7 +34,7 @@ export function AuthForm({ mode, invitationToken, returnTo }: AuthFormProps) {
               {preview.isFetching ? "Đang kiểm tra..." : "Thử lại"}
             </button>
           )}
-          <Link href="/dang-nhap" className="text-[#0868ed] underline">
+          <Link href="/login" className="text-[#0868ed] underline">
             Về trang đăng nhập
           </Link>
         </div>

@@ -50,7 +50,7 @@ export function ReviewAllowanceCard({ orgId, role }: { orgId?: string; role?: st
           {blocked && (canManagePlan
             ? <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1">
                 {canTopUp && <Link href={TOP_UP_HREF} className="text-ui-meta font-semibold text-primary hover:underline">Mua thêm lượt</Link>}
-                <Link href="/goi-dich-vu" className="text-ui-meta font-semibold text-primary hover:underline">{canTopUp || inactive ? "Xem gói dịch vụ" : "Nâng cấp gói"}</Link>
+                <Link href="/pricing" className="text-ui-meta font-semibold text-primary hover:underline">{canTopUp || inactive ? "Xem gói dịch vụ" : "Nâng cấp gói"}</Link>
               </div>
             : <p className="mb-0 mt-2 text-ui-meta text-amber-950">Liên hệ Chủ tổ chức để kiểm tra hạn mức.</p>)}
         </>

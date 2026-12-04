@@ -54,7 +54,7 @@ export default function SampleReportPage() {
           </div>
           <div className="flex flex-col items-stretch gap-[11px] w-[215px] flex-none [&>_a]:min-h-12 [&>_a]:flex [&>_a]:items-center [&>_a]:justify-between [&>_a]:gap-2.5 [&>_a]:border [&>_a]:[font:inherit] [&>_a]:px-[15px] [&>_a]:py-0 [&>_a]:rounded-[10px] [&>_a]:border-solid [&>_a]:border-[#77a6e55c] [&>_a]:[font-size:11px] [&>_a]:[font-weight:650] [&>_a]:text-white [&>_a]:[background:#096df0] [&_svg]:w-[17px] [@media_(max-width:_900px)]:w-full [@media_(max-width:_900px)]:max-w-[440px] [@media_(max-width:_900px)]:flex-row [&>_*]:[@media_(max-width:_900px)]:flex-1 [@media_(max-width:_600px)]:flex-col print:!hidden">
             <PrintReportButton />
-            <Link href="/dang-ky">Đăng ký dùng thử <Icon name="arrow" /></Link>
+            <Link href="/register">Đăng ký dùng thử <Icon name="arrow" /></Link>
           </div>
         </div>
       </section>

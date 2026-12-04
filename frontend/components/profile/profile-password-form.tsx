@@ -25,7 +25,7 @@ export function ProfilePasswordForm({ user }: { user: Profile['user'] }) {
     <h2 id="profile-password-heading" className="text-base font-semibold">Mật khẩu & đăng nhập</h2>
     {user.hasPassword === false ? <>
       <p className="mt-3 text-sm leading-6 text-slate-500">Bạn đang đăng nhập bằng Google và chưa thiết lập mật khẩu. Xác minh email để tạo mật khẩu đăng nhập.</p>
-      <Button asChild variant="outline" className="mt-4"><Link href="/quen-mat-khau?returnTo=%2Fho-so">Thiết lập mật khẩu qua email</Link></Button>
+      <Button asChild variant="outline" className="mt-4"><Link href="/forgot-password?returnTo=%2Fprofile">Thiết lập mật khẩu qua email</Link></Button>
     </> : <>
       <p className="mb-6 mt-2 rounded-xl bg-slate-50 px-4 py-3 text-sm leading-6 text-slate-500">Sau khi đổi mật khẩu, các phiên hiện tại sẽ kết thúc và bạn cần đăng nhập lại.</p>
       <form noValidate className="grid gap-5 [&_label]:text-sm [&_label]:font-medium [&_input]:!text-sm" onSubmit={event => { void form.handleSubmit(async ({ currentPassword, newPassword }) => {
@@ -34,7 +34,7 @@ export function ProfilePasswordForm({ user }: { user: Profile['user'] }) {
           await mutation.mutateAsync({ currentPassword, newPassword });
           form.reset(); setChanged(true);
           toast.success('Đã đổi mật khẩu. Vui lòng đăng nhập lại.');
-          router.replace('/dang-nhap?returnTo=%2Fho-so'); router.refresh();
+          router.replace('/login?returnTo=%2Fprofile'); router.refresh();
         } catch { /* Keep inputs after validation errors. */ }
         finally { lock.current = false; }
       })(event); }}>
@@ -43,7 +43,7 @@ export function ProfilePasswordForm({ user }: { user: Profile['user'] }) {
         <AuthInput id="profile-confirm-password" label="Nhập lại mật khẩu mới" icon="lock" type={visible ? 'text' : 'password'} autoComplete="new-password" error={errors.confirmPassword?.message} {...form.register('confirmPassword')} />
         <label className="flex w-fit items-center gap-2 text-xs text-slate-500"><input type="checkbox" checked={visible} onChange={event => setVisible(event.target.checked)} />Hiện mật khẩu</label>
         {mutation.error && <p role="alert" className="text-sm text-red-600">{mutation.error.message}</p>}
-        <div className="flex flex-wrap items-center justify-between gap-4 border-t border-slate-100 pt-5"><Link href="/quen-mat-khau?returnTo=%2Fho-so" className="text-sm font-medium text-blue-600 hover:underline">Quên mật khẩu hiện tại?</Link><Button type="submit" disabled={busy} loading={busy}>Đổi mật khẩu</Button></div>
+        <div className="flex flex-wrap items-center justify-between gap-4 border-t border-slate-100 pt-5"><Link href="/forgot-password?returnTo=%2Fprofile" className="text-sm font-medium text-blue-600 hover:underline">Quên mật khẩu hiện tại?</Link><Button type="submit" disabled={busy} loading={busy}>Đổi mật khẩu</Button></div>
       </form>
     </>}
   </section>;

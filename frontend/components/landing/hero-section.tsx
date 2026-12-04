@@ -18,7 +18,7 @@ export function HeroSection() {
         <p className="mt-6 max-w-[490px] text-base font-normal leading-7 text-[#52647d] sm:text-lg sm:leading-[1.8]">Mỗi cảnh báo quay về đúng điều khoản, kèm lý do và nguồn cần đối chiếu để bạn chủ động quyết định.</p>
         <div className="mt-8 flex flex-wrap items-center gap-3 max-sm:flex-col max-sm:items-stretch">
           <Button asChild className="min-h-12 rounded-full bg-[#2864dc] px-5 text-sm text-white shadow-[0_5px_14px_-8px_#2864dc70] hover:bg-[#1f4fb2] hover:!text-white"><Link href="/dashboard"><FileSearch aria-hidden="true" />Bắt đầu rà soát</Link></Button>
-          <Button asChild variant="outline" className="min-h-12 rounded-full border-[#c9d8ed] bg-white px-5 text-sm text-[#14213d] shadow-none hover:border-[#a9c3e8] hover:bg-[#f6f9ff]"><Link href="/bao-cao-mau">Xem báo cáo mẫu<ArrowUpRight aria-hidden="true" /></Link></Button>
+          <Button asChild variant="outline" className="min-h-12 rounded-full border-[#c9d8ed] bg-white px-5 text-sm text-[#14213d] shadow-none hover:border-[#a9c3e8] hover:bg-[#f6f9ff]"><Link href="/sample-report">Xem báo cáo mẫu<ArrowUpRight aria-hidden="true" /></Link></Button>
         </div>
         <ul className="mt-6 flex list-none flex-wrap items-center gap-x-4 gap-y-2 p-0 text-xs text-[#526987]" aria-label="Phạm vi hỗ trợ">
           <li className="flex items-center gap-1.5"><Languages className="size-3.5" aria-hidden="true" />Tiếng Việt</li>

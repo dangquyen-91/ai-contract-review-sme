@@ -17,13 +17,13 @@ export function AuthFormHeader({
         aria-label="Chọn hình thức truy cập"
       >
         <Link
-          href={`/dang-nhap${inviteQuery}`}
+          href={`/login${inviteQuery}`}
           aria-current={!isRegister ? "page" : undefined}
         >
           Đăng nhập
         </Link>
         <Link
-          href={`/dang-ky${inviteQuery}`}
+          href={`/register${inviteQuery}`}
           aria-current={isRegister ? "page" : undefined}
         >
           Đăng ký
@@ -59,7 +59,7 @@ export function AuthFormFooter({
       {" "}
       <p className="text-[#748196] text-center text-[length:11px] mt-5 [&_a]:text-[#0868ed] [&_a]:font-bold [&_a]:[text-decoration:none] [&_a]:hover:[text-decoration:underline] [&_a]:hover:underline-offset-[3px]">
         {isRegister ? "Đã có tài khoản?" : "Chưa có tài khoản?"}{" "}
-        <Link href={`${isRegister ? "/dang-nhap" : "/dang-ky"}${inviteQuery}`}>
+        <Link href={`${isRegister ? "/login" : "/register"}${inviteQuery}`}>
           {isRegister ? "Đăng nhập" : "Tạo tài khoản"}
         </Link>
       </p>

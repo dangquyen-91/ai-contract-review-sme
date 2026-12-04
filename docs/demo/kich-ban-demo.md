@@ -71,7 +71,7 @@ db.plans.updateOne({ code: 'business_starter' }, { $set: { price: 499000 } })
 db.plans.updateOne({ code: 'personal_pro' },     { $set: { price: 99000 } })
 ```
 
-Không cần ngrok cho webhook: trang `/thanh-toan/ket-qua` tự đồng bộ trạng thái đơn với payOS khi quay về.
+Không cần ngrok cho webhook: trang `/payment/result` tự đồng bộ trạng thái đơn với payOS khi quay về.
 
 ### 1.4. Checklist 30 phút trước giờ demo
 
@@ -165,12 +165,12 @@ Lỗi cài sẵn trong bản lỗi:
 
 | # | Cửa sổ / tài khoản | Thao tác | Kết quả mong đợi |
 | --- | --- | --- | --- |
-| 1.1 | A – `founder` | Đăng nhập tại `/dang-nhap` | Vào không gian cá nhân |
-| 1.2 | A | Hồ sơ (`/ho-so`) → **Tạo tổ chức của bạn** | Mở hộp thoại "Tạo tổ chức của bạn" |
+| 1.1 | A – `founder` | Đăng nhập tại `/login` | Vào không gian cá nhân |
+| 1.2 | A | Hồ sơ (`/profile`) → **Tạo tổ chức của bạn** | Mở hộp thoại "Tạo tổ chức của bạn" |
 | 1.3 | A | Nhập: Tên `Công ty TNHH Giải pháp Số Bình Minh`; MST `0312345678`; Ngành `Dịch vụ công nghệ thông tin`; Tỉnh `TP. Hồ Chí Minh`, chọn một phường, địa chỉ `25 Lý Tự Trọng` → Tạo | Founder thành **Owner**; menu có Thành viên, Gói dịch vụ, Báo cáo |
 | 1.4 | A | Mở **Gói dịch vụ** (`/subscription`) | Gói "Dùng thử doanh nghiệp": 7 ngày, 5 lượt rà soát, 30 chat, 3 thành viên |
 | 1.5 | A | **Thành viên** (`/members`) → **Mời thành viên** → email `invitee@demo.lawscan.test`, vai trò Staff → **Gửi lời mời** | Lời mời hiện ở trạng thái chờ, hết hạn sau 7 ngày |
-| 1.6 | B – `invitee` | Đăng nhập | Thấy lời mời tham gia Bình Minh (trang `/loi-moi` hoặc thông báo trong app) |
+| 1.6 | B – `invitee` | Đăng nhập | Thấy lời mời tham gia Bình Minh (trang `/invitation` hoặc thông báo trong app) |
 | 1.7 | B | **Chấp nhận lời mời** | Invitee thành **Staff** của Bình Minh, vào dashboard tổ chức |
 | 1.8 | A | Tải lại `/members` | Danh sách có Owner và Staff; lời mời đã được chấp nhận |
 
@@ -233,9 +233,9 @@ Có thể chọn **Trả lại yêu cầu** kèm lý do để minh hoạ việc 
 | # | Thao tác | Kết quả mong đợi |
 | --- | --- | --- |
 | 3.1 | `/subscription`: chỉ ra hạn mức dùng thử đã dùng ở Flow 2 (ví dụ 1/5 lượt rà soát) | |
-| 3.2 | Mở `/goi-dich-vu` → chọn **Business Starter** | Trang xác nhận hiện hành động "Mua gói" và số tiền server báo |
+| 3.2 | Mở `/pricing` → chọn **Business Starter** | Trang xác nhận hiện hành động "Mua gói" và số tiền server báo |
 | 3.3 | Thanh toán → chuyển sang payOS → quét QR bằng app ngân hàng | Thanh toán thành công trên payOS |
-| 3.4 | Quay về `/thanh-toan/ket-qua` | Trang tự đồng bộ: "Thanh toán đã nhận"; gói Business Starter: 200 lượt rà soát, 500 chat, 5 thành viên |
+| 3.4 | Quay về `/payment/result` | Trang tự đồng bộ: "Thanh toán đã nhận"; gói Business Starter: 200 lượt rà soát, 500 chat, 5 thành viên |
 | 3.5 | Quay lại `/subscription` | Gói mới đang hoạt động, có lịch sử thanh toán; hiện thêm các gói mua thêm lượt (chỉ có với gói trả phí) |
 
 **Ý nói thêm:** nâng cấp lên Business Pro sau đó chỉ trả phần chênh lệch sau khi trừ thời gian chưa dùng; gia hạn chỉ mở trong 7 ngày cuối kỳ hoặc 3 ngày ân hạn; hạ gói được lên lịch cho kỳ sau.
@@ -245,7 +245,7 @@ Có thể chọn **Trả lại yêu cầu** kèm lý do để minh hoạ việc 
 | # | Thao tác | Kết quả mong đợi |
 | --- | --- | --- |
 | 3.6 | `/subscription`: Personal Free còn 1–2 lượt rà soát | |
-| 3.7 | `/goi-dich-vu` → **Personal Pro** → thanh toán qua payOS | Personal Pro: 30 lượt rà soát, 200 chat, 30 lượt soạn thảo AI |
+| 3.7 | `/pricing` → **Personal Pro** → thanh toán qua payOS | Personal Pro: 30 lượt rà soát, 200 chat, 30 lượt soạn thảo AI |
 | 3.8 | Quay về trang kết quả | Gói được kích hoạt |
 
 **Cách khác cho User:** khi hết lượt của gói Free, màn hình rà soát cho chọn **Thanh toán riêng cho hợp đồng** (10.000đ cho mỗi 5 trang, kèm 20 câu chat về hợp đồng đó) đặt cạnh lựa chọn mua Personal Pro.

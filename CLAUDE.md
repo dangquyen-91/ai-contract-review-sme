@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-AI contract review assistant for Vietnamese SMEs (product name **LawScan**, FPT capstone). Two independent npm projects, no root package: `backend/` (Express + TypeScript API and BullMQ workers) and `frontend/` (Next.js App Router). Run every command from inside the relevant folder. UI copy, routes (`/dang-nhap`, `/goi-dich-vu`, `/loi-moi`, …) and many docs are in Vietnamese.
+AI contract review assistant for Vietnamese SMEs (product name **LawScan**, FPT capstone). Two independent npm projects, no root package: `backend/` (Express + TypeScript API and BullMQ workers) and `frontend/` (Next.js App Router). Run every command from inside the relevant folder. UI copy, routes (`/login`, `/pricing`, `/invitation`, …) and many docs are in Vietnamese.
 
 ## Commands
 

@@ -64,7 +64,7 @@ export function SubscriptionPlanDialog({
           ))}
         </ul>
         <Link
-          href={`/goi-dich-vu/xac-nhan?plan=${plan.code}&cycle=monthly`}
+          href={`/pricing/confirm?plan=${plan.code}&cycle=monthly`}
           className="flex min-h-[49px] w-full items-center justify-center gap-2.5 rounded-[10px] bg-[#0066ff] px-[15px] py-3 text-center text-[14px] font-semibold text-white shadow-[0_5px_12px_-5px_#0066ff60] transition-colors hover:bg-[#0058dd] hover:text-white"
         >
           Xem chi tiết gói

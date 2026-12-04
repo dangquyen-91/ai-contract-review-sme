@@ -404,7 +404,7 @@ components:
             trigger: { type: string }
             legalRefs: { type: integer }
             verifiedLegalRefs: { type: integer }
-            unverifiedRefs: { type: integer, description: Count; GET /manager/playbooks/legal-check lists them for the active release }
+            unverifiedRefs: { type: integer, description: Count; GET /playbook/legal-check lists them for the active release }
         publishedBy: { type: string, nullable: true, description: Null for the release seeded from the built-in data }
         publishedAt: { type: string, format: date-time }
     PlaybookLegalArticleRef:
@@ -440,7 +440,7 @@ components:
         limit: { type: number }
     PlaybookCheckTest:
       type: object
-      description: One of the test kinds listed by GET /manager/playbooks/meta; the properties used depend on kind
+      description: One of the test kinds listed by GET /playbook/meta; the properties used depend on kind
       required: [kind]
       properties:
         kind: { type: string, enum: [stated, all_stated, at_most, at_least, at_most_tiered, at_least_tiered, fails_when_all, clause_present] }
@@ -5797,7 +5797,7 @@ paths:
                 items:
                   $ref: '#/components/schemas/ContractProfile'
 
-  /manager/playbooks/meta:
+  /playbook/meta:
     get:
       tags: [Playbooks]
       summary: Options for the playbook editor
@@ -5841,7 +5841,7 @@ paths:
                   facts: { type: array, items: { type: object, properties: { code: { type: string }, label: { type: string } } } }
         '403': { description: Not a manager }
 
-  /manager/playbooks/units:
+  /playbook/units:
     get:
       tags: [Playbooks]
       summary: List the editable parts of the review playbook
@@ -5894,7 +5894,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
 
-  /manager/playbooks/units/{id}:
+  /playbook/units/{id}:
     parameters:
       - in: path
         name: id
@@ -5975,7 +5975,7 @@ paths:
         '404': { description: Not found }
         '409': { description: PLAYBOOK_UNIT_PUBLISHED or PLAYBOOK_UNIT_CHANGED }
 
-  /manager/playbooks/units/{id}/retire:
+  /playbook/units/{id}/retire:
     post:
       tags: [Playbooks]
       summary: Stop using a clause or contract playbook from the next release
@@ -5996,7 +5996,7 @@ paths:
         '400': { description: PLAYBOOK_FACTS_LOCKED }
         '409': { description: PLAYBOOK_UNIT_RETIRED or PLAYBOOK_UNIT_CHANGED }
 
-  /manager/playbooks/units/{id}/restore:
+  /playbook/units/{id}/restore:
     post:
       tags: [Playbooks]
       summary: Use a retired playbook again from the next release
@@ -6016,12 +6016,12 @@ paths:
               schema: { $ref: '#/components/schemas/PlaybookUnit' }
         '409': { description: PLAYBOOK_UNIT_ACTIVE, PLAYBOOK_UNIT_CHANGED, PLAYBOOK_CLAUSE_TYPE_TAKEN or PLAYBOOK_CHECK_CODE_TAKEN }
 
-  /manager/playbooks/candidate:
+  /playbook/candidate:
     get:
       tags: [Playbooks]
       summary: Check the drafts as the next release
       description: |
-        Manager only. Builds the next release from the drafts of all active units and checks it: the schema, the playbook rules (fields used by tests, facts, contract types, party roles, required content coverage) and every cited legal article against the legal knowledge base. Publishing needs valid=true, which also means every article reference is verified. Send baseReleaseId and unitRevisions back to POST /manager/playbooks/publish.
+        Manager only. Builds the next release from the drafts of all active units and checks it: the schema, the playbook rules (fields used by tests, facts, contract types, party roles, required content coverage) and every cited legal article against the legal knowledge base. Publishing needs valid=true, which also means every article reference is verified. Send baseReleaseId and unitRevisions back to POST /playbook/publish.
       responses:
         '200':
           description: OK
@@ -6054,12 +6054,12 @@ paths:
                           facts: { type: array, items: { type: string } }
                           fields: { type: array, items: { type: string }, example: [clause:probation.probation_days] }
 
-  /manager/playbooks/publish:
+  /playbook/publish:
     post:
       tags: [Playbooks]
       summary: Publish the drafts as a new release
       description: |
-        Manager only. Publishes exactly the candidate that GET /manager/playbooks/candidate checked: if the active release or any unit revision changed since, the request is refused. The new release gets the next minor version (1.3.0 to 1.4.0) and becomes active at once; reviews created from then on use it, while running reviews keep the release they pinned.
+        Manager only. Publishes exactly the candidate that GET /playbook/candidate checked: if the active release or any unit revision changed since, the request is refused. The new release gets the next minor version (1.3.0 to 1.4.0) and becomes active at once; reviews created from then on use it, while running reviews keep the release they pinned.
       requestBody:
         required: true
         content:
@@ -6093,9 +6093,9 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
-        '409': { description: PLAYBOOK_CANDIDATE_CHANGED (check again), PLAYBOOK_NOTHING_TO_PUBLISH or PLAYBOOK_TEST_RUN_REQUIRED (meta.promptChanges; run POST /manager/playbooks/test-runs first) }
+        '409': { description: PLAYBOOK_CANDIDATE_CHANGED (check again), PLAYBOOK_NOTHING_TO_PUBLISH or PLAYBOOK_TEST_RUN_REQUIRED (meta.promptChanges; run POST /playbook/test-runs first) }
 
-  /manager/playbooks/releases:
+  /playbook/releases:
     get:
       tags: [Playbooks]
       summary: List playbook releases, newest first
@@ -6108,7 +6108,7 @@ paths:
                 type: array
                 items: { $ref: '#/components/schemas/PlaybookReleaseSummary' }
 
-  /manager/playbooks/releases/{id}:
+  /playbook/releases/{id}:
     get:
       tags: [Playbooks]
       summary: Get a release with its changes from the release before it
@@ -6128,7 +6128,7 @@ paths:
                       changes: { $ref: '#/components/schemas/PlaybookChanges' }
         '404': { description: Not found }
 
-  /manager/playbooks/releases/{id}/activate:
+  /playbook/releases/{id}/activate:
     post:
       tags: [Playbooks]
       summary: Make an earlier release active again
@@ -6154,7 +6154,7 @@ paths:
         '404': { description: Not found }
         '409': { description: PLAYBOOK_RELEASE_ACTIVE, PLAYBOOK_RELEASE_CHANGED or PLAYBOOK_RELEASE_INVALID (meta.problems and meta.unverifiedRefs) }
 
-  /manager/playbooks/releases/{id}/catalog:
+  /playbook/releases/{id}/catalog:
     get:
       tags: [Playbooks]
       summary: Export the checks of a release as a Markdown catalog
@@ -6169,7 +6169,7 @@ paths:
               schema: { type: string }
         '404': { description: Not found }
 
-  /manager/playbooks/legal-check:
+  /playbook/legal-check:
     get:
       tags: [Playbooks]
       summary: Checks of the active release whose cited articles cannot be verified
@@ -6191,7 +6191,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/PlaybookLegalCheck' }
 
-  /manager/playbooks/test-runs:
+  /playbook/test-runs:
     get:
       tags: [Playbooks]
       summary: List the latest 50 test runs
@@ -6242,7 +6242,7 @@ paths:
               schema: { $ref: '#/components/schemas/Error' }
         '429': { description: PLAYBOOK_TEST_RUN_LIMIT or the AI rate limit }
 
-  /manager/playbooks/test-runs/{id}:
+  /playbook/test-runs/{id}:
     get:
       tags: [Playbooks]
       summary: Get a test run with its results

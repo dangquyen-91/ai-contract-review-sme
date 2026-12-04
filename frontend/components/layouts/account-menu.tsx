@@ -78,7 +78,7 @@ export function AccountMenu({
           </div>
           <div className="grid gap-1 p-[7px]">
             <Link
-              href="/ho-so"
+              href="/profile"
               role="menuitem"
               onClick={() => setOpen(false)}
               className="flex min-h-[42px] w-full items-center gap-[11px] rounded-lg px-[11px] py-2 text-left text-[13px] font-medium text-[#34415f] no-underline hover:bg-[#f0f6ff] hover:text-[#075bcf] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#2864dc]"

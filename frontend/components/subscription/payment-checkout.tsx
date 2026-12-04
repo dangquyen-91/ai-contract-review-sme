@@ -15,7 +15,7 @@ export function PaymentCheckout({
   plan: SubscriptionPlan;
   user: AuthUser | null;
 }) {
-  const returnTo = `/goi-dich-vu/xac-nhan?plan=${plan.code}`;
+  const returnTo = `/pricing/confirm?plan=${plan.code}`;
   if (!user)
     return (
       <div className="mt-6 grid gap-3">
@@ -23,13 +23,13 @@ export function PaymentCheckout({
           Đăng nhập để thanh toán và cấp gói cho đúng tài khoản.
         </p>
         <Button asChild>
-          <Link href={`/dang-nhap?returnTo=${encodeURIComponent(returnTo)}`}>
+          <Link href={`/login?returnTo=${encodeURIComponent(returnTo)}`}>
             Đăng nhập để thanh toán
           </Link>
         </Button>
         <Link
           className="text-center text-sm text-[#0066ff]"
-          href={`/dang-ky?returnTo=${encodeURIComponent(returnTo)}`}
+          href={`/register?returnTo=${encodeURIComponent(returnTo)}`}
         >
           Chưa có tài khoản? Đăng ký
         </Link>

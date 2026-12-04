@@ -16,7 +16,7 @@ import planCatalogRoutes from './planCatalog.routes';
 import reportsRoutes from './reports.routes';
 import dashboardRoutes from './dashboard.routes';
 import { listPlansHandler, listTopUpPacksHandler } from '../controllers/subscription.controller';
-import adminOperationsRoutes from './adminOperations.routes';
+import { aiJobRoutes, auditLogRoutes } from './adminOperations.routes';
 
 const router = Router();
 
@@ -25,14 +25,15 @@ router.get('/health', (_req, res) => res.json({ success: true, data: { status: '
 router.use('/auth', authRoutes);
 router.use('/profile', profileRoutes);
 router.use('/contract-drafts', contractDraftRoutes);
-router.use('/manager/contract-templates', managedTemplateRoutes);
-router.use('/manager/playbooks', playbookRoutes);
-router.use('/manager/payments', managerPaymentRoutes);
-router.use('/manager/plan-catalog', planCatalogRoutes);
+router.use('/contract-templates', managedTemplateRoutes);
+router.use('/playbook', playbookRoutes);
+router.use('/payments', managerPaymentRoutes);
+router.use('/plan-catalog', planCatalogRoutes);
 router.use('/reports', reportsRoutes);
 router.use('/dashboard', dashboardRoutes);
-router.use('/admin/users', userManagementRoutes);
-router.use('/admin', adminOperationsRoutes);
+router.use('/users', userManagementRoutes);
+router.use('/ai-jobs', aiJobRoutes);
+router.use('/audit-log', auditLogRoutes);
 router.use('/organizations', organizationRoutes);
 router.use('/invitations', invitationRoutes);
 router.get('/plans', listPlansHandler);

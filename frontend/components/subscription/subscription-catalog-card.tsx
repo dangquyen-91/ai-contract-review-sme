@@ -135,7 +135,7 @@ export function SubscriptionCatalogCard({
           className="mt-6 h-auto min-h-12 w-full whitespace-normal rounded-full border-[#ccd8e7] bg-white py-3 text-[#17253e] hover:bg-[#f5f8fc]"
           asChild
         >
-          <Link href="/dang-ky">
+          <Link href="/register">
             Bắt đầu miễn phí
             <ArrowUpRight aria-hidden="true" />
           </Link>

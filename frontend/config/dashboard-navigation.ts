@@ -28,8 +28,8 @@ const adminNavigation: NavigationItem[] = [
 ];
 
 const supportNavigation: NavigationItem[] = [
-  { key: "sample-report", href: "/bao-cao-mau", label: "Báo cáo mẫu", icon: "search", group: "Hỗ trợ" },
-  { key: "plans", href: "/goi-dich-vu", label: "Gói dịch vụ", icon: "sparkle" },
+  { key: "sample-report", href: "/sample-report", label: "Báo cáo mẫu", icon: "search", group: "Hỗ trợ" },
+  { key: "plans", href: "/pricing", label: "Gói dịch vụ", icon: "sparkle" },
 ];
 
 export function getDashboardNavigation(role: DashboardRole): NavigationItem[] {
@@ -58,7 +58,7 @@ export function getDashboardNavigation(role: DashboardRole): NavigationItem[] {
     { key: "contract", href: "/contract", label: "Hợp đồng", icon: "document", count: true, mobile: true },
     { key: "drafts", href: "/contract-drafts", label: "Tạo hợp đồng", icon: "document", mobile: true },
     ...reports,
-    { key: "create-organization", href: "/chon-to-chuc", dialog: "create-organization", label: "Tạo tổ chức", icon: "building", group: "Hỗ trợ", mobile: true },
+    { key: "create-organization", href: "/select-organization", dialog: "create-organization", label: "Tạo tổ chức", icon: "building", group: "Hỗ trợ", mobile: true },
     ...supportNavigation.map((item) => ({ ...item, ...(item.key === "plans" ? { key: "subscription", href: routes.subscription } : {}), group: undefined })),
   ];
 
