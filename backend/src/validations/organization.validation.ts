@@ -8,7 +8,7 @@ export const listOrganizationsQuerySchema = z.object({
   page: z.coerce.number().int().min(1).max(100000).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(20),
   search: z.string().trim().max(100).default(''),
-  industry: z.string().trim().max(50).default(''),
+  industry: z.string().trim().max(100).default(''),
 });
 
 const vietnamAddressSchema = z
@@ -33,6 +33,13 @@ const vietnamAddressSchema = z
     message: 'Xã/phường không thuộc tỉnh/thành phố đã chọn.',
   });
 
+// A catalog code (fnb, retail…) or the owner's own wording for an industry the catalog lacks.
+const industrySchema = z
+  .string()
+  .trim()
+  .min(2, 'Vui lòng nhập ngành kinh doanh.')
+  .max(100, 'Ngành kinh doanh tối đa 100 ký tự.');
+
 const taxCodeSchema = z
   .string()
   .trim()
@@ -45,7 +52,7 @@ export const createOrganizationSchema = z
   .object({
     name: z.string().trim().min(2).max(200),
     taxCode: taxCodeSchema,
-    industry: z.string().trim().min(1, 'Vui lòng chọn ngành kinh doanh.').max(50),
+    industry: industrySchema,
     addressDetails: vietnamAddressSchema,
   })
   .transform(({ addressDetails, ...input }) => ({
@@ -58,7 +65,7 @@ export const updateOrganizationSchema = z
     name: z.string().trim().min(2).max(200).optional(),
     taxCode: taxCodeSchema.optional(),
     addressDetails: vietnamAddressSchema.optional(),
-    industry: z.string().trim().min(1).max(50).optional(),
+    industry: industrySchema.optional(),
   })
   .strict()
   .refine((input) => Object.keys(input).length > 0, 'Vui lòng cập nhật ít nhất một trường.')

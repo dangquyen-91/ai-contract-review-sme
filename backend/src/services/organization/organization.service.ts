@@ -3,7 +3,6 @@ import mongoose from 'mongoose';
 import { OrganizationInvitationModel } from '../../models/organizationInvitation.model';
 import { ContractModel } from '../../models/contract.model';
 import { OrganizationModel } from '../../models/organization.model';
-import { IndustryModel } from '../../models/industry.model';
 import { UserModel } from '../../models/user.model';
 import { MembershipModel } from '../../models/membership.model';
 import { countMembers } from '../identity/account.service';
@@ -19,9 +18,6 @@ function ensureOrganizationAccess(organizationId: string, userOrganizationId: st
 }
 
 export async function createOrganization(userId: string, input: CreateOrganizationInput) {
-  if (input.industry && !(await IndustryModel.exists({ code: input.industry }))) {
-    throw AppError.badRequest('Ngành kinh doanh không hợp lệ. Vui lòng chọn lại.');
-  }
   try {
     return await mongoose.connection.transaction(async (session) => {
       const user = await UserModel.findOne({ _id: userId, isActive: true, platformRole: null }).session(session);
@@ -81,9 +77,6 @@ export async function updateOrganization(
 ) {
   ensureOrganizationAccess(organizationId, userOrganizationId);
 
-  if (input.industry && !(await IndustryModel.exists({ code: input.industry }))) {
-    throw AppError.badRequest('Ngành kinh doanh không hợp lệ. Vui lòng chọn lại.');
-  }
   const organization = await OrganizationModel.findByIdAndUpdate(
     organizationId,
     { $set: input },
