@@ -44,7 +44,7 @@ export function RenewalReminder({ accountId }: { accountId?: string }) {
           : `Gói hiện tại hết hạn ngày ${date(renewal.dueAt!)}. Gia hạn ${name} để dùng tiếp không gián đoạn.`}
       </span>
       <Link
-        href={`/goi-dich-vu/xac-nhan?plan=${renewal.planCode}`}
+        href={`/pricing/confirm?plan=${renewal.planCode}`}
         className="font-semibold text-primary hover:underline"
       >
         Gia hạn ngay

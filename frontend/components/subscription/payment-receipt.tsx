@@ -52,7 +52,7 @@ export function PaymentReceiptView({ user, orgId, orderCode }: { user: AuthUser;
         <h1 className="text-2xl font-semibold">Chưa xem được biên nhận</h1>
         <p className="mt-3 text-sm leading-6">{query.error?.message ?? "Vui lòng thử lại."}</p>
         <Button asChild variant="outline" className="mt-5">
-          <Link href={`/thanh-toan/ket-qua?orderCode=${orderCode}`}>Xem đơn thanh toán</Link>
+          <Link href={`/payment/result?orderCode=${orderCode}`}>Xem đơn thanh toán</Link>
         </Button>
       </section>
     );
@@ -148,7 +148,7 @@ export function PaymentReceiptView({ user, orgId, orderCode }: { user: AuthUser;
 
       <div className="mt-6 flex flex-wrap gap-3 print:hidden">
         <Button asChild variant="outline">
-          <Link href={`/thanh-toan/ket-qua?orderCode=${order.orderCode}`}>Xem đơn thanh toán</Link>
+          <Link href={`/payment/result?orderCode=${order.orderCode}`}>Xem đơn thanh toán</Link>
         </Button>
       </div>
     </section>

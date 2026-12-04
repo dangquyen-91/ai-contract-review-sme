@@ -27,7 +27,7 @@ export function PaymentResult({
           gói.
         </p>
         <Button asChild className="mt-5">
-          <Link href={user ? workspacePath(user) : "/dang-nhap"}>
+          <Link href={user ? workspacePath(user) : "/login"}>
             Về tài khoản
           </Link>
         </Button>
@@ -35,7 +35,7 @@ export function PaymentResult({
     );
   const accountId = user && billingAccountId(user);
   if (!user || !accountId) {
-    const returnTo = `/thanh-toan/${cancelled ? "huy" : "ket-qua"}?orderCode=${orderCode}`;
+    const returnTo = `/payment/${cancelled ? "cancel" : "result"}?orderCode=${orderCode}`;
     return (
       <section className="rounded-2xl border border-[#dce4ef] bg-white p-7">
         <h1 className="text-2xl font-semibold">
@@ -46,7 +46,7 @@ export function PaymentResult({
           thêm.
         </p>
         <Button asChild className="mt-5">
-          <Link href={`/dang-nhap?returnTo=${encodeURIComponent(returnTo)}`}>
+          <Link href={`/login?returnTo=${encodeURIComponent(returnTo)}`}>
             Đăng nhập
           </Link>
         </Button>

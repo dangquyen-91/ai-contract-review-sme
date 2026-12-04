@@ -82,7 +82,7 @@ export function SubscriptionPlans({
                     : canPurchase
                       ? {
                           label: current ? "Gia hạn gói" : "Nâng cấp gói",
-                          href: "/goi-dich-vu/xac-nhan?plan=" + plan.code,
+                          href: "/pricing/confirm?plan=" + plan.code,
                         }
                       : { label: current ? "Đang sử dụng" : "Chủ tổ chức chọn gói" }
                 }

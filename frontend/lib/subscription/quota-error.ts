@@ -21,5 +21,5 @@ export const canBuyTopUp = (role?: string) => role === "owner" || role === "user
 export function quotaRecovery(subscription?: { status: string; plan: { price: number } | null } | null) {
   return subscription?.status === "active" && (subscription.plan?.price ?? 0) > 0
     ? { href: TOP_UP_HREF, label: "Mua thêm lượt" }
-    : { href: "/goi-dich-vu", label: "Xem gói dịch vụ" };
+    : { href: "/pricing", label: "Xem gói dịch vụ" };
 }

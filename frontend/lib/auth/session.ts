@@ -36,6 +36,6 @@ export const getSession = cache(async () => {
 
 export async function requireSession() {
   const session = await getSession();
-  if (!session) redirect("/dang-nhap");
+  if (!session) redirect("/login");
   return session;
 }

@@ -19,7 +19,7 @@ export function ReviewBlockedNotice({ reason, role, accountId }: { reason: Revie
     <p className="mb-0 mt-2">{billing && canManagePlan ? (reason === "quota" ? (canTopUp ? "Bạn có thể mua thêm lượt dùng ngay trong kỳ, nâng cấp gói hoặc chờ kỳ tiếp theo, rồi tiếp tục trên hợp đồng đã lưu." : subscription ? "Gói miễn phí không mua thêm lượt được. Hãy nâng cấp gói hoặc chờ kỳ tiếp theo, rồi tiếp tục trên hợp đồng đã lưu." : "Bạn có thể nâng cấp gói hoặc chờ kỳ tiếp theo, rồi tiếp tục trên hợp đồng đã lưu.") : "Bạn có thể xem gói dịch vụ hoặc chờ kỳ hạn mức tiếp theo, rồi tiếp tục trên hợp đồng đã lưu.") : "Liên hệ Chủ tổ chức để kiểm tra hạn mức hoặc quyền truy cập. Bạn không cần tải lại tệp."}</p>
     <div className="mt-3 flex flex-wrap gap-2">
       {reason === "quota" && canManagePlan && canTopUp && <Button asChild size="sm"><Link href={TOP_UP_HREF}>Mua thêm lượt</Link></Button>}
-      {billing && canManagePlan && <Button asChild size="sm" variant={reason === "quota" && canTopUp ? "outline" : "default"}><Link href="/goi-dich-vu">{reason === "quota" && !canTopUp ? "Nâng cấp gói" : "Xem gói dịch vụ"}</Link></Button>}
+      {billing && canManagePlan && <Button asChild size="sm" variant={reason === "quota" && canTopUp ? "outline" : "default"}><Link href="/pricing">{reason === "quota" && !canTopUp ? "Nâng cấp gói" : "Xem gói dịch vụ"}</Link></Button>}
       <Button asChild variant="outline" size="sm"><Link href={role === "administrator" ? "/admin" : "/contract"}>{role === "administrator" ? "Về dashboard" : "Về danh sách hợp đồng"}</Link></Button>
     </div>
   </div>;

@@ -8,12 +8,12 @@ export function safeAuthReturn(value: unknown) {
   try {
     const url = new URL(value, "https://lawscan.invalid");
     if (url.origin !== "https://lawscan.invalid") return null;
-    if (url.pathname === "/ho-so") return "/ho-so";
-    if (url.pathname === "/goi-dich-vu/xac-nhan") {
+    if (url.pathname === "/profile") return "/profile";
+    if (url.pathname === "/pricing/confirm") {
       const plan = url.searchParams.get("plan");
-      return planCodes.some(code => code === plan) ? `/goi-dich-vu/xac-nhan?plan=${plan}` : null;
+      return planCodes.some(code => code === plan) ? `/pricing/confirm?plan=${plan}` : null;
     }
-    if (["/thanh-toan/ket-qua", "/thanh-toan/huy"].includes(url.pathname)) {
+    if (["/payment/result", "/payment/cancel"].includes(url.pathname)) {
       const code = url.searchParams.get("orderCode") ?? "";
       return /^[1-9]\d{0,15}$/.test(code) && Number.isSafeInteger(Number(code)) ? `${url.pathname}?orderCode=${code}` : null;
     }
@@ -22,7 +22,7 @@ export function safeAuthReturn(value: unknown) {
 }
 
 export function authDestination(user: AuthUser, invitationToken?: string, returnTo?: string) {
-  return invitationToken ? `/loi-moi?token=${invitationToken}` : safeAuthReturn(returnTo) ?? workspacePath(user);
+  return invitationToken ? `/invitation?token=${invitationToken}` : safeAuthReturn(returnTo) ?? workspacePath(user);
 }
 
 export function emailVerificationNavigation(mode: "login" | "register", invitationToken?: string, returnTo?: string) {
@@ -33,7 +33,7 @@ export function emailVerificationNavigation(mode: "login" | "register", invitati
   const backQuery = query.toString();
   query.set("mode", mode);
   return {
-    verificationHref: `/xac-minh-email?${query}`,
-    backHref: `${mode === "register" ? "/dang-ky" : "/dang-nhap"}${backQuery ? `?${backQuery}` : ""}`,
+    verificationHref: `/verify-email?${query}`,
+    backHref: `${mode === "register" ? "/register" : "/login"}${backQuery ? `?${backQuery}` : ""}`,
   };
 }

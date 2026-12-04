@@ -15,7 +15,7 @@ export const metadata: Metadata = {
 export default async function ChooseOrganizationPage() {
   const user = (await getSession())?.user ?? null;
 
-  if (!user) redirect("/dang-nhap");
+  if (!user) redirect("/login");
   if (user?.role === "administrator") redirect("/admin");
   if (user?.role === "staff") redirect("/dashboard");
   if (user?.role === "expert") redirect("/expert-verification/overview");

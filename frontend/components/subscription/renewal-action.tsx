@@ -38,7 +38,7 @@ export function RenewalAction({
   return (
     <div className="flex flex-wrap items-center gap-3">
       <Button asChild>
-        <Link href={`/goi-dich-vu/xac-nhan?plan=${renewal.planCode}`}>Gia hạn {next}</Link>
+        <Link href={`/pricing/confirm?plan=${renewal.planCode}`}>Gia hạn {next}</Link>
       </Button>
       <span className={renewal.status === "grace" ? "text-amber-700" : "text-muted-foreground"}>
         {renewal.status === "grace"

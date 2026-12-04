@@ -28,10 +28,10 @@ export function MemberCapacityDialog({ subscription, onClose, onManage }: {
       <div className="mt-2 flex flex-wrap gap-3">
         {pending > 0
           ? <Button onClick={() => onManage("invitations")}>Quản lý lời mời<Icon name="arrow" /></Button>
-          : <Button asChild><Link href="/goi-dich-vu">Xem các gói dịch vụ<Icon name="arrow" /></Link></Button>}
+          : <Button asChild><Link href="/pricing">Xem các gói dịch vụ<Icon name="arrow" /></Link></Button>}
         <Button variant="outline" onClick={onClose}>Đóng</Button>
       </div>
-      {pending > 0 && <Link className="inline-flex items-center gap-2 text-ui font-semibold text-primary hover:underline" href="/goi-dich-vu">Xem các gói dịch vụ<Icon name="diagonal" className="size-4" /></Link>}
+      {pending > 0 && <Link className="inline-flex items-center gap-2 text-ui font-semibold text-primary hover:underline" href="/pricing">Xem các gói dịch vụ<Icon name="diagonal" className="size-4" /></Link>}
     </DialogContent>
   </Dialog>;
 }

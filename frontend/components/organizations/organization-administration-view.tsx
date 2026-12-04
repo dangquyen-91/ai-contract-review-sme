@@ -26,7 +26,7 @@ export function OrganizationAdministrationView({ organization, roleLabel, onMemb
         <span className="grid size-10 place-items-center rounded-xl bg-accent text-primary"><Sparkles className="size-5" aria-hidden="true" /></span>
         <h2 className="mt-4 text-sm font-semibold">Gói dịch vụ</h2>
         <p className="mt-2 text-sm leading-6 text-muted-foreground">So sánh hạn mức rà soát, lượt chat và số thành viên giữa các gói.</p>
-        <div className="mt-auto pt-5"><Button variant="outline" size="sm" asChild><Link href="/goi-dich-vu">Xem các gói<ArrowRight aria-hidden="true" /></Link></Button></div>
+        <div className="mt-auto pt-5"><Button variant="outline" size="sm" asChild><Link href="/pricing">Xem các gói<ArrowRight aria-hidden="true" /></Link></Button></div>
       </section>
     </div>
   </>;

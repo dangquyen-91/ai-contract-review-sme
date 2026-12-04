@@ -54,7 +54,7 @@ export function usePaymentCheckout(orgId: string, plan: SubscriptionPlan) {
         const order = await paymentsApi.create(orgId, { planCode: plan.code, action }, key.current);
         await history.refetch();
         const target = !order.fulfilledAt && !order.paidAt && safeCheckoutUrl(order.checkoutUrl);
-        window.location.assign(target || `/thanh-toan/ket-qua?orderCode=${order.orderCode}`);
+        window.location.assign(target || `/payment/result?orderCode=${order.orderCode}`);
       }
     } catch (error) {
       setError(error instanceof Error ? error.message : "Chưa tạo được thanh toán.");

@@ -87,7 +87,7 @@ export function ContractReviewPayment({
             Gói miễn phí không mua thêm lượt được. Nâng cấp để rà soát ngay, hoặc chờ lượt miễn phí được làm mới vào đầu tháng sau.
           </p>
           <Button asChild>
-            <Link href="/goi-dich-vu/xac-nhan?plan=personal_pro">
+            <Link href="/pricing/confirm?plan=personal_pro">
               {pro
                 ? `Nâng cấp Personal Pro ${pro.price.toLocaleString("vi-VN")}đ/tháng`
                 : "Nâng cấp Personal Pro"}

@@ -57,7 +57,7 @@ export function SubscriptionPlanCard({
       {isFree ? (
         <a
           className={`${"flex items-center justify-center gap-2.5 w-full min-h-[49px] border text-[length:14px] font-semibold leading-[1.4] text-center cursor-pointer [transition:background_0.2s,box-shadow_0.2s,translate_0.2s] mt-[23px] px-[15px] py-3 rounded-[10px] border-solid [&>_svg]:shrink-0 [&>_svg]:transition-[translate] [&>_svg]:duration-200 [&>_svg]:ease-[ease] [&>_svg]:delay-0 [&:hover_>_svg]:[@media_(hover:_hover)_and_(pointer:_fine)]:[translate:3px_0] motion-reduce:transition-none [&>_svg]:motion-reduce:transition-none [&:hover_>_svg]:motion-reduce:[translate:none]"} ${"[background:#fff] text-[#17253e] border-[#d3dce9] hover:[background:#f5f8fc] hover:text-[#17253e] hover:border-[#94b5e5]"}`}
-          href="/dang-ky"
+          href="/register"
         >
           Bắt đầu miễn phí <Icon name="arrow" width="18" height="18" />
         </a>

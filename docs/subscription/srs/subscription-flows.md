@@ -15,7 +15,7 @@ updated: 2026-10-19
 ```mermaid
 sequenceDiagram
     actor User as Owner
-    participant Web as Web (/goi-dich-vu/xac-nhan)
+    participant Web as Web (/pricing/confirm)
     participant PC as payment.controller
     participant PS as payment.service
     participant SS as subscription.service
@@ -124,7 +124,7 @@ sequenceDiagram
 ```mermaid
 sequenceDiagram
     actor User as Owner
-    participant Web as Web (/goi-dich-vu/xac-nhan)
+    participant Web as Web (/pricing/confirm)
     participant PC as payment.controller
     participant PS as payment.service
     participant DB as MongoDB

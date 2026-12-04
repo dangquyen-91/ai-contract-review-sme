@@ -63,7 +63,7 @@ export function ReviewCostLine({ billing, allowance, blocked, role, showPlanLink
         <p className="mb-0 mt-1.5 text-ui-meta leading-5">
           {inactive ? "Chưa có gói AI đang hoạt động." : "Chưa đủ lượt để rà soát hợp đồng này."}{" "}
           {!showPlanLink ? "Bạn có thể thanh toán riêng cho hợp đồng này bên dưới." : canManagePlan
-            ? <Link href="/goi-dich-vu" className="font-semibold text-primary hover:underline">Xem gói dịch vụ</Link>
+            ? <Link href="/pricing" className="font-semibold text-primary hover:underline">Xem gói dịch vụ</Link>
             : "Liên hệ Chủ tổ chức để kiểm tra hạn mức."}
         </p>
       )}
