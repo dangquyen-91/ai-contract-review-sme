@@ -9,6 +9,7 @@ import { ContractModel } from '../../models/contract.model';
 import { ContractVersionModel } from '../../models/contractVersion.model';
 import { RiskFindingModel } from '../../models/riskFinding.model';
 import { REVIEW_STAGES, ReviewModel } from '../../models/review.model';
+import { withStoredLlmResponses } from '../ai/llmResponseStore.service';
 import { segmentClauses } from '../analysis/clause.service';
 import { generateContractSummary } from '../analysis/summary.service';
 import { runPlaybookReview } from '../playbook/playbookReview.service';
@@ -364,11 +365,13 @@ async function runReview(job: Job<ReviewJobData>): Promise<void> {
         { status: 'running', startedAt: review.startedAt ?? new Date(), aiModel: env.GEMINI_MODEL },
         ['error'],
       );
-      await runStages(
-        job,
-        review.stages,
-        { reviewId: job.data.reviewId, orgId, contractId, analysisFocus, versionId, playbookReleaseId },
-        credit.signal,
+      await withStoredLlmResponses(versionId, () =>
+        runStages(
+          job,
+          review.stages,
+          { reviewId: job.data.reviewId, orgId, contractId, analysisFocus, versionId, playbookReleaseId },
+          credit.signal,
+        ),
       );
       credit.signal.throwIfAborted();
       result = await buildReviewResult(versionId, job.data.reviewId);

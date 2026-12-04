@@ -254,7 +254,9 @@ const verifyResponse: Schema = {
 
 export async function askJson<T>(prompt: string, schema: Schema, parser: z.ZodType<T>, signal?: AbortSignal): Promise<T> {
   for (let attempt = 1; ; attempt++) {
-    const parsed = parser.safeParse(await generateJson(prompt, schema, signal));
+    const parsed = parser.safeParse(
+      await generateJson(prompt, schema, signal, { accept: (response) => parser.safeParse(response).success }),
+    );
     if (parsed.success) return parsed.data;
     if (attempt >= 2) throw AppError.internal('AI trả về kết quả kiểm tra không hợp lệ. Vui lòng thử lại.');
   }

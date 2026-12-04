@@ -1,21 +1,41 @@
 import { ApiError, GoogleGenAI, Schema } from '@google/genai';
 import { env } from '../../config/env';
 import { AppError } from '../../errors/AppError';
+import { keepResponse, readStoredResponse, storedResponseSlot } from './llmResponseStore.service';
 
 export const isLlmConfigured = Boolean(env.GEMINI_API_KEY);
 
 const client = env.GEMINI_API_KEY ? new GoogleGenAI({ apiKey: env.GEMINI_API_KEY }) : null;
 
+export interface GenerateJsonOptions {
+  accept?: (response: unknown) => boolean;
+}
+
 export async function generateJson(
   prompt: string,
   responseSchema?: Schema,
   signal?: AbortSignal,
+  { accept = () => true }: GenerateJsonOptions = {},
 ): Promise<unknown> {
   if (!client) {
     throw AppError.internal('Dịch vụ AI chưa được cấu hình.');
   }
 
-  const response = await client.models.generateContent({
+  const slot = storedResponseSlot(env.GEMINI_MODEL, prompt, responseSchema);
+  const stored = slot ? await readStoredResponse(slot) : undefined;
+  if (stored !== undefined && accept(stored)) return stored;
+
+  const parsed = await requestJson(client, prompt, responseSchema, signal);
+  return slot && accept(parsed) ? keepResponse(slot, env.GEMINI_MODEL, parsed, stored !== undefined) : parsed;
+}
+
+async function requestJson(
+  ai: GoogleGenAI,
+  prompt: string,
+  responseSchema: Schema | undefined,
+  signal: AbortSignal | undefined,
+): Promise<unknown> {
+  const response = await ai.models.generateContent({
     model: env.GEMINI_MODEL,
     contents: prompt,
     config: {
