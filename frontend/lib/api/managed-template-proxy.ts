@@ -37,7 +37,7 @@ export async function proxyManagedTemplate(
     if (body && new TextEncoder().encode(body).length > 500000)
       return NextResponse.json({ success: false }, { status: 413 });
     const upstream = await fetch(
-      backendApiUrl(`/manager/contract-templates${path.length ? "/" + path.join("/") : ""}?${query}`),
+      backendApiUrl(`/contract-templates${path.length ? "/" + path.join("/") : ""}?${query}`),
       {
         method: request.method,
         headers: {

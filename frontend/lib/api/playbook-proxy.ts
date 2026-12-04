@@ -70,7 +70,7 @@ export async function proxyPlaybook(request: NextRequest, path: string[]) {
     const kind = request.nextUrl.searchParams.get("kind");
     if (path[0] === "units" && path.length === 1 && kind) query.set("kind", kind);
     const upstream = await fetch(
-      backendApiUrl(`/manager/playbooks/${path.join("/")}${query.size ? `?${query}` : ""}`),
+      backendApiUrl(`/playbook/${path.join("/")}${query.size ? `?${query}` : ""}`),
       {
         method: request.method,
         headers: { Authorization: `Bearer ${session.accessToken}`, ...payload.headers },

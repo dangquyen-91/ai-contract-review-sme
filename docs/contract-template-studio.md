@@ -9,7 +9,7 @@ Manager vào **Mẫu hợp đồng** tại `/management/contract-templates` đ�
 - Các ô nền bắt buộc, kiểu dữ liệu và giá trị nghiệp vụ được bảo vệ. Ô bổ sung phải được chèn vào điều khoản. Giá trị mặc định và cấu trúc hiển thị được kiểm tra trước khi lưu/phát hành.
 - Các thao tác sửa, phát hành, ngừng, xóa đều kiểm tra `revision`, tránh ghi đè thay đổi từ phiên làm việc khác. Khi xung đột có thể tải lại mẫu để lấy bản mới.
 - Chỉ mẫu chưa từng phát hành mới được xóa. Mẫu đã phát hành có thể ngừng sử dụng hoặc phát hành lại thành phiên bản mới. Hợp đồng đã tạo giữ nguyên bản chụp mẫu, kể cả khi mẫu nguồn đã ngừng.
-- API Manager: `/api/v1/manager/contract-templates` (GET/POST), `/:id` (GET/PATCH/DELETE), `/:id/publish` và `/:id/retire` (POST). Backend và proxy frontend đều chỉ cho vai trò `manager`; frontend chặn yêu cầu thay đổi từ origin khác.
+- API Manager: `/api/v1/contract-templates` (GET/POST), `/:id` (GET/PATCH/DELETE), `/:id/publish` và `/:id/retire` (POST). Backend và proxy frontend đều chỉ cho vai trò `manager`; frontend chặn yêu cầu thay đổi từ origin khác.
 - Khi tạo hợp đồng, frontend gửi thêm `templateId` để chọn đúng mẫu trong cùng loại. Client cũ không gửi ID dùng mẫu nền của loại đó, nhưng vẫn bị chặn nếu mẫu nền đã ngừng sử dụng.
 
 Kiểm thử: backend `tests/managedTemplates.test.js`; frontend `node --test scripts/managed-templates.test.mjs`; kiểm tra giao diện `node scripts/contract-drafts-browser-check.mjs --managed-templates` sau khi build backend/frontend. Các kiểm thử dùng DB và dữ liệu tạm, không gọi AI hoặc thanh toán thật.

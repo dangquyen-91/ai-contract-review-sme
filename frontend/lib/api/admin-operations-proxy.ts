@@ -6,7 +6,7 @@ const failure = (message: string, status: number) => NextResponse.json({ success
 
 /**
  * Forwards an Administrator's request to the backend's platform operations
- * (`/admin/ai-jobs`, `/admin/audit-log`). Only the listed query filters are passed on.
+ * (`/ai-jobs`, `/audit-log`). Only the listed query filters are passed on.
  */
 export async function proxyAdminOperation(request: Request, path: string, forwarded: readonly string[] = []) {
   const session = await getApiSession();

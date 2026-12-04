@@ -23,7 +23,7 @@ async function handle(request: NextRequest, context: Context) {
   try {
     const body = request.method === "GET" ? undefined : await request.text();
     if (body && body.length > 10_000) return NextResponse.json({ success: false }, { status: 413 });
-    const upstream = await fetch(backendApiUrl(`/manager/plan-catalog${path.length ? "/" + path.join("/") : ""}`), {
+    const upstream = await fetch(backendApiUrl(`/plan-catalog${path.length ? "/" + path.join("/") : ""}`), {
       method: request.method,
       headers: { Authorization: `Bearer ${session.accessToken}`, "Content-Type": "application/json" },
       body,

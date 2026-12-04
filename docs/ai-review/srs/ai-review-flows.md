@@ -190,7 +190,7 @@ sequenceDiagram
     PR-->>W: done
 ```
 
-Danh mục đầy đủ các phép kiểm, căn cứ và trạng thái xác minh điều luật: [playbook-catalog.md](../playbook-catalog.md) (xuất từ phiên bản đang áp dụng bằng `GET /manager/playbooks/releases/{id}/catalog`).
+Danh mục đầy đủ các phép kiểm, căn cứ và trạng thái xác minh điều luật: [playbook-catalog.md](../playbook-catalog.md) (xuất từ phiên bản đang áp dụng bằng `GET /playbook/releases/{id}/catalog`).
 
 | Kết quả của phép kiểm | Khi nào | Lưu thành |
 | --- | --- | --- |
@@ -213,7 +213,7 @@ Bộ tiêu chí (playbook) gồm danh sách điều kiện áp dụng (fact), pl
 ```mermaid
 sequenceDiagram
     actor M as Manager
-    participant API as /manager/playbooks
+    participant API as /playbook
     participant U as playbookUnit.service
     participant P as playbookPublish.service
     participant T as playbookTestRun worker

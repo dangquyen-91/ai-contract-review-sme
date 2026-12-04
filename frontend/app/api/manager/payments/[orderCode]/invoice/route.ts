@@ -16,7 +16,7 @@ export async function PATCH(request: NextRequest, context: RouteContext<"/api/ma
   try {
     const body = await request.text();
     if (body.length > 1_000) return NextResponse.json({ success: false }, { status: 413 });
-    const upstream = await fetch(backendApiUrl(`/manager/payments/${orderCode}/invoice`), {
+    const upstream = await fetch(backendApiUrl(`/payments/${orderCode}/invoice`), {
       method: "PATCH",
       headers: { Authorization: `Bearer ${session.accessToken}`, "Content-Type": "application/json" },
       body,

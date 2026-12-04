@@ -11,11 +11,12 @@ import {
 } from '../controllers/adminOperations.controller';
 
 // Platform operations: AI job monitoring and the audit log, for Administrators only.
-const router = Router();
-router.use(requireAuth, requireRole('administrator'));
-router.get('/ai-jobs/overview', aiJobOverviewHandler);
-router.get('/ai-jobs', validate({ query: aiJobListSchema }), listAiJobsHandler);
-router.post('/ai-jobs/:id/cancel', validate({ params: aiJobParamsSchema }), cancelAiJobHandler);
-router.get('/audit-log', validate({ query: auditListSchema }), listAuditEventsHandler);
+export const aiJobRoutes = Router();
+aiJobRoutes.use(requireAuth, requireRole('administrator'));
+aiJobRoutes.get('/overview', aiJobOverviewHandler);
+aiJobRoutes.get('/', validate({ query: aiJobListSchema }), listAiJobsHandler);
+aiJobRoutes.post('/:id/cancel', validate({ params: aiJobParamsSchema }), cancelAiJobHandler);
 
-export default router;
+export const auditLogRoutes = Router();
+auditLogRoutes.use(requireAuth, requireRole('administrator'));
+auditLogRoutes.get('/', validate({ query: auditListSchema }), listAuditEventsHandler);

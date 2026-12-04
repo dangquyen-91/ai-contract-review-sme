@@ -15,7 +15,7 @@ export async function GET(request: NextRequest) {
     if (value !== null) query.set(name, value);
   }
   try {
-    const upstream = await fetch(backendApiUrl(`/manager/payments?${query}`), {
+    const upstream = await fetch(backendApiUrl(`/payments?${query}`), {
       headers: { Authorization: `Bearer ${session.accessToken}` },
       cache: "no-store",
       signal: AbortSignal.timeout(15_000),
