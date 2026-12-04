@@ -11,7 +11,14 @@ export type OrganizationMember = {
   email: string;
   role: "owner" | "staff";
   isActive: boolean;
+  /** An internal account created and managed by the Owner, signing in with a `.lawscan.local` address. */
+  managed?: boolean;
 };
+
+export type CreateInternalMemberInput = { name: string; username: string };
+
+/** Shown to the Owner once, right after creating or resetting an internal account. */
+export type InternalMemberCredentials = { name: string; loginEmail: string; temporaryPassword: string };
 
 export type OrganizationInvitation = {
   _id: string;
@@ -34,6 +41,8 @@ export type PageResult<T> = {
   total: number;
   page: number;
   pages: number;
+  /** Members list only: login domain of internal accounts, e.g. `fpt` in `ten@fpt.lawscan.local`. */
+  accountDomain?: string;
 };
 
 export type MemberSubscription = {
