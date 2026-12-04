@@ -3,6 +3,7 @@ import { AppError } from '../../errors/AppError';
 import { OrganizationModel } from '../../models/organization.model';
 import { OrganizationInvitationModel } from '../../models/organizationInvitation.model';
 import { UserModel } from '../../models/user.model';
+import { MembershipModel } from '../../models/membership.model';
 import { countMembers, findMembership } from '../identity/account.service';
 import {
   SubscriptionModel,
@@ -237,8 +238,11 @@ export async function lockSubscriptionOrganization(orgId: string, session: Clien
 export async function requireSubscriptionAccess(userId: string, orgId: string, ownerOnly = false) {
   if (userId === orgId) {
     const account = await findBillingAccount(orgId);
-    if (account.userId === userId) return account;
-    throw AppError.forbidden('Bạn không có quyền quản lý gói dịch vụ này.');
+    if (account.userId !== userId) throw AppError.forbidden('Bạn không có quyền quản lý gói dịch vụ này.');
+    // Staff accounts belong to their organization and have no personal plan.
+    if (await MembershipModel.exists({ userId, role: 'staff' }))
+      throw AppError.forbidden('Tài khoản thành viên tổ chức không có gói cá nhân.');
+    return account;
   }
   const [user, membership] = await Promise.all([
     // Platform roles never act inside an organization, even with a stale membership.
