@@ -54,21 +54,21 @@ function ExpertOriginalFilePreview({ reviewId, attempt, mimeType, clause, reques
   const fileQuery = useExpertOriginalFile(reviewId, attempt);
   const trustedMime = fileQuery.data?.type;
   const shownMime = trustedMime && previewTypes.has(trustedMime) ? trustedMime : mimeType;
-  const isDocx = shownMime === DOCX_MIME;
-  // The DOCX paragraph is found by its unmasked wording, taken from the full text.
-  const fullText = useExpertFullText(reviewId, attempt, isDocx && Boolean(clause));
+  // DOCX and PDF can highlight the clause; it is found by its unmasked wording from the full text.
+  const canHighlight = shownMime === DOCX_MIME || shownMime === "application/pdf";
+  const fullText = useExpertFullText(reviewId, attempt, canHighlight && Boolean(clause));
   const text = fullText.data?.text ?? "";
   const range = clause && text ? clauseRangeInText(text, clause) : null;
   const quote = range ? text.slice(range.start, range.end) : clause?.text?.trim();
   const waitingForText = fullText.isFetching && !fullText.data;
   const target = useMemo(
-    () => (isDocx && quote && request !== undefined && !waitingForText ? { text: quote, requestId: request } : null),
-    [isDocx, quote, request, waitingForText],
+    () => (canHighlight && quote && request !== undefined && !waitingForText ? { text: quote, requestId: request } : null),
+    [canHighlight, quote, request, waitingForText],
   );
 
   return (
     <div className="min-h-0 flex-1 overflow-hidden">
-      <ContractFilePreview fileQuery={fileQuery} mimeType={shownMime} target={target} onTextFallback={onBack} />
+      <ContractFilePreview fileQuery={fileQuery} mimeType={shownMime} target={target} highlightPdf onTextFallback={onBack} />
     </div>
   );
 }

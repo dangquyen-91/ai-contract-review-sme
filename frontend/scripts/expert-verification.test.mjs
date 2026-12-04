@@ -141,11 +141,11 @@ test('full text locates an unambiguous clause without using masked offsets', () 
   assert.match(ambiguous, /Chưa định vị được chính xác/);
 });
 
-test('original DOCX highlights the clause by its unmasked wording; other files get no target', () => {
+test('original DOCX and PDF highlight the clause by its unmasked wording; images get no target', () => {
   let target, fullTextEnabled;
   const { ExpertOriginalFile } = load('../components/expert-verification/expert-original-file.tsx', {
     '@/components/ui/button': { Button: ({ children }) => React.createElement('button', null, children) },
-    '@/components/review/document/original-contract-preview': { ContractFilePreview: (props) => { target = props.target; return React.createElement('p', null, `Preview ${props.mimeType}`); } },
+    '@/components/review/document/original-contract-preview': { ContractFilePreview: (props) => { target = props.target; assert.equal(props.highlightPdf, true); return React.createElement('p', null, `Preview ${props.mimeType}`); } },
     '@/hooks/expert-verification/use-expert-original-file': {
       useExpertOriginalFile: () => ({ data: undefined }),
       useExpertFullText: (_review, _attempt, enabled) => { fullTextEnabled = enabled; return { isFetching: false, data: { text: 'Điều 1. Thanh toán\nNguyễn Minh An thanh toán trong 15 ngày.' } }; },
@@ -161,8 +161,23 @@ test('original DOCX highlights the clause by its unmasked wording; other files g
   assert.equal(target, null);
   assert.equal(fullTextEnabled, false);
   render('application/pdf', { clause, request: 4 });
+  assert.equal(fullTextEnabled, true);
+  assert.deepEqual({ ...target }, { text: clause.text, requestId: 4 });
+  render('image/png', { clause, request: 5 });
   assert.equal(target, null);
   assert.equal(fullTextEnabled, false);
+});
+
+test('PDF text runs are matched without relying on their spacing', () => {
+  const { locateTextRuns } = load('../lib/review/document-locate.ts');
+  const runs = ['Điều 1. Phạm vi', 'Bên B cung cấp dịch vụ.', 'Điều 2. Thanh', 'toán', 'Bên A thanh toán trong 15', ' ngày.', 'Điều 3. Bảo mật'];
+  assert.deepEqual({ ...locateTextRuns(runs, { text: 'Điều 2. Thanh toán\nBên A thanh toán trong 15 ngày.' }) }, { first: 2, last: 5 });
+  // Only the first recognisable line is found when the whole clause is not.
+  assert.deepEqual({ ...locateTextRuns(runs, { text: 'Điều 3. Bảo mật\nNội dung khác hẳn bản gốc.' }) }, { first: 6, last: 6 });
+  // A quote is located inside its clause.
+  assert.deepEqual({ ...locateTextRuns(runs, { text: 'trong 15 ngày', context: 'Điều 2. Thanh toán Bên A thanh toán trong 15 ngày.' }) }, { first: 4, last: 5 });
+  assert.equal(locateTextRuns(runs, { text: 'Điều 9. Không có trong file' }), null);
+  assert.equal(locateTextRuns([], { text: 'Điều 1. Phạm vi' }), null);
 });
 
 test('request form starts with consent unchecked and submit disabled', () => {
