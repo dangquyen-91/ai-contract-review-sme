@@ -48,7 +48,7 @@ export function RoleInsights({
   const config = dashboardInsightConfig[role];
   const reportConfig = roleReportConfig[role];
   const title =
-    canNarrow && mine ? "Báo cáo công việc của tôi" : reportPage ? reportConfig.title : config.title;
+    canNarrow && mine ? "Báo cáo việc tôi làm trong tổ chức" : reportPage ? reportConfig.title : config.title;
   const description =
     canNarrow && mine
       ? "Hợp đồng bạn tải lên, lượt rà soát và xác minh bạn yêu cầu, và lượt AI bạn đã dùng trong tổ chức."
@@ -79,7 +79,7 @@ export function RoleInsights({
     );
     const link = document.createElement("a");
     link.href = url;
-    link.download = `lawscan-${role}${data.scope.mine ? "-cua-toi" : ""}-${data.period.startDate}-${data.period.endDate}.csv`;
+    link.download = `lawscan-${role}${data.scope.mine ? "-viec-toi-lam" : ""}-${data.period.startDate}-${data.period.endDate}.csv`;
     link.click();
     URL.revokeObjectURL(url);
   }
@@ -180,7 +180,7 @@ export function RoleInsights({
             >
               {([
                 [false, "Toàn tổ chức"],
-                [true, "Của tôi"],
+                [true, "Việc tôi làm"],
               ] as const).map(([value, label]) => (
                 <button
                   key={label}

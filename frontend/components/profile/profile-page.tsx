@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { ArrowLeft, LockKeyhole, ShieldCheck, UserRound } from 'lucide-react';
-import { DashboardShell } from '@/components/layouts/dashboard/dashboard-shell';
+import { DashboardShell, workspaceLabelFor } from '@/components/layouts/dashboard/dashboard-shell';
 import { ReceivedInvitations } from '@/components/invitations/received-invitations';
 import { Button } from '@/components/ui/button';
 import { useProfile } from '@/hooks/profile/use-profile';
@@ -21,7 +21,7 @@ export function ProfilePage({ initialUser }: { initialUser: AuthUser }) {
   const profile = query.data;
   const user = profile?.user ?? initialUser;
   const [section, setSection] = useState<'information' | 'security'>('information');
-  return <DashboardShell role={user.role} activeKey="profile" sectionLabel="Hồ sơ cá nhân" workspaceName={profile?.organization?.name ?? 'Tài khoản cá nhân'} workspaceLabel="Không gian làm việc" name={user.name} roleLabel={roleLabels[user.role] ?? user.role} homeHref={workspacePath(user)}>
+  return <DashboardShell role={user.role} activeKey="profile" sectionLabel="Hồ sơ cá nhân" workspaceName={profile?.organization?.name ?? 'Tài khoản cá nhân'} workspaceLabel={workspaceLabelFor(user.role)} name={user.name} roleLabel={roleLabels[user.role] ?? user.role} homeHref={workspacePath(user)}>
     <div className="mx-auto max-w-[1120px]">
     <header className="mb-7 flex flex-wrap items-center justify-between gap-4">
       <div><h1 className="text-2xl font-bold tracking-tight sm:text-[28px]">Hồ sơ cá nhân</h1><p className="mt-2 text-sm leading-6 text-slate-500">Một nơi để quản lý thông tin và bảo vệ tài khoản của bạn.</p></div>

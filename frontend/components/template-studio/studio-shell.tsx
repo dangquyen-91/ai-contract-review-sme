@@ -1,8 +1,9 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { DashboardShell } from "@/components/layouts/dashboard/dashboard-shell";
+import { DashboardShell, workspaceLabelFor } from "@/components/layouts/dashboard/dashboard-shell";
 import { roleLabels } from "@/config/dashboard-roles";
+import { useDashboardWorkspace } from "@/hooks/dashboard/use-dashboard-workspace";
 import type { AuthUser } from "@/types/auth";
 
 export function StudioShell({
@@ -16,17 +17,19 @@ export function StudioShell({
   blockNavigation?: boolean;
   children: ReactNode;
 }) {
+  const { data } = useDashboardWorkspace();
   return (
     <DashboardShell
       role={user.role}
       activeKey="drafts"
       sectionLabel="Soạn hợp đồng"
-      workspaceName={organizationName ?? (user.role === "user" ? user.name : "Doanh nghiệp")}
-      workspaceLabel={user.role === "user" ? "Không gian cá nhân" : "Không gian doanh nghiệp"}
+      workspaceName={data?.organization.name || organizationName || (user.role === "user" ? user.name : "")}
+      workspaceLabel={workspaceLabelFor(user.role)}
       name={user.name}
       roleLabel={roleLabels[user.role]}
-      homeHref="/dashboard"
+      contractCount={data?.totalContracts}
       layout="editor"
+      className={user.role === "user" ? "" : "text-sm leading-normal"}
       blockNavigation={blockNavigation}
     >
       {children}
