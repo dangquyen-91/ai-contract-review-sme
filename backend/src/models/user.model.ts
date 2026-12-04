@@ -16,6 +16,9 @@ const userSchema = new Schema(
     isActive: { type: Boolean, default: true },
     deletedAt: { type: Date, default: null },
     hasCompletedOnboarding: { type: Boolean, default: false },
+    // Chosen once at sign-up: a personal account never creates an organization, and an
+    // organization account finishes onboarding only by creating one.
+    accountType: { type: String, enum: ['personal', 'organization'], default: null },
     permissionsVersion: { type: Number, default: 0 },
     authVersion: { type: Number, default: 0 },
     emailVerifiedAt: { type: Date, default: null },

@@ -16,6 +16,7 @@ export function toPublicUser(user: HydratedDocument<User>, access: AccountAccess
     organizationMembership: access.membership,
     workspace: workspace ?? (access.membership ? 'organization' : 'personal'),
     hasCompletedOnboarding: user.hasCompletedOnboarding,
+    accountType: user.accountType ?? null,
     emailVerified: Boolean(user.emailVerifiedAt),
   };
 }

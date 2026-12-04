@@ -36,8 +36,11 @@ export async function sessionFor(
 ) {
   const access = await loadAccess(user);
   let workspace = requestedWorkspace;
-  if (workspace === 'personal' && !PERSONAL_ROLES.includes(access.role))
-    throw AppError.forbidden('Vai trò này không có không gian cá nhân.');
+  if (workspace === 'personal' && !PERSONAL_ROLES.includes(access.role)) {
+    // Organization accounts have no personal workspace; old tokens fall back to the organization.
+    if (strictWorkspace) throw AppError.forbidden('Vai trò này không có không gian cá nhân.');
+    workspace = undefined;
+  }
   if (workspace === 'organization' && !access.membership) {
     if (strictWorkspace) throw AppError.forbidden('Bạn không còn là thành viên tổ chức.');
     workspace = undefined;
@@ -68,6 +71,8 @@ export async function register(input: RegisterInput) {
     name: input.name,
     passwordHash: await bcrypt.hash(input.password, 10),
     invitationToken: input.invitationToken,
+    // Invited accounts join the inviting organization, so they make no choice of their own.
+    accountType: input.invitationToken ? undefined : input.accountType,
   });
 }
 
@@ -131,17 +136,19 @@ export async function refresh(
 }
 
 export async function completeOnboarding(userId: string) {
-  const user = await UserModel.findByIdAndUpdate(
-    userId,
-    { $set: { hasCompletedOnboarding: true } },
-    { new: true },
-  );
+  const user = await UserModel.findOne({ _id: userId, isActive: true });
+  if (!user) throw AppError.unauthorized('Tài khoản đã bị khóa hoặc không còn tồn tại.');
 
-  if (!user || !user.isActive) {
-    throw AppError.unauthorized('Tài khoản đã bị khóa hoặc không còn tồn tại.');
+  const access = await loadAccess(user);
+  if (!access.membership && !user.platformRole) {
+    // Finishing without an organization makes the account personal for good.
+    if (user.accountType === 'organization')
+      throw AppError.conflict('Tài khoản tổ chức cần tạo tổ chức để hoàn tất thiết lập.');
+    user.accountType = 'personal';
   }
-
-  return { user, access: await loadAccess(user) };
+  user.hasCompletedOnboarding = true;
+  await user.save();
+  return { user, access };
 }
 
 export async function verifyEmail(challengeId: string, code: string, invitationToken?: string) {

@@ -57,8 +57,10 @@ export async function requireAuth(req: Request, _res: Response, next: NextFuncti
       return next(AppError.unauthorized('Quyền của tài khoản vừa thay đổi. Vui lòng tải lại trang.'));
     }
     if (payload.workspace === 'personal') {
+      // A personal-workspace token issued before organization accounts lost that workspace:
+      // a refresh drops it and returns to the organization.
       if (!PERSONAL_ROLES.includes(role))
-        return next(AppError.forbidden('Vai trò này không có không gian cá nhân.'));
+        return next(AppError.unauthorized('Quyền của tài khoản vừa thay đổi. Vui lòng tải lại trang.'));
       req.user = { sub: user.id, role: 'user', workspace: 'personal' };
     } else {
       req.user = { sub: user.id, role, orgId, workspace: payload.workspace };
