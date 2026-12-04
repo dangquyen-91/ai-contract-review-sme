@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import {
@@ -11,14 +10,22 @@ import { formatMoney } from "@/lib/subscription/subscription-plans";
 import { paymentActionNames as actionNames, paymentPlanNames as planNames, paymentStatusBadge } from "@/lib/subscription/payment-labels";
 import type { PaymentOrder } from "@/types/payment";
 
+export type PaymentOrderView = "detail" | "receipt";
+
+const linkButton =
+  "h-8 shrink-0 rounded-lg px-2 text-[11px] text-[#7488a5] shadow-none hover:bg-[#f2f6fd] hover:text-[#0066ff]";
+
 export function PaymentOrderCard({
   order,
   pending,
   onAction,
+  onOpen,
 }: {
   order: PaymentOrder;
   pending: boolean;
   onAction: (code: number, kind: "sync" | "cancel") => Promise<void>;
+  /** Opens the detail or receipt in place, without leaving the page. */
+  onOpen: (order: PaymentOrder, view: PaymentOrderView) => void;
 }) {
   const message = paymentMessage(order);
   const badge = paymentStatusBadge(order);
@@ -79,31 +86,27 @@ export function PaymentOrderCard({
           </div>
           {order.paidAt && (
             <Button
-              asChild
+              type="button"
               variant="ghost"
               size="sm"
-              className="h-8 shrink-0 rounded-lg px-2 text-[11px] text-[#7488a5] shadow-none hover:bg-[#f2f6fd] hover:text-[#0066ff]"
+              className={linkButton}
+              aria-haspopup="dialog"
+              aria-label={`Biên nhận đơn ${order.orderCode}`}
+              onClick={() => onOpen(order, "receipt")}
             >
-              <Link
-                href={`/payment/receipt?orderCode=${order.orderCode}`}
-                aria-label={`Biên nhận đơn ${order.orderCode}`}
-              >
-                Biên nhận
-              </Link>
+              Biên nhận
             </Button>
           )}
           <Button
-            asChild
+            type="button"
             variant="ghost"
             size="sm"
-            className="h-8 shrink-0 rounded-lg px-2 text-[11px] text-[#7488a5] shadow-none hover:bg-[#f2f6fd] hover:text-[#0066ff]"
+            className={linkButton}
+            aria-haspopup="dialog"
+            aria-label={`Chi tiết đơn ${order.orderCode}`}
+            onClick={() => onOpen(order, "detail")}
           >
-            <Link
-              href={`/payment/result?orderCode=${order.orderCode}`}
-              aria-label={`Chi tiết đơn ${order.orderCode}`}
-            >
-              Chi tiết <Icon name="diagonal" className="size-3" />
-            </Link>
+            Chi tiết
           </Button>
         </div>
       </div>
