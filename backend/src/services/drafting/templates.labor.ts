@@ -123,10 +123,9 @@ export function buildLaborTemplate(base: ContractTemplate): ContractTemplate {
     fields,
     formGroups: groups,
     legalBasis:
-      'Bộ luật Lao động số 45/2019/QH14 đã được sửa đổi, bổ sung (đối chiếu Văn bản hợp nhất 18/VBHN-VPQH ngày 12/02/2026); Luật Việc làm số 74/2025/QH15; Nghị định 145/2020/NĐ-CP và các quy định sửa đổi, bổ sung có liên quan.',
+      'Bộ luật Lao động số 45/2019/QH14 đã được sửa đổi, bổ sung (đối chiếu Văn bản hợp nhất 18/VBHN-VPQH ngày 12/02/2026); Nghị định 145/2020/NĐ-CP.',
     reviewNotes: [
       'Mẫu v5 cập nhật ngày 15/11/2026. Kiểm tra lương tối thiểu theo địa bàn, điều kiện công việc, bảo hiểm và thỏa ước áp dụng trước khi ký. Các trường dữ liệu do người dùng sửa vẫn cần được đối chiếu.',
-      'Nguồn Bộ luật Lao động hợp nhất: https://vanban.chinhphu.vn/?pageid=27160&docid=217002 ; Luật Việc làm 2025: https://vanban.chinhphu.vn/?pageid=27160&docid=214560 .',
     ],
     sections: LABOR_SECTIONS,
   };

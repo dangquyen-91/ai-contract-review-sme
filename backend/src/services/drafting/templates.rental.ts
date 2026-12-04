@@ -66,6 +66,6 @@ export const RENTAL_TEMPLATE: ContractTemplate = {
     'Mẫu dành cho cá nhân thuê nhà để ở; không dùng thay hợp đồng mua bán, thuê mua, nhà ở xã hội hoặc nhà ở thuộc tài sản công.',
     'Kiểm tra quyền cho thuê, đồng sở hữu và ủy quyền; đối chiếu thực tế nhà và tài sản trước khi ký.',
     'Thỏa thuận báo trước, đặt cọc, phí và trách nhiệm sửa chữa cần được các bên kiểm tra theo pháp luật áp dụng tại thời điểm ký.',
-    'Nguồn tham khảo: https://vanban.chinhphu.vn/?pageid=27160&docid=209627 ; đây là mẫu soạn thảo, không phải xác nhận pháp lý cho giao dịch cụ thể.',
+    'Đây là mẫu soạn thảo, không phải xác nhận pháp lý cho giao dịch cụ thể.',
   ],
 };

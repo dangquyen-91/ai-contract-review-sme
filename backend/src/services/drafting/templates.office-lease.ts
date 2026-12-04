@@ -83,6 +83,5 @@ export const OFFICE_LEASE_TEMPLATE = withGroups({
   ],
   reviewNotes: [
     'Kiểm tra giấy tờ quyền cho thuê, công năng, thời hạn còn lại nếu thuê lại, điều kiện phòng cháy và ngành nghề thực tế trước khi ký.',
-    'Đối chiếu quy định áp dụng theo loại tài sản: https://chinhphu.vn/?docid=215257&pageid=27160 và https://vanban.chinhphu.vn/?classid=1&docid=183188&pageid=27160.',
   ],
 });

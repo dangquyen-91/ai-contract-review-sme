@@ -1,5 +1,5 @@
 import type { ContractTemplate } from './templates';
-import { SALES_CURRENT_OPENING } from './sales-current-content';
+import { SALES_CURRENT_OPENING, SALES_OPENING_OMITTED_LINES } from './sales-current-content';
 import { normalizeStudioDocument, type StudioDocument, type StudioNode } from './studioDocument';
 import { studioParagraph as p, studioTextNode as text } from './studioNodes';
 import { SALES_REFERENCE_OPENING, SALES_REFERENCE_APPENDIX } from './sales-reference-content';
@@ -90,7 +90,7 @@ export function buildSalesStudioTemplate(
         if (node.type === 'text') node.marks = [{ type: 'italic' }];
       });
     return p(nodes, index === 3 ? 'right' : index === 2 || index === 5 ? 'center' : null);
-  });
+  }).filter((_, index) => !SALES_OPENING_OMITTED_LINES.has(index));
   return normalizeStudioDocument(
     {
       type: 'doc',
