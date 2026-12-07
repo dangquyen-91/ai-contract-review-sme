@@ -5,6 +5,7 @@ import { DropdownMenu } from "radix-ui";
 import { useProfile } from "@/hooks/profile/use-profile";
 import { ProfileAvatar } from "./profile-avatar";
 import { Icon } from "@/components/ui/icon";
+import { canViewTransactions } from "@/lib/subscription/billing-account";
 
 export function AccountMenu({
   fallbackName,
@@ -17,6 +18,8 @@ export function AccountMenu({
 }) {
   const { data } = useProfile();
   const name = data?.user.name ?? fallbackName;
+  // Only the payer has transactions: a personal account or an organization Owner.
+  const showTransactions = data ? canViewTransactions(data.user) : false;
   return (
     <DropdownMenu.Root>
       <DropdownMenu.Trigger asChild>
@@ -47,6 +50,17 @@ export function AccountMenu({
               Hồ sơ cá nhân
             </Link>
           </DropdownMenu.Item>
+          {showTransactions && (
+            <DropdownMenu.Item asChild>
+              <Link
+                href="/profile/transactions"
+                className="flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 outline-none focus:bg-blue-50"
+              >
+                <Icon name="document" className="h-4 w-4" />
+                Lịch sử giao dịch
+              </Link>
+            </DropdownMenu.Item>
+          )}
           <DropdownMenu.Item
             disabled={loggingOut}
             onSelect={onLogout}

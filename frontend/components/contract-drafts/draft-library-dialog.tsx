@@ -256,51 +256,63 @@ function TemplateRolePicker({
 }) {
   const [party, setParty] = useState(template.parties[0].code);
   return (
-    <div className="h-full overflow-y-auto px-5 py-5 sm:px-7">
-      <button
-        type="button"
-        onClick={onBack}
-        disabled={pending}
-        className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900 disabled:opacity-50"
-      >
-        <ArrowLeft size={16} aria-hidden="true" />
-        Quay lại danh sách
-      </button>
-      <div className="mt-5 max-w-xl">
-        <h3 className="text-lg font-semibold text-slate-900">{template.name}</h3>
-        <p className="mt-2 text-sm leading-6 text-slate-500">{template.description}</p>
-        <fieldset className="mt-6" disabled={pending}>
-          <legend className="text-sm font-medium text-slate-700">Bạn tham gia hợp đồng với vai trò</legend>
-          <div className="mt-3 grid gap-2">
-            {template.parties.map((option) => (
-              <label
-                key={option.code}
-                className={`flex cursor-pointer items-center gap-3 rounded-lg border px-4 py-3 text-sm transition-colors ${
-                  party === option.code ? "border-blue-400 bg-blue-50/60 text-slate-900" : "border-slate-200 text-slate-700 hover:bg-slate-50"
-                }`}
-              >
-                <input
-                  type="radio"
-                  name="draft-party"
-                  value={option.code}
-                  checked={party === option.code}
-                  onChange={() => setParty(option.code)}
-                  className="accent-blue-600"
-                />
-                {option.name}
-              </label>
-            ))}
+    <div className="h-full overflow-y-auto px-5 py-6 sm:px-7 sm:py-10">
+      {/* Centered in the wide dialog so the step does not hug the left edge. */}
+      <div className="mx-auto w-full max-w-2xl">
+        <button
+          type="button"
+          onClick={onBack}
+          disabled={pending}
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900 disabled:opacity-50"
+        >
+          <ArrowLeft size={16} aria-hidden="true" />
+          Quay lại danh sách
+        </button>
+        <section className="mt-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-[0_1px_3px_rgba(15,23,42,0.08)] sm:p-8">
+          <div className="flex items-start gap-4">
+            <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-blue-50 text-blue-600">
+              <FileText size={20} aria-hidden="true" />
+            </span>
+            <div className="min-w-0">
+              <h3 className="text-lg font-semibold text-slate-900">{template.name}</h3>
+              <p className="mt-1.5 text-sm leading-6 text-slate-500">{template.description}</p>
+            </div>
           </div>
-        </fieldset>
-        {error && (
-          <p role="alert" className="mt-4 text-sm text-red-600">
-            {error.message}
-          </p>
-        )}
-        <Button className="mt-6 gap-2" disabled={pending} onClick={() => onOpen(party)}>
-          <FilePlus2 size={16} aria-hidden="true" />
-          {pending ? "Đang mở mẫu…" : "Mở mẫu"}
-        </Button>
+          <fieldset className="mt-7" disabled={pending}>
+            <legend className="text-sm font-medium text-slate-700">Bạn tham gia hợp đồng với vai trò</legend>
+            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              {template.parties.map((option) => (
+                <label
+                  key={option.code}
+                  className={`flex cursor-pointer items-center gap-3 rounded-xl border px-4 py-3.5 text-sm transition-colors ${
+                    party === option.code ? "border-blue-400 bg-blue-50/60 font-medium text-slate-900" : "border-slate-200 text-slate-700 hover:bg-slate-50"
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="draft-party"
+                    value={option.code}
+                    checked={party === option.code}
+                    onChange={() => setParty(option.code)}
+                    className="accent-blue-600"
+                  />
+                  {option.name}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          {error && (
+            <p role="alert" className="mt-4 text-sm text-red-600">
+              {error.message}
+            </p>
+          )}
+          <div className="mt-7 flex justify-end border-t border-slate-100 pt-5">
+            <Button className="gap-2" disabled={pending} onClick={() => onOpen(party)}>
+              <FilePlus2 size={16} aria-hidden="true" />
+              {pending ? "Đang mở mẫu…" : "Mở mẫu"}
+            </Button>
+          </div>
+        </section>
       </div>
     </div>
   );

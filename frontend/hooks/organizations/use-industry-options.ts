@@ -1,8 +1,9 @@
 "use client";
 
 import { useContractProfiles } from "@/hooks/contracts/use-contracts";
+import type { IndustryOption } from "@/lib/organizations/industry";
 
-export type IndustryOption = { code: string; name: string };
+export type { IndustryOption };
 
 export function useIndustryOptionsQuery() {
   const query = useContractProfiles();

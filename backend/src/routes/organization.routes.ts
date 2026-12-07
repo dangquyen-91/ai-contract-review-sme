@@ -41,8 +41,11 @@ import {
   revokeInvitationHandler,
   listMembersHandler,
   removeMemberHandler,
+  createInternalMemberHandler,
+  resetInternalMemberPasswordHandler,
 } from '../controllers/invitation.controller';
 import {
+  createInternalMemberSchema,
   createInvitationSchema,
   invitationParamsSchema,
   invitationPaginationSchema,
@@ -152,6 +155,20 @@ router.get(
   requireRole('owner'),
   validate({ params: organizationIdParamSchema, query: invitationPaginationSchema }),
   listMembersHandler,
+);
+router.post(
+  '/:id/members/internal',
+  requireRole('owner'),
+  invitationEmailLimiter,
+  validate({ params: organizationIdParamSchema, body: createInternalMemberSchema }),
+  createInternalMemberHandler,
+);
+router.post(
+  '/:id/members/:userId/reset-password',
+  requireRole('owner'),
+  invitationEmailLimiter,
+  validate({ params: memberParamsSchema }),
+  resetInternalMemberPasswordHandler,
 );
 router.delete(
   '/:id/members/:userId',

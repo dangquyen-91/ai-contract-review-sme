@@ -4,9 +4,11 @@ import { PaymentResult } from "./payment-result";
 export async function PaymentReturnPage({
   searchParams,
   cancelled = false,
+  failed = false,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
   cancelled?: boolean;
+  failed?: boolean;
 }) {
   const { orderCode: raw } = await searchParams;
   const orderCode =
@@ -17,6 +19,6 @@ export async function PaymentReturnPage({
       : null;
   const user = (await getSession())?.user ?? null;
   return (
-    <PaymentResult user={user} orderCode={orderCode} cancelled={cancelled} />
+    <PaymentResult user={user} orderCode={orderCode} cancelled={cancelled} failed={failed} />
   );
 }

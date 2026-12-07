@@ -5,7 +5,6 @@ import { Lock, ShieldCheck } from "lucide-react";
 import { RecentContractList } from "@/components/contract/recent-contract-list";
 import { ContractUploadForm } from "@/components/review/upload/contract-upload-form";
 import { DuplicateUploadDialog } from "@/components/review/upload/duplicate-upload-dialog";
-import { ReviewAllowanceCard } from "@/components/review/upload/review-allowance-card";
 import type { DuplicateUpload } from "@/hooks/review/use-review-workflow";
 import type { DashboardData } from "@/types/dashboard";
 import { QuotaScopePicker } from "@/components/workspace/quota-scope-picker";
@@ -87,7 +86,6 @@ export function ReviewUploadPage({ data, access, formProps, duplicateUpload, upl
           {access.upload ? <ContractUploadForm {...formProps} /> : <NoUploadPermission canReview={access.review} />}
         </section>
         <aside className="grid gap-4">
-          <ReviewAllowanceCard orgId={data.contractScopeId ?? data.organization.id} role={data.role} />
           <NextSteps />
         </aside>
       </div>

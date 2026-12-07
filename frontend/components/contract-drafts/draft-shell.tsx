@@ -1,14 +1,29 @@
 "use client";
 import type { ReactNode } from 'react';
-import { toast } from 'sonner';
-import { DashboardShell } from '@/components/layouts/dashboard/dashboard-shell';
+import { DashboardShell, workspaceLabelFor } from '@/components/layouts/dashboard/dashboard-shell';
 import { roleLabels } from '@/config/dashboard-roles';
+import { useDashboardWorkspace } from '@/hooks/dashboard/use-dashboard-workspace';
 import type { AuthUser } from '@/types/auth';
 
+/** The shared dashboard sidebar and header, fed by the same data as the other dashboard pages. */
 export function DraftShell({ user, organizationName, blockNavigation = false, children }: { user: AuthUser; organizationName?: string; blockNavigation?: boolean; children: ReactNode }) {
-  return <div onClickCapture={event => {
-    if (blockNavigation && event.target instanceof Element && event.target.closest('a[href]')) {
-      event.preventDefault(); event.stopPropagation(); toast.info('Vui lòng lưu thay đổi hoặc chờ thao tác hoàn tất trước khi rời trang.');
-    }
-  }}><DashboardShell role={user.role} activeKey="drafts" sectionLabel="Tạo hợp đồng từ mẫu" workspaceName={organizationName ?? (user.role === 'user' ? user.name : 'Doanh nghiệp')} workspaceLabel={user.role === 'user' ? 'Không gian cá nhân' : 'Không gian doanh nghiệp'} name={user.name} roleLabel={roleLabels[user.role]} homeHref="/dashboard"><div className="mx-auto max-w-[1180px]">{children}</div></DashboardShell></div>;
+  const { data } = useDashboardWorkspace();
+  return (
+    <DashboardShell
+      role={user.role}
+      activeKey="drafts"
+      sectionLabel="Tạo hợp đồng"
+      workspaceName={data?.organization.name || organizationName || (user.role === 'user' ? user.name : '')}
+      workspaceLabel={workspaceLabelFor(user.role)}
+      name={user.name}
+      roleLabel={roleLabels[user.role]}
+      contractCount={data?.totalContracts}
+      billingAccountId={data?.contractScopeId}
+      blockNavigation={blockNavigation}
+      // Organization pages render the shell at 14px; personal pages use the default size.
+      className={user.role === 'user' ? '' : 'text-sm leading-normal'}
+    >
+      <div className="mx-auto max-w-[1180px]">{children}</div>
+    </DashboardShell>
+  );
 }

@@ -12,10 +12,11 @@ export function useExpertOriginalFile(reviewId: string, attempt: number) {
   });
 }
 
-export function useExpertFullText(reviewId: string, attempt: number) {
+export function useExpertFullText(reviewId: string, attempt: number, enabled = true) {
   return useQuery({
     queryKey: expertVerificationKeys.fullText(reviewId, attempt),
     queryFn: ({ signal }) => expertWorkspaceApi.fullText(reviewId, attempt, signal),
+    enabled,
     gcTime: 0,
     retry: false,
   });

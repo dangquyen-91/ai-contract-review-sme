@@ -3,9 +3,15 @@
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { usePaymentHistoryWorkflow } from "@/hooks/subscription/use-payment-history-workflow";
+import { useState } from "react";
+import { useProfile } from "@/hooks/profile/use-profile";
 import { PaymentOrderCard } from "./payment-order-card";
+import { PaymentOrderDialog, type OpenPaymentOrder } from "./payment-order-dialog";
 
 export function PaymentHistory({ orgId }: { orgId: string }) {
+  // An order's detail and receipt open in a dialog, so the list stays where it is.
+  const [opened, setOpened] = useState<OpenPaymentOrder | null>(null);
+  const email = useProfile().data?.user.email ?? "";
   const { history, page, setPage, pending, error, act } =
     usePaymentHistoryWorkflow(orgId);
   const items = history.data?.items ?? [];
@@ -67,6 +73,7 @@ export function PaymentHistory({ orgId }: { orgId: string }) {
                 order={order}
                 pending={pending}
                 onAction={act}
+                onOpen={(order, view) => setOpened({ order, view })}
               />
             ))}
           </div>
@@ -108,6 +115,12 @@ export function PaymentHistory({ orgId }: { orgId: string }) {
           {error}
         </p>
       )}
+      <PaymentOrderDialog
+        opened={opened}
+        orgId={orgId}
+        email={email}
+        onClose={() => setOpened(null)}
+      />
     </section>
   );
 }

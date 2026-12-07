@@ -1,11 +1,13 @@
 "use client";
 
-import { useRef } from "react";
-import { FormProvider, useForm, useWatch } from "react-hook-form";
+import { useEffect, useRef } from "react";
+import { FormProvider, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { useUpdateOrganization } from "@/hooks/organizations/use-organizations";
 import { useIndustryOptionsQuery } from "@/hooks/organizations/use-industry-options";
+import { IndustryInput } from "./industry-input";
+import { industryLabel, industryValue } from "@/lib/organizations/industry";
 import {
   organizationCreateFormSchema,
   type OrganizationCreateFormValues,
@@ -38,13 +40,19 @@ export function OrganizationEditDialog({
     defaultValues: {
       name: organization.name,
       taxCode: organization.taxCode ?? "",
-      industry: organization.industry ?? "",
+      industry: industryLabel(organization.industry, industryQuery.industries),
       provinceCode: organization.addressDetails?.provinceCode ?? "",
       wardCode: organization.addressDetails?.wardCode ?? "",
       addressLine: organization.addressDetails?.addressLine ?? "",
     },
   });
-  const industry = useWatch({ control: form.control, name: "industry" });
+  // Suggestions load after the form opens: show a stored catalog code by its name.
+  const { industries } = industryQuery;
+  useEffect(() => {
+    const stored = form.getValues("industry");
+    const name = industryLabel(stored, industries);
+    if (name !== stored) form.setValue("industry", name);
+  }, [industries, form]);
   async function save(values: OrganizationCreateFormValues) {
     if (lock.current) return;
     lock.current = true;
@@ -52,6 +60,7 @@ export function OrganizationEditDialog({
     try {
       await mutation.mutateAsync({
         ...metadata,
+        industry: industryValue(metadata.industry, industryQuery.industries),
         addressDetails: { provinceCode, wardCode, addressLine },
       });
       toast.success("Đã cập nhật tổ chức.");
@@ -112,30 +121,14 @@ export function OrganizationEditDialog({
               </label>
               <label className="grid gap-2 text-sm">
                 Ngành kinh doanh *
-                <select
+                <IndustryInput
+                  id={`organization-edit-${organization.id}-industry`}
                   className="min-h-11 w-full rounded-lg border border-input bg-card px-3"
                   required
-                  value={industry}
+                  aria-invalid={!!form.formState.errors.industry}
                   {...form.register("industry")}
-                  disabled={mutation.isPending || industryQuery.isPending}
-                >
-                  <option value="">Vui lòng chọn ngành</option>
-                  {industryQuery.industries.map((item) => (
-                    <option key={item.code} value={item.code}>
-                      {item.name}
-                    </option>
-                  ))}
-                </select>
+                />
               </label>
-              {industryQuery.isError && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => void industryQuery.refetch()}
-                >
-                  Tải lại danh sách ngành
-                </Button>
-              )}
               {!organization.addressDetails && organization.address && (
                 <p className="text-xs text-muted-foreground">
                   Địa chỉ đang lưu: {organization.address}. Vui lòng chọn lại

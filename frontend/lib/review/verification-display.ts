@@ -13,6 +13,22 @@ export function verificationDate(value?: string) {
     : "Chưa có thời gian";
 }
 
+function uniqueRange(text: string, quote?: string | null) {
+  const value = quote?.trim();
+  if (!value) return null;
+  const start = text.indexOf(value);
+  if (start < 0 || text.indexOf(value, start + value.length) >= 0) return null;
+  return { start, end: start + value.length };
+}
+
+/**
+ * Locates a clause in the expert's full (unmasked) text by a unique exact quote
+ * or heading. Masked clause offsets never apply to the full document.
+ */
+export function clauseRangeInText(text: string, clause: { text?: string | null; title?: string | null }) {
+  return uniqueRange(text, clause.text) ?? uniqueRange(text, clause.title);
+}
+
 export function verificationClauseLabel(clause: { index: number; title?: string | null }) {
   return clause.title?.trim() || (clause.index === 0
     ? "Phần đầu hợp đồng (chưa có tiêu đề)"

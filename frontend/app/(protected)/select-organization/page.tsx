@@ -5,7 +5,7 @@ import { getSession } from "@/lib/auth/session";
 import { CompanyChoice } from "@/components/onboarding/company-choice";
 import { Brand } from "@/components/ui/brand";
 import { Icon } from "@/components/ui/icon";
-import { workspacePath } from "@/lib/routing/workspace-path";
+import { needsOnboarding, workspacePath } from "@/lib/routing/workspace-path";
 
 export const metadata: Metadata = {
   title: "Thiết lập tổ chức | LawScan",
@@ -23,6 +23,10 @@ export default async function ChooseOrganizationPage() {
   if (user?.orgId && ["owner", "staff"].includes(user.role)) {
     redirect(workspacePath(user));
   }
+  // The account type is chosen once: a personal account never comes back here to create
+  // an organization. An organization account without one (e.g. after deleting it) may.
+  const organizationOnly = user.accountType === "organization";
+  if (!needsOnboarding(user) && !organizationOnly) redirect(workspacePath(user));
 
   return (
     <main className="[--onboarding-accent:#0b67e3] [--onboarding-accent-deep:#0758c9] [--onboarding-ink:#0c1730] [--onboarding-muted:#65748b] [--onboarding-line:#dce4ef] min-h-dvh grid grid-cols-[minmax(360px,0.82fr)_minmax(520px,1.18fr)] text-[color:var(--onboarding-ink)] [background:#f8fafc] [@media_(max-width:_900px)]:block [@media_(max-width:_900px)]:[background:#f5f8fc]">
@@ -45,7 +49,7 @@ export default async function ChooseOrganizationPage() {
 
       <section className="min-w-0 min-h-dvh grid place-items-center [background:#ffffff] px-[clamp(42px,7vw,104px)] py-16 [@media_(max-width:_900px)]:min-h-dvh [@media_(max-width:_900px)]:block [@media_(max-width:_900px)]:[background:linear-gradient(180deg,#edf5ff_0,#ffffff_260px)] [@media_(max-width:_900px)]:pt-6 [@media_(max-width:_900px)]:pb-12 [@media_(max-width:_900px)]:px-[22px] [@media_(max-width:_520px)]:pt-5 [@media_(max-width:_520px)]:pb-[34px] [@media_(max-width:_520px)]:px-[15px]">
         <Link className="hidden w-fit text-[color:var(--onboarding-ink)] [text-decoration:none] [@media_(max-width:_900px)]:block [@media_(max-width:_900px)]:mb-[54px] [&_.brand-image]:[@media_(max-width:_900px)]:w-[185px] [@media_(max-width:_520px)]:[padding-inline:5px] [@media_(max-width:_520px)]:mb-7" href="/" aria-label="LawScan — về trang chủ"><Brand /></Link>
-        <CompanyChoice />
+        <CompanyChoice organizationOnly={organizationOnly} />
       </section>
     </main>
   );

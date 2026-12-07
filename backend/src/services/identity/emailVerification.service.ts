@@ -34,13 +34,17 @@ interface VerificationAccount {
   userId?: string;
   remember?: boolean;
   invitationToken?: string;
+  accountType?: AccountType;
 }
+
+type AccountType = 'personal' | 'organization';
 
 interface PendingAccount {
   name: string;
   passwordHash: string;
   userId?: string;
   remember: boolean;
+  accountType?: AccountType;
 }
 
 const invitationBinding = (invitationToken?: string) =>
@@ -68,6 +72,7 @@ export async function resendEmailVerification(challengeId: string, invitationTok
       userId: stored.data.userId,
       remember: stored.data.remember,
       invitationToken,
+      accountType: stored.data.accountType,
     },
     challengeId,
   );
@@ -82,6 +87,7 @@ async function issue(account: VerificationAccount, previousChallengeId?: string)
       passwordHash: account.passwordHash,
       userId: account.userId,
       remember: account.remember === true,
+      ...(account.accountType ? { accountType: account.accountType } : {}),
     },
     bind: invitationBinding(account.invitationToken),
     previousChallengeId,
@@ -151,6 +157,10 @@ export async function completeEmailVerification(
           passwordHash: pending.passwordHash,
           hasPassword: true,
           emailVerifiedAt: new Date(),
+          // A personal account has nothing left to set up; an organization account goes on
+          // to create its organization. Without a choice (older clients) onboarding asks.
+          accountType: pending.accountType ?? null,
+          hasCompletedOnboarding: pending.accountType === 'personal',
         },
       ],
       { session },

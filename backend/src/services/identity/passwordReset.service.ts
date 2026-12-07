@@ -4,6 +4,7 @@ import { UserModel } from '../../models/user.model';
 import { logger } from '../../config/logger';
 import { AppError } from '../../errors/AppError';
 import { ensureEmailConfigured, sendEmail } from '../email/email.service';
+import { isInternalEmail } from '../../utils/internalAccount';
 import { activateChallenge, attemptChallenge, issueChallenge, OtpPolicy } from './otpChallenge.service';
 
 const MINUTE_MS = 60_000;
@@ -45,6 +46,13 @@ async function deliverResetCode(email: string, challengeId: string, code: string
 }
 
 export async function requestPasswordReset(email: string) {
+  // Decided by the address alone, so it reveals nothing about which accounts exist.
+  if (isInternalEmail(email)) {
+    throw AppError.badRequest(
+      'Đây là tài khoản nội bộ do tổ chức quản lý. Vui lòng liên hệ Owner của tổ chức để đặt lại mật khẩu.',
+      'MANAGED_ACCOUNT',
+    );
+  }
   ensureEmailConfigured();
   const user = await UserModel.findOne({ email, isActive: true });
   const outcome = await issueChallenge<PendingReset>(POLICY, {

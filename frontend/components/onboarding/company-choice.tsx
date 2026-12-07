@@ -5,8 +5,12 @@ import { useOnboardingWorkflow } from "@/hooks/onboarding/use-onboarding-workflo
 import { OrganizationChoiceOptions } from "./organization-choice-options";
 import { OrganizationCreateForm } from "./organization-create-form";
 
-export function CompanyChoice() {
-  const [view, setView] = useState<"choice" | "create">("choice");
+/**
+ * `organizationOnly`: the account chose "organization" at sign-up, so it goes straight to
+ * the organization form and cannot continue as a personal account.
+ */
+export function CompanyChoice({ organizationOnly = false }: { organizationOnly?: boolean }) {
+  const [view, setView] = useState<"choice" | "create">(organizationOnly ? "create" : "choice");
   const workflow = useOnboardingWorkflow();
   return (
     <div className="w-[min(610px,100%)] [@media_(max-width:_900px)]:max-w-[620px] [@media_(max-width:_900px)]:[margin-inline:auto] [@media_(max-width:_900px)]:border [@media_(max-width:_900px)]:[background:#ffffff] [@media_(max-width:_900px)]:shadow-[0_24px_60px_-44px_rgb(18_65_126_/_0.62)] [@media_(max-width:_900px)]:p-[30px] [@media_(max-width:_900px)]:rounded-[18px] [@media_(max-width:_900px)]:border-solid [@media_(max-width:_900px)]:border-[#dce5f0] [@media_(max-width:_520px)]:px-[18px] [@media_(max-width:_520px)]:py-[25px] [@media_(max-width:_520px)]:rounded-[15px]">
@@ -28,7 +32,7 @@ export function CompanyChoice() {
           onSubmit={(values) => {
             void workflow.createOrganization(values);
           }}
-          onBack={() => {
+          onBack={organizationOnly ? undefined : () => {
             if (!workflow.busy && !workflow.setupCompleted) {
               setView("choice");
               workflow.clearError();

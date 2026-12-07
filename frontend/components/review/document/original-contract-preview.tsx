@@ -5,10 +5,8 @@ import { Button } from "@/components/ui/button";
 import { useEffect, useRef, useState } from "react";
 import { useContractFile } from "@/hooks/contracts/use-contracts";
 import type { UseQueryResult } from "@tanstack/react-query";
-
-function normalizeText(value: string) {
-  return value.normalize("NFKC").replace(/[\u00ad\u200b-\u200d\ufeff]/g, "").replace(/\s+/g, " ").trim();
-}
+import { normalizeDocumentText as normalizeText } from "@/lib/review/document-locate";
+import { PdfFilePreview } from "./pdf-file-preview";
 
 function locateParagraph(paragraphs: HTMLElement[], target: { text: string; context?: string }) {
   if (target.context !== undefined) {
@@ -50,12 +48,14 @@ export function OriginalContractPreview({ contractId, mimeType, fileName, target
   return <ContractFilePreview fileQuery={fileQuery} mimeType={mimeType} fileName={fileName} target={target} redacted={redacted} onTextFallback={onTextFallback} />;
 }
 
-export function ContractFilePreview({ fileQuery, mimeType, fileName, target, redacted = false, onTextFallback }: {
+export function ContractFilePreview({ fileQuery, mimeType, fileName, target, redacted = false, highlightPdf = false, onTextFallback }: {
   fileQuery: UseQueryResult<Blob, Error>;
   mimeType: string;
   fileName?: string;
   target?: { text: string; context?: string; requestId: number } | null;
   redacted?: boolean;
+  /** Draw PDFs with pdf.js so a clause can be highlighted; otherwise the browser viewer shows them. */
+  highlightPdf?: boolean;
   onTextFallback?: () => void;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -65,6 +65,7 @@ export function ContractFilePreview({ fileQuery, mimeType, fileName, target, red
   const [locationNotFound, setLocationNotFound] = useState(false);
   const [fileUrl, setFileUrl] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [pdfFailed, setPdfFailed] = useState(false);
   const isDocx = mimeType === "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
   const blob = fileQuery.isError ? undefined : fileQuery.data;
   const error = fileQuery.isError || renderError;
@@ -78,6 +79,7 @@ export function ContractFilePreview({ fileQuery, mimeType, fileName, target, red
     setRendered(false);
     setLocationNotFound(false);
     setFileUrl(null);
+    setPdfFailed(false);
     container?.replaceChildren();
 
     async function render() {
@@ -180,6 +182,11 @@ export function ContractFilePreview({ fileQuery, mimeType, fileName, target, red
   }
 
   if (error || !fileUrl) return <div className="h-full overflow-auto bg-[#eef1f5]">{errorMessage}{loadingMessage}</div>;
+
+  // PDF is drawn with pdf.js so the clause can be highlighted; the browser viewer is the fallback.
+  if (highlightPdf && mimeType === "application/pdf" && blob && !redacted && !pdfFailed) {
+    return <PdfFilePreview blob={blob} fileName={fileName} target={target} onFailed={() => setPdfFailed(true)} />;
+  }
 
   return <iframe
     title={fileName ?? "File hợp đồng gốc"}

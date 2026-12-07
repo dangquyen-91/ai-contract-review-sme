@@ -3,15 +3,8 @@
 import { Button } from "@/components/ui/button";
 import { useEffect, useRef } from "react";
 import { useExpertFullText } from "@/hooks/expert-verification/use-expert-original-file";
+import { clauseRangeInText } from "@/lib/review/verification-display";
 import type { ExpertWorkspace } from "@/types/verification-workspace";
-
-function uniqueRange(text: string, quote?: string | null) {
-  const value = quote?.trim();
-  if (!value) return null;
-  const start = text.indexOf(value);
-  if (start < 0 || text.indexOf(value, start + value.length) >= 0) return null;
-  return { start, end: start + value.length };
-}
 
 export function ExpertFullText({
   reviewId,
@@ -34,9 +27,7 @@ export function ExpertFullText({
   const text = query.data?.text ?? "";
   // Masked clause text can differ from the full document. Locate only a unique
   // exact quote or heading; never apply offsets from the masked document.
-  const range = clause
-    ? (uniqueRange(text, clause.text) ?? uniqueRange(text, clause.title))
-    : null;
+  const range = clause ? clauseRangeInText(text, clause) : null;
   const locationStart = range?.start;
 
   useEffect(() => {

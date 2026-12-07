@@ -157,7 +157,7 @@ export function buildSalesTemplate(base: ContractTemplate): ContractTemplate {
       },
     ],
     legalBasis:
-      'Luật Thương mại số 36/2005/QH11; Bộ luật Dân sự số 91/2015/QH13; Luật Chất lượng sản phẩm, hàng hóa số 05/2007/QH12 (đã được sửa đổi, bổ sung, bao gồm Luật số 78/2025/QH15); Luật Bảo vệ quyền lợi người tiêu dùng số 19/2023/QH15 khi bên mua là người tiêu dùng.',
+      'Luật Thương mại số 36/2005/QH11; Bộ luật Dân sự số 91/2015/QH13.',
     sections: SALES_CURRENT_SECTIONS,
     reviewNotes: [
       'Đối chiếu số lượng, đơn giá, thuế, tiền tạm ứng và tổng thanh toán với Phụ lục 01. Thuế suất do các bên xác định theo hàng hóa và thời điểm giao dịch.',

@@ -15,8 +15,6 @@ export type NavigationItem = {
   count?: boolean;
   mobile?: boolean;
   workspaceTab?: boolean;
-  // Opens this dialog in place; `href` stays as the page to open without it.
-  dialog?: "create-organization";
 };
 
 const adminNavigation: NavigationItem[] = [
@@ -58,8 +56,7 @@ export function getDashboardNavigation(role: DashboardRole): NavigationItem[] {
     { key: "contract", href: "/contract", label: "Hợp đồng", icon: "document", count: true, mobile: true },
     { key: "drafts", href: "/contract-drafts", label: "Tạo hợp đồng", icon: "document", mobile: true },
     ...reports,
-    { key: "create-organization", href: "/select-organization", dialog: "create-organization", label: "Tạo tổ chức", icon: "building", group: "Hỗ trợ", mobile: true },
-    ...supportNavigation.map((item) => ({ ...item, ...(item.key === "plans" ? { key: "subscription", href: routes.subscription } : {}), group: undefined })),
+    ...supportNavigation.map((item) => ({ ...item, ...(item.key === "plans" ? { key: "subscription", href: routes.subscription } : {}) })),
   ];
 
   return [

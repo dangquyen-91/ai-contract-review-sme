@@ -29,8 +29,8 @@ export const revokeInvitationHandler = asyncHandler(async (req, res) => {
 export const listMembersHandler = asyncHandler(async (req, res) => {
   if (!req.user) throw AppError.unauthorized();
   const { page, limit } = invitationPaginationSchema.parse(req.query);
-  const { items, total } = await service.listMembers(req.user.sub, req.params.id, page, limit);
-  paginated(res, items, { page, limit, total });
+  const { items, total, accountDomain } = await service.listMembers(req.user.sub, req.params.id, page, limit);
+  paginated(res, items, { page, limit, total, accountDomain });
 });
 export const previewInvitationHandler = asyncHandler(async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
@@ -65,4 +65,20 @@ export const declineReceivedInvitationHandler = asyncHandler(async (req, res) =>
   if (!req.user) throw AppError.unauthorized();
   await service.declineReceivedInvitation(req.user.sub, req.params.invitationId);
   ok(res, { declined: true });
+});
+
+export const createInternalMemberHandler = asyncHandler(async (req, res) => {
+  if (!req.user) throw AppError.unauthorized();
+  const result = await service.createInternalMember(req.user.sub, req.params.id, req.body);
+  await recordAudit({ action: 'member.create_internal', actor: requestActor(req.user), orgId: req.params.id, target: { type: 'user', id: result.member.id, label: result.loginEmail } });
+  // The temporary password is shown once and must never be cached.
+  res.setHeader('Cache-Control', 'no-store');
+  ok(res, result, 201);
+});
+export const resetInternalMemberPasswordHandler = asyncHandler(async (req, res) => {
+  if (!req.user) throw AppError.unauthorized();
+  const result = await service.resetInternalMemberPassword(req.user.sub, req.params.id, req.params.userId);
+  await recordAudit({ action: 'member.reset_password', actor: requestActor(req.user), orgId: req.params.id, target: { type: 'user', id: result.id, label: result.loginEmail } });
+  res.setHeader('Cache-Control', 'no-store');
+  ok(res, result);
 });
