@@ -24,7 +24,6 @@ const authFields = new Set<FieldPath<AuthFormValues>>([
   "password",
   "confirmPassword",
   "remember",
-  "accountType",
 ]);
 
 function isAuthField(field: string): field is FieldPath<AuthFormValues> {
@@ -60,7 +59,6 @@ export function useAuthForm({
       remember: false,
       name: "",
       confirmPassword: "",
-      accountType: "personal",
     },
   });
   const { control, setError } = form;
@@ -68,7 +66,6 @@ export function useAuthForm({
   const password = useWatch({ control, name: "password" }) ?? "";
   const remember = useWatch({ control, name: "remember" }) ?? false;
   const confirmPassword = useWatch({ control, name: "confirmPassword" }) ?? "";
-  const accountType = useWatch({ control, name: "accountType" }) ?? "personal";
 
   const submit: SubmitHandler<AuthFormValues> = async (values) => {
     if (googleBusy) return;
@@ -79,7 +76,6 @@ export function useAuthForm({
       const {
         confirmPassword: _confirmPassword,
         mode: _mode,
-        accountType,
         ...data
       } = values;
       void _confirmPassword;
@@ -88,9 +84,7 @@ export function useAuthForm({
         mode: "register",
         data: {
           ...data,
-          ...(invited
-            ? { invitationToken, email: invitedEmail! }
-            : { accountType }),
+          ...(invited ? { invitationToken, email: invitedEmail! } : {}),
         },
       };
     } else {
@@ -170,7 +164,6 @@ export function useAuthForm({
     password,
     remember,
     confirmPassword,
-    accountType,
     onSubmit: form.handleSubmit(submit),
   };
 }
