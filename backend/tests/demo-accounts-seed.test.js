@@ -39,9 +39,10 @@ afterAll(async () => {
   if (mongo) await mongo.stop();
 });
 
-test('all six accounts can log in with the exact role and Owner/Staff share one organization', async () => {
+test('every demo account can log in with the exact role and Owner/Staff share one organization', async () => {
   const result = await seedDemoAccounts(password);
-  expect(result.accounts).toHaveLength(6);
+  // The six role accounts plus the joinable ones that create or join an organization in the demo.
+  expect(result.accounts).toHaveLength(DEMO_ACCOUNTS.length);
   expect(result.accounts.every((row) => row.created)).toBe(true);
   for (const account of result.accounts) {
     const auth = await login({ email: account.email, password });
@@ -65,7 +66,7 @@ test('rerunning preserves passwords, membership IDs and unrelated users', async 
   const before = await MembershipModel.find().sort({ role: 1 }).lean();
   const result = await seedDemoAccounts('Different-password-2026!');
   expect(result.accounts.every((row) => !row.created)).toBe(true);
-  expect(await UserModel.countDocuments({})).toBe(7);
+  expect(await UserModel.countDocuments({})).toBe(DEMO_ACCOUNTS.length + 1);
   expect(await OrganizationModel.countDocuments({})).toBe(1);
   expect(
     (await MembershipModel.find().sort({ role: 1 }).lean()).map((row) => String(row._id)),

@@ -5,7 +5,7 @@ process.env.PERSONAL_REVIEW_CHAT_ALLOWANCE = '20';
 const members = require('./invitations');
 const mongoose = require('mongoose');
 const {
-  PlanModel, SubscriptionModel, SubscriptionPeriodModel, UsageRunModel, UsageTopUpModel,
+  PlanModel, SubscriptionModel, SubscriptionPeriodModel, UsageRunModel,
 } = require('../../dist/models/subscription.model');
 const { PaymentModel } = require('../../dist/models/payment.model');
 const { ContractModel } = require('../../dist/models/contract.model');
@@ -138,6 +138,6 @@ const expectError = (promise, message, statusCode, code) =>
 module.exports = {
   ...members, start, mongoose, nextNumber, business, personal, addStaff, addPeriod, periodById, schedule, scheduledOf,
   openOrder, addContract, addVersion, contractOf, addPaidReview, paidReviewOf, usage, expectError,
-  PlanModel, SubscriptionModel, SubscriptionPeriodModel, UsageRunModel, UsageTopUpModel,
+  PlanModel, SubscriptionModel, SubscriptionPeriodModel, UsageRunModel,
   PaymentModel, ContractModel, ContractVersionModel,
 };

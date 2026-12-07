@@ -1,4 +1,4 @@
-// Unit test cases for SUB-13 reserveUsage (UTCID01–UTCID15 in the test-case sheet).
+// Unit test cases for SUB-13 reserveUsage (UTCID01–UTCID16 in the test-case sheet).
 const {
   start, stop, mongoose, business, personal, addPeriod, periodById, contractOf, addPaidReview, paidReviewOf, usage, expectError,
   UsageRunModel,
@@ -135,4 +135,17 @@ test('UTCID15: the contract of another account is not found', async () => {
   const [mine, other] = [await proUser(), await proUser()];
   await expectError(reserveUsage(usage(mine.space, 'chat', other.contract)), 'Không tìm thấy hợp đồng.', 404);
   expect(await runsOf(mine.space)).toBe(0);
+});
+
+test('UTCID16: a Free account out of review units is told to upgrade, not to buy more units', async () => {
+  const space = await personal();
+  const { contract } = await contractOf(space, 8);
+  const { SubscriptionPeriodModel } = require('../dist/models/subscription.model');
+  const { getSubscription } = require('../dist/services/billing/subscription.service');
+  const { periodId } = await getSubscription(space.id, space.id);
+  await SubscriptionPeriodModel.updateOne({ _id: periodId }, { $set: { analysisUsed: 3 } });
+  await expectError(reserveUsage(usage(space, 'analysis', contract)),
+    'Không đủ lượt rà soát AI. Cần 2 lượt, còn 0 lượt trong kỳ. Gói miễn phí không mua thêm lượt được. Vui lòng nâng cấp gói hoặc chờ kỳ tiếp theo.',
+    403, 'ANALYSIS_QUOTA_EXHAUSTED');
+  expect(await runsOf(space)).toBe(0);
 });

@@ -1,4 +1,4 @@
-// Unit test cases for ORG-01 createOrganization (UTCID01–UTCID15 in the test-case sheet).
+// Unit test cases for ORG-01 createOrganization (UTCID01–UTCID16 in the test-case sheet).
 process.env.NODE_ENV = 'test';
 process.env.MONGODB_URI = 'mongodb://127.0.0.1/unused';
 process.env.JWT_ACCESS_SECRET = 'organization-create-access';
@@ -12,7 +12,6 @@ const { logger } = require('../dist/config/logger');
 logger.silent = true;
 const { UserModel } = require('../dist/models/user.model');
 const { OrganizationModel } = require('../dist/models/organization.model');
-const { IndustryModel } = require('../dist/models/industry.model');
 const { MembershipModel } = require('../dist/models/membership.model');
 const { SubscriptionPeriodModel, initializeSubscriptionModels } = require('../dist/models/subscription.model');
 const { seedDefaultRoles } = require('../dist/services/identity/role.service');
@@ -41,7 +40,6 @@ beforeAll(async () => {
   await seedDefaultRoles();
   await initializeSubscriptionModels();
   await Promise.all([UserModel.init(), MembershipModel.init()]);
-  await IndustryModel.create({ code: 'org-create-industry', name: 'Test industry' });
   app = createApp();
 });
 afterAll(async () => {
@@ -95,12 +93,16 @@ test('UTCID04: a 1-character name is rejected', async () => {
   await expectNothingCreated(user, before);
 });
 
-test('UTCID05: an unknown industry is rejected without leaving an organization behind', async () => {
+test('UTCID05: an industry typed by hand is saved as written; a too long one creates nothing', async () => {
+  const typed = await account();
+  const created = await create(typed, { ...valid, industry: '  Logistics và kho vận  ' });
+  expect(created.status).toBe(201);
+  expect(created.body.data.industry).toBe('Logistics và kho vận');
   const user = await account();
   const before = await OrganizationModel.countDocuments();
-  const response = await create(user, { ...valid, industry: 'nonexistent-industry' });
+  const response = await create(user, { ...valid, industry: 'x'.repeat(101) });
   expect(response.status).toBe(400);
-  expect(errorOf(response)).toBe('Ngành kinh doanh không hợp lệ. Vui lòng chọn lại.');
+  expect(errorOf(response)).toBe('Ngành kinh doanh tối đa 100 ký tự.');
   await expectNothingCreated(user, before);
 });
 
@@ -192,4 +194,14 @@ test('UTCID15: the address list offered by the form has all 34 provinces and 332
   const { provinces } = response.body.data;
   expect(provinces).toHaveLength(34);
   expect(provinces.reduce((sum, province) => sum + province.wards.length, 0)).toBe(3321);
+});
+
+test('UTCID16: an account that chose personal at sign-up cannot create an organization', async () => {
+  const user = await account();
+  await UserModel.updateOne({ _id: user._id }, { $set: { hasCompletedOnboarding: true, accountType: 'personal' } });
+  const before = await OrganizationModel.countDocuments();
+  const response = await create(user, valid);
+  expect(response.status).toBe(403);
+  expect(errorOf(response)).toBe('Tài khoản cá nhân không thể tạo tổ chức. Vui lòng đăng ký tài khoản tổ chức.');
+  expect(await OrganizationModel.countDocuments()).toBe(before);
 });

@@ -19,8 +19,8 @@ test('UTCID01: the Owner sees the members of the organization only, in joining o
   const response = await list(company.id, owner);
   expect(response.status).toBe(200);
   expect(ids(response)).toEqual([owner.id, active.id, disabled.id]);
-  expect(response.body.data[0]).toEqual({ id: owner.id, name: 'Trần Minh Tâm', email: owner.email, role: 'owner', isActive: true });
-  expect(response.body.data[1]).toEqual({ id: active.id, name: 'Lê Thu Hà', email: active.email, role: 'staff', isActive: true });
+  expect(response.body.data[0]).toEqual({ id: owner.id, name: 'Trần Minh Tâm', email: owner.email, role: 'owner', isActive: true, managed: false });
+  expect(response.body.data[1]).toEqual({ id: active.id, name: 'Lê Thu Hà', email: active.email, role: 'staff', isActive: true, managed: false });
   expect(response.body.meta).toMatchObject({ page: 1, limit: 20, total: 3 });
 });
 

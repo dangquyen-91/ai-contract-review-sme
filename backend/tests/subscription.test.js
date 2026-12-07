@@ -63,7 +63,6 @@ const { ContractVersionModel } = require('../dist/models/contractVersion.model')
 const { ChatMessageModel } = require('../dist/models/chatMessage.model');
 const { seedDefaultRoles } = require('../dist/services/identity/role.service');
 const { MembershipModel } = require('../dist/models/membership.model');
-const { seedDefaultClauseTaxonomy } = require('../dist/services/analysis/clauseTypeTaxonomy.service');
 const { seedDefaultContractProfiles } = require('../dist/services/contract/contractProfile.service');
 const { sessionFor } = require('../dist/services/identity/auth.service');
 const {
@@ -100,10 +99,10 @@ let repl,
 // Organization roles live in memberships, platform roles on the user, and a
 // standalone personal account is billed under its own user ID.
 const PLATFORM_ROLES = ['administrator', 'manager', 'expert'];
-async function user(role = 'user', orgId) {
+async function user(role = 'user', orgId, email = `sub-${++serial}@example.com`) {
   const account = await UserModel.create({
     name: 'Test',
-    email: `sub-${++serial}@example.com`,
+    email,
     passwordHash: 'unused',
     emailVerifiedAt: new Date(),
     ...(PLATFORM_ROLES.includes(role) ? { platformRole: role } : {}),
@@ -220,55 +219,45 @@ test('personal billing is isolated from other accounts and organization members'
   expect((await request(app).get(`/api/v1/organizations/${business.owner.id}/subscription`).set('Authorization', bearer(business.owner))).status).toBe(200);
 });
 
-test('joining preserves personal Pro, private contracts and independent organization quotas', async () => {
+test('a personal account with Pro cannot be invited and keeps its plan', async () => {
   const personal = await user();
   const w = await workspace();
   await pay(w, 'business_starter');
   const paid = await activatePaidSubscription({ orgId: personal.id, planCode: 'personal_pro', action: 'purchase', amount: 99000, paymentReference: randomUUID() });
-  const contract = await ContractModel.create({ title: 'Private', type: 'labor', ourParty: 'employee', ownerType: 'personal', orgId: personal._id, uploadedBy: personal._id });
-  await invitations.createInvitation(w.owner.id, w.org.id, { email: personal.email, role: 'staff' });
-  const member = await invitations.acceptInvitation(personal.id, sendInvitationEmail.mock.calls.at(-1)[0].token);
-  const { refresh } = require('../dist/services/identity/auth.service');
-  const { toPublicUser } = require('../dist/services/identity/publicUser');
-  const orgSession = await refresh((await tokensForUser(member)).refreshToken);
-  expect(toPublicUser(orgSession.user, orgSession.access)).toMatchObject({ role: 'staff', orgId: w.org.id, organizationMembership: { orgId: w.org.id, role: 'staff' } });
-  // The private contract stays in the personal scope; the organization cannot see it.
-  expect((await request(app).get(`/api/v1/contracts/${contract.id}`).set('Authorization', `Bearer ${orgSession.accessToken}`)).status).toBe(404);
-  const before = await getSubscription(member.id, member.id);
-  expect(before).toMatchObject({ periodId: paid.id, plan: { code: 'personal_pro' }, members: { count: 1 } });
-  const base = { userId: member.id, kind: 'chat', payload: { message: 'test' } };
-  await withUsage({ ...base, orgId: member.id, contractId: contract.id, idempotencyKey: randomUUID() }, async () => ({ reply: 'personal' }));
-  expect((await getSubscription(member.id, member.id)).chat.used).toBe(1);
-  expect((await getSubscription(member.id, w.org.id)).chat.used).toBe(0);
-  await withUsage({ ...base, orgId: w.org.id, contractId: w.contract.id, idempotencyKey: randomUUID() }, async () => ({ reply: 'business' }));
-  expect((await getSubscription(member.id, w.org.id)).chat.used).toBe(1);
-  expect((await getSubscription(member.id, member.id)).chat.used).toBe(1);
-  await SubscriptionPeriodModel.updateOne({ _id: paid._id }, { $set: { chatUsed: paid.plan.chatLimit } });
-  await expect(reserveUsage({ ...base, orgId: member.id, contractId: contract.id, idempotencyKey: randomUUID() })).rejects.toMatchObject({ statusCode: 403 });
-  expect((await getSubscription(member.id, w.org.id)).chat.used).toBe(1);
-  expect((await ContractModel.findById(contract.id)).orgId.toString()).toBe(personal.id);
-  expect((await MembershipModel.findOne({ userId: member.id })).orgId.toString()).toBe(w.org.id);
+  await expect(invitations.createInvitation(w.owner.id, w.org.id, { email: personal.email, role: 'staff' }))
+    .rejects.toMatchObject({ statusCode: 409, code: 'EMAIL_ALREADY_REGISTERED' });
+  expect(await MembershipModel.exists({ userId: personal.id })).toBeNull();
+  expect(await getSubscription(personal.id, personal.id)).toMatchObject({ periodId: paid.id, plan: { code: 'personal_pro' } });
 });
 
-test('removal revokes organization context while personal subscription survives', async () => {
+test('the Owner has only the organization workspace', async () => {
+  const w = await workspace();
+  const member = await UserModel.findById(w.owner.id);
+  const { refresh } = require('../dist/services/identity/auth.service');
+  const { listWorkspaces } = require('../dist/services/identity/workspace.service');
+  const session = await refresh((await tokensForUser(member)).refreshToken);
+  expect(session.access).toMatchObject({ role: 'owner', orgId: w.org.id });
+  expect((await listWorkspaces(member.id)).items.map(item => item.key)).toEqual(['organization']);
+});
+
+test('removal revokes organization context and returns the member to a personal account', async () => {
   const w = await workspace();
   const staff = await user('staff', w.org._id);
   const { refresh } = require('../dist/services/identity/auth.service');
   const scoped = await refresh((await tokensForUser(staff)).refreshToken);
-  const personal = await getSubscription(staff.id, staff.id);
   await invitations.removeMember(w.owner.id, w.org.id, staff.id);
   expect((await request(app).get('/api/v1/contracts').set('Authorization', `Bearer ${scoped.accessToken}`)).status).toBe(401);
   const recovered = await refresh(scoped.refreshToken);
   expect(recovered.user.orgId).toBeFalsy();
   expect((await request(app).get('/api/v1/contracts').set('Authorization', `Bearer ${recovered.accessToken}`)).status).toBe(200);
-  expect((await getSubscription(staff.id, staff.id)).periodId).toBe(personal.periodId);
+  expect((await getSubscription(staff.id, staff.id)).plan.code).toBe('personal_free');
 });
 
-test('staff can receive a previously purchased personal plan after joining', async () => {
+test('a Staff account has no personal plan while it belongs to the organization', async () => {
   const w = await workspace();
   const staff = await user('staff', w.org._id);
-  await activatePaidSubscription({ orgId: staff.id, planCode: 'personal_pro', action: 'purchase', amount: 99000, paymentReference: randomUUID() });
-  expect((await getSubscription(staff.id, staff.id)).plan.code).toBe('personal_pro');
+  await expect(getSubscription(staff.id, staff.id))
+    .rejects.toMatchObject({ statusCode: 403, message: 'Tài khoản thành viên tổ chức không có gói cá nhân.' });
 });
 
 test('standalone personal Pro supports downgrade and cancellation without changing membership', async () => {
@@ -292,18 +281,18 @@ test.each(['administrator', 'manager', 'expert'])('%s with a stale membership ga
   expect((await request(app).delete(`/api/v1/contracts/${w.contract.id}`).set('Authorization', token)).status).toBe(403);
   expect((await request(app).post(`/api/v1/contracts/${w.contract.id}/reviews`).set('Authorization', token).send({})).status).toBe(403);
   expect((await request(app).post('/api/v1/organizations').set('Authorization', token).send({})).status).toBe(403);
-  expect((await request(app).get('/api/v1/admin/users').set('Authorization', token)).status).toBe(role === 'administrator' ? 200 : 403);
+  expect((await request(app).get('/api/v1/users').set('Authorization', token)).status).toBe(role === 'administrator' ? 200 : 403);
 });
 
 test('Admin creates a system Manager without membership and cannot promote Staff to Manager inside an organization', async () => {
   const admin = await user('administrator');
-  const created = await request(app).post('/api/v1/admin/users').set('Authorization', bearer(admin))
+  const created = await request(app).post('/api/v1/users').set('Authorization', bearer(admin))
     .send({ name: 'System Manager', email: `manager-${randomUUID()}@example.com`, password: 'ManagerTest123!', role: 'manager', isActive: true });
   expect(created.status).toBe(201);
   expect(created.body.data).toMatchObject({ role: 'manager', organization: null });
   const w = await workspace();
   const staff = await user('staff', w.org._id);
-  expect((await request(app).patch(`/api/v1/admin/users/${staff.id}`).set('Authorization', bearer(admin)).send({ role: 'manager' })).status).toBe(400);
+  expect((await request(app).patch(`/api/v1/users/${staff.id}`).set('Authorization', bearer(admin)).send({ role: 'manager' })).status).toBe(400);
   expect(await MembershipModel.findOne({ userId: staff.id })).toMatchObject({ role: 'staff' });
   expect((await UserModel.findById(staff.id)).platformRole).toBeFalsy();
   const manager = await user('manager');
@@ -335,7 +324,6 @@ beforeAll(async () => {
   repl = await MongoMemoryReplSet.create({ replSet: { count: 1 } });
   await mongoose.connect(repl.getUri());
   await seedDefaultRoles();
-  await seedDefaultClauseTaxonomy();
   await seedDefaultContractProfiles();
   await initializeSubscriptionModels();
   await Promise.all([
@@ -680,15 +668,15 @@ test('pending invitation reserves the final paid seat', async () => {
   const w = await workspace();
   await pay(w, 'business_starter');
   for (let i = 0; i < 3; i++) await user('staff', w.org._id);
-  const a = await user();
-  const b = await user();
+  const aEmail = `seat-${randomUUID()}@example.com`;
   await invitations.createInvitation(w.owner.id, w.org.id, {
-    email: a.email,
+    email: aEmail,
     role: 'staff',
   });
   const token = sendInvitationEmail.mock.calls.at(-1)[0].token;
+  const a = await user('user', undefined, aEmail);
   await expect(invitations.createInvitation(w.owner.id, w.org.id, {
-    email: b.email,
+    email: `seat-${randomUUID()}@example.com`,
     role: 'staff',
   })).rejects.toMatchObject({ statusCode: 403 });
   expect((await getSubscription(w.owner.id, w.org.id)).members).toMatchObject({

@@ -40,7 +40,6 @@ const {
   quotePlanCheckout,
 } = require('../dist/services/billing/subscription.service');
 const { seedTopUpPacks, activateTopUp } = require('../dist/services/billing/topUp.service');
-const { UsageTopUpModel } = require('../dist/models/subscription.model');
 const { seedDefaultRoles } = require('../dist/services/identity/role.service');
 const { sessionFor } = require('../dist/services/identity/auth.service');
 const { MembershipModel } = require('../dist/models/membership.model');
@@ -753,7 +752,7 @@ test('a paid plan that ran out mid-period can buy extra units that are usable im
     bonus: 300,
     available: 300,
   });
-  expect(await UsageTopUpModel.countDocuments({ paymentReference: `payos:${code}` })).toBe(1);
+  expect((await PaymentModel.findOne({ orderCode: code })).topUpCredit).toMatchObject({ units: 300 });
   const { run } = await reserveUsage(chatUsage(w, contract));
   await finishUsage(w.org.id, run.id, true, { reply: 'ok' });
   expect((await getSubscription(w.owner.id, w.org.id)).chat.available).toBe(299);
@@ -793,7 +792,12 @@ test('upgrading keeps purchased units that were not used yet', async () => {
     action: 'purchase',
     paymentReference: randomUUID(),
   });
-  await activateTopUp({ orgId: w.org.id, packCode: 'business_analysis_50', amount: 199000, paymentReference: randomUUID() });
+  const topUpOrder = await PaymentModel.create({
+    orgId: w.org.id, createdBy: w.owner.id, idempotencyKey: randomUUID(), orderCode: 1_000_000_000_000 + Math.floor(Math.random() * 1_000_000_000),
+    purpose: 'top_up', packCode: 'business_analysis_50', action: 'purchase', amount: 199000, status: 'paid', isOpen: false,
+    expiresAt: new Date(Date.now() + 15 * 60_000),
+  });
+  await activateTopUp({ paymentId: topUpOrder.id, orgId: w.org.id, packCode: 'business_analysis_50' });
   // 200 plan units and 20 of the 50 purchased units are spent.
   await SubscriptionPeriodModel.updateOne({ _id: starter._id }, { $set: { analysisUsed: 220 } });
   const quote = await quotePlanCheckout(w.owner.id, w.org.id, 'business_pro');

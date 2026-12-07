@@ -62,6 +62,13 @@ test('copy-latest forwards revisions and preserves the created response', async 
   assert.equal((await proxy.run([id, 'copy-latest'], 'POST', { revision: 3 })).status, 201);
   assert.equal(proxy.calls[0].options.body, JSON.stringify({ revision: 3 }));
 });
+test('recognizing the fields of an uploaded text is forwarded as a POST with its revision only', async () => {
+  const proxy = setup();
+  assert.equal((await proxy.run([id, 'recognize-fields'], 'POST', { revision: 5 })).status, 200);
+  assert.ok(proxy.calls[0].url.includes(`/contract-drafts/${id}/recognize-fields?`));
+  assert.equal(proxy.calls[0].options.body, JSON.stringify({ revision: 5 }));
+  for (const method of ['GET', 'PATCH']) assert.equal((await setup().run([id, 'recognize-fields'], method, method === 'GET' ? undefined : {})).status, 404);
+});
 test('Vietnamese money input groups displayed amounts without changing their API value', () => {
   const exports = {};
   const source = withBackendHelper(ts.transpileModule(fs.readFileSync(new URL('../lib/contract-drafts/money-input.ts', import.meta.url), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText);

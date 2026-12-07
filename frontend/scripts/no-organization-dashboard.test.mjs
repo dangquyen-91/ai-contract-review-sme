@@ -43,11 +43,11 @@ test('personal account without orgId opens its dashboard instead of an organizat
   assert.equal(navigation.workspacePath(account), '/review');
 });
 
-test('new personal accounts can log straight into their dashboard without creating an organization', async () => {
+test('new personal accounts are sent to onboarding until they finish it', async () => {
   const user = { ...account, hasCompletedOnboarding: false };
   const result = await accessLayout(user)({ role: 'user', children });
   assert.equal(result, children);
-  assert.equal(navigation.workspacePath(user), '/review');
+  assert.equal(navigation.workspacePath(user), '/select-organization');
 });
 
 test('accounts with a workspace keep dashboard access and organization framing', async () => {

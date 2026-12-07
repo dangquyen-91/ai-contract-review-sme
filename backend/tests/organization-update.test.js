@@ -12,7 +12,6 @@ const { logger } = require('../dist/config/logger');
 logger.silent = true;
 const { UserModel } = require('../dist/models/user.model');
 const { OrganizationModel } = require('../dist/models/organization.model');
-const { IndustryModel } = require('../dist/models/industry.model');
 const { MembershipModel } = require('../dist/models/membership.model');
 const { seedDefaultRoles } = require('../dist/services/identity/role.service');
 const { createAccount } = require('./helpers/accounts');
@@ -43,10 +42,6 @@ beforeAll(async () => {
   await mongoose.connect(repl.getUri());
   await seedDefaultRoles();
   await Promise.all([UserModel.init(), MembershipModel.init()]);
-  await IndustryModel.create([
-    { code: 'org-update-retail', name: 'Bán lẻ' },
-    { code: 'org-update-tech', name: 'Công nghệ' },
-  ]);
   otherCompany = await OrganizationModel.create({ name: 'Công ty khác', taxCode: '0398765432' });
   app = createApp();
 });
@@ -101,12 +96,17 @@ test('UTCID05: an invalid tax code is rejected', async () => {
   await unchanged(company);
 });
 
-test('UTCID06: an unknown industry is rejected', async () => {
+test('UTCID06: an industry outside the catalog is saved as typed; an empty or too long one is rejected', async () => {
   const { company, owner } = await ownerWithCompany();
-  const response = await patch(company.id, owner, { industry: 'nonexistent-industry' });
-  expect(response.status).toBe(400);
-  expect(errorOf(response)).toBe('Ngành kinh doanh không hợp lệ. Vui lòng chọn lại.');
-  await unchanged(company);
+  const typed = await patch(company.id, owner, { industry: '  Xây dựng dân dụng  ' });
+  expect(typed.status).toBe(200);
+  expect((await OrganizationModel.findById(company.id)).industry).toBe('Xây dựng dân dụng');
+  for (const [industry, message] of [[' ', 'Vui lòng nhập ngành kinh doanh.'], ['x'.repeat(101), 'Ngành kinh doanh tối đa 100 ký tự.']]) {
+    const response = await patch(company.id, owner, { industry });
+    expect(response.status).toBe(400);
+    expect(errorOf(response)).toBe(message);
+  }
+  expect((await OrganizationModel.findById(company.id)).industry).toBe('Xây dựng dân dụng');
 });
 
 test('UTCID07: a ward outside the selected province is rejected', async () => {

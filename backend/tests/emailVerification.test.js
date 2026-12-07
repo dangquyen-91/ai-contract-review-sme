@@ -151,6 +151,20 @@ test('normal registration, onboarding, password login and refresh leave orgId un
   expect(await OrganizationModel.countDocuments()).toBe(organizationsBefore);
 });
 
+test('every new registration leaves the account type to onboarding, even after a resent code', async () => {
+  const flow = await register({ accountType: 'organization' });
+  await allowResend(flow.email);
+  expect((await resend(flow.challenge)).status).toBe(202);
+  const verified = await verify(flow.challenge, lastCode());
+  expect(verified.body.data.user).toMatchObject({ accountType: null, hasCompletedOnboarding: false, role: 'user' });
+  const finished = await request(app)
+    .post('/api/v1/auth/onboarding/complete')
+    .set('Authorization', `Bearer ${verified.body.data.accessToken}`)
+    .send({});
+  expect(finished.status).toBe(200);
+  expect(finished.body.data.user).toMatchObject({ accountType: 'personal', hasCompletedOnboarding: true });
+});
+
 test('wrong codes are counted persistently and the fifth failure blocks even the correct code', async () => {
   const flow = await register();
   const wrong = flow.code === '000000' ? '111111' : '000000';

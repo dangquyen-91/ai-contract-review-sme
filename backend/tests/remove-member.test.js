@@ -23,7 +23,6 @@ const { logger } = require('../dist/config/logger');
 logger.silent = true;
 const { UserModel } = require('../dist/models/user.model');
 const { OrganizationModel } = require('../dist/models/organization.model');
-const { IndustryModel } = require('../dist/models/industry.model');
 const { OrganizationInvitationModel } = require('../dist/models/organizationInvitation.model');
 const { ContractModel } = require('../dist/models/contract.model');
 const { ContractVersionModel } = require('../dist/models/contractVersion.model');
@@ -57,10 +56,10 @@ const PLATFORM_ROLES = ['administrator', 'manager', 'expert'];
 const tokensForUser = (user) => user.testSession;
 const bearer = (user) => `Bearer ${tokensForUser(user).accessToken}`;
 const membershipOf = (userId) => MembershipModel.findOne({ userId });
-async function user(role, orgId) {
+async function user(role, orgId, email = `remove-${++serial}@example.com`) {
   const account = await UserModel.create({
     name: 'Member Test',
-    email: `remove-${++serial}@example.com`,
+    email,
     passwordHash,
     emailVerifiedAt: new Date(),
     hasCompletedOnboarding: true,
@@ -87,7 +86,8 @@ async function invitation(owner, org, email) {
 
 test('creating a business saves its name, tax code, address and validated industry together', async () => {
   const personal = await user('user');
-  await IndustryModel.create({ code: 'organization-create-fixture', name: 'Test industry' });
+  // An account that chose "organization" at sign-up and has not created it yet.
+  await UserModel.updateOne({ _id: personal._id }, { $set: { hasCompletedOnboarding: false, accountType: 'organization' } });
   const response = await request(app).post('/api/v1/organizations').set('Authorization', bearer(personal)).send({
     name: '  Công ty Minh Tâm  ', taxCode: '  0312345678  ', industry: 'organization-create-fixture',
     addressDetails: { provinceCode: '01', wardCode: '00004', addressLine: '  12 Hoàng Hoa Thám  ' },
@@ -101,10 +101,10 @@ test('creating a business saves its name, tax code, address and validated indust
   expect((await UserModel.findById(personal.id)).hasCompletedOnboarding).toBe(true);
 });
 
-test('creating a business rejects an unknown industry without creating an orphan organization', async () => {
+test('creating a business rejects a missing industry without creating an orphan organization', async () => {
   const personal = await user('user');
   const before = await OrganizationModel.countDocuments();
-  const response = await request(app).post('/api/v1/organizations').set('Authorization', bearer(personal)).send({ name: 'Business', taxCode: '0312345678', industry: 'nonexistent-industry', addressDetails: { provinceCode: '01', wardCode: '00004', addressLine: '12 Hoàng Hoa Thám' } });
+  const response = await request(app).post('/api/v1/organizations').set('Authorization', bearer(personal)).send({ name: 'Business', taxCode: '0312345678', industry: ' ', addressDetails: { provinceCode: '01', wardCode: '00004', addressLine: '12 Hoàng Hoa Thám' } });
   expect(response.status).toBe(400);
   expect(await OrganizationModel.countDocuments()).toBe(before);
   expect(await membershipOf(personal.id)).toBeNull();
@@ -261,8 +261,10 @@ test('removal frees one paid seat while retaining the account, organization data
     limit: 5,
     available: 1,
   });
-  const replacement = await user('user');
-  const token = await invitation(owner, org, replacement.email);
+  // Only a new account can take the seat: it registers after the invitation is sent.
+  const replacementEmail = `replacement-${++serial}@example.com`;
+  const token = await invitation(owner, org, replacementEmail);
+  const replacement = await user('user', undefined, replacementEmail);
   expect((await getSubscription(owner.id, org.id)).members).toMatchObject({
     count: 4,
     pending: 1,
@@ -277,7 +279,7 @@ test('removal frees one paid seat while retaining the account, organization data
   });
 });
 
-test('old access stays invalid even after rejoining the same org with the same role', async () => {
+test('old access stays invalid after removal and the removed member cannot be invited back', async () => {
   const { org, owner } = await team();
   const staff = await user('staff', org._id);
   const old = tokensForUser(staff);
@@ -301,36 +303,13 @@ test('old access stays invalid even after rejoining the same org with the same r
     .send({ email: staff.email, password });
   expect(loggedIn.status).toBe(200);
   expect(loggedIn.body.data.user.orgId).toBeNull();
-  const token = await invitation(owner, org, staff.email);
-  const accepted = await request(app)
-    .post('/api/v1/invitations/accept')
-    .set('Authorization', `Bearer ${loggedIn.body.data.accessToken}`)
-    .send({ token });
-  expect(accepted.status).toBe(200);
+  await expect(invitation(owner, org, staff.email)).rejects.toMatchObject({
+    statusCode: 409,
+    code: 'EMAIL_ALREADY_REGISTERED',
+  });
   expect(
     (await request(app).get(path).set('Authorization', `Bearer ${old.accessToken}`)).status,
   ).toBe(401);
-  expect(
-    (await request(app).get(path).set('Authorization', `Bearer ${accepted.body.data.accessToken}`))
-      .status,
-  ).toBe(200);
-  const again = await request(app)
-    .post('/api/v1/auth/refresh')
-    .send({ refreshToken: accepted.body.data.refreshToken });
-  expect(
-    (await request(app).get(path).set('Authorization', `Bearer ${again.body.data.accessToken}`))
-      .status,
-  ).toBe(200);
-  const loginAgain = await request(app)
-    .post('/api/v1/auth/login')
-    .send({ email: staff.email, password });
-  expect(
-    (
-      await request(app)
-        .get(path)
-        .set('Authorization', `Bearer ${loginAgain.body.data.accessToken}`)
-    ).status,
-  ).toBe(200);
 });
 
 test('only the organization owner can remove members; owner and cross-org targets are protected', async () => {
@@ -351,7 +330,7 @@ test('only the organization owner can remove members; owner and cross-org target
   expect((await membershipOf(staff.id)).orgId.toString()).toBe(org.id);
 });
 
-test('concurrent deletion frees only one seat and another organization can invite the removed user', async () => {
+test('concurrent deletion frees only one seat and another organization cannot invite the removed user', async () => {
   const { org, owner } = await team();
   const staff = await user('staff', org._id);
   const results = await Promise.all([
@@ -366,9 +345,8 @@ test('concurrent deletion frees only one seat and another organization can invit
     available: 2,
   });
   const other = await team();
-  const token = await invitation(other.owner, other.org, staff.email);
-  await acceptInvitation(staff.id, token);
-  expect((await membershipOf(staff.id)).orgId.toString()).toBe(other.org.id);
+  await expect(invitation(other.owner, other.org, staff.email)).rejects.toMatchObject({ statusCode: 409 });
+  expect(await membershipOf(staff.id)).toBeNull();
 });
 
 test('legacy access tokens work before removal and are rejected afterwards', async () => {

@@ -96,11 +96,11 @@ test('UTCID11: a downgrade that is already paid cannot be replaced', async () =>
   expect(await scheduledOf(space)).toMatchObject({ effectiveAt: period.endsAt });
 });
 
-test('UTCID12: an unknown plan code is rejected', async () => {
+test('UTCID12: an unknown plan code is not found', async () => {
   const { space } = await proCompany();
   const response = await post(space, 'gold');
-  expect(response.status).toBe(400);
-  expect(errorOf(response)).toBe('Giá trị không hợp lệ.');
+  expect(response.status).toBe(404);
+  expect(errorOf(response)).toBe('Không tìm thấy gói dịch vụ.');
   expect(await scheduledOf(space)).toBeUndefined();
 });
 

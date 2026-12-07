@@ -1,4 +1,4 @@
-// Unit test cases for AUTH-06 refresh (UTCID01–UTCID11 in the test-case sheet).
+// Unit test cases for AUTH-06 refresh (UTCID01–UTCID13 in the test-case sheet).
 process.env.NODE_ENV = 'test';
 process.env.MONGODB_URI = 'mongodb://127.0.0.1/unused';
 process.env.JWT_ACCESS_SECRET = 'refresh-test-access';
@@ -14,6 +14,7 @@ logger.silent = true;
 const { UserModel } = require('../dist/models/user.model');
 const { seedDefaultRoles } = require('../dist/services/identity/role.service');
 const { createAccount } = require('./helpers/accounts');
+const { OrganizationModel } = require('../dist/models/organization.model');
 
 let repl, app, sequence = 0, ip = 0;
 const refresh = (refreshToken) =>
@@ -126,4 +127,31 @@ test('UTCID11: an invitation sent to another email is rejected on refresh', asyn
   const response = await refreshWith(user.testSession.refreshToken, await invitationFor('someone-else@example.com'));
   expect(response.status).toBe(403);
   expect(response.body.error.message).toBe('Vui lòng đăng nhập bằng email đã nhận lời mời.');
+});
+
+async function ownerAccount() {
+  const company = await OrganizationModel.create({ name: 'Công ty Làm Mới' });
+  return Object.assign(await account({ role: 'owner', orgId: company._id }), { company });
+}
+
+test('UTCID12: an Owner gets the organization session; a workspace field in the request is ignored', async () => {
+  const owner = await ownerAccount();
+  const response = await request(app)
+    .post('/api/v1/auth/refresh')
+    .set('X-Forwarded-For', `198.51.100.${++ip}`)
+    .send({ refreshToken: owner.testSession.refreshToken, workspace: 'personal' });
+  expect(response.status).toBe(200);
+  expect(response.body.data.user).toMatchObject({ role: 'owner', orgId: owner.company.id });
+  expect(response.body.data.user.workspace).toBeUndefined();
+});
+
+test('UTCID13: an older token of an Owner that names the personal workspace still opens the organization', async () => {
+  const owner = await ownerAccount();
+  const old = jwt.sign({ sub: owner.id, authVersion: 0, workspace: 'personal' }, process.env.JWT_REFRESH_SECRET, { expiresIn: '1h' });
+  const response = await refresh(old);
+  expect(response.status).toBe(200);
+  expect(response.body.data.user).toMatchObject({ role: 'owner' });
+  expect(response.body.data.user.workspace).toBeUndefined();
+  expect(jwt.decode(response.body.data.accessToken)).toMatchObject({ role: 'owner' });
+  expect(jwt.decode(response.body.data.accessToken).workspace).toBeUndefined();
 });
