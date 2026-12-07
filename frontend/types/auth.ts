@@ -18,9 +18,14 @@ export type AuthUser = {
   role: UserRole;
   orgId: string | null;
   hasCompletedOnboarding: boolean;
+  /** Chosen once at sign-up; null for accounts that have not chosen yet. */
+  accountType?: AccountType | null;
   avatarUrl?: string | null;
-  workspace?: Workspace;
   organizationMembership?: { orgId: string; role: "owner" | "staff" } | null;
+  /** Internal account created and managed by the organization's Owner. */
+  managed?: boolean;
+  /** Signed in with a temporary password that must be changed first. */
+  mustChangePassword?: boolean;
 };
 
 export type LoginFormValues = z.infer<typeof loginFormSchema>;
@@ -28,8 +33,11 @@ export type RegisterFormValues = z.infer<typeof registerFormSchema>;
 export type AuthFormValues = z.infer<typeof authFormSchema>;
 
 export type LoginInput = LoginFormValues & { invitationToken?: string };
-export type RegisterInput = Omit<RegisterFormValues, "confirmPassword"> & {
+export type AccountType = "personal" | "organization";
+export type RegisterInput = Omit<RegisterFormValues, "confirmPassword" | "accountType"> & {
   invitationToken?: string;
+  /** Left out for invited accounts: they join the inviting organization. */
+  accountType?: AccountType;
 };
 
 export type AuthSession = {

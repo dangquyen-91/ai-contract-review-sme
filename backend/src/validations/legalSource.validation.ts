@@ -2,12 +2,12 @@ import { z } from 'zod';
 import { legalDateSchema } from './calendarDate.validation';
 import {
   LEGAL_SOURCE_CODE_PATTERN,
+  LEGAL_SOURCE_EVENT_ACTIONS,
   LEGAL_SOURCE_PUBLISHERS,
   LEGAL_SOURCE_STATUSES,
   LEGAL_SOURCE_TYPES,
   LEGAL_TEXT_KINDS,
 } from '../models/legalSource.model';
-import { LEGAL_SOURCE_EVENT_ACTIONS } from '../models/legalSourceEvent.model';
 
 const expectedArticleCount = z.coerce.number().int().min(1).max(5000).optional();
 

@@ -7,7 +7,7 @@ export function ok<T>(res: Response, data: T, statusCode = 200) {
 export function paginated<T>(
   res: Response,
   items: T[],
-  meta: { page: number; limit: number; total: number },
+  meta: { page: number; limit: number; total: number } & Record<string, unknown>,
 ) {
   return res.status(200).json({
     success: true,

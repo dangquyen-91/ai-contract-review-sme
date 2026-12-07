@@ -58,6 +58,17 @@ const schema = new Schema(
     paidAt: Date,
     fulfilledAt: Date,
     subscriptionPeriodId: { type: Schema.Types.ObjectId, ref: 'SubscriptionPeriod' },
+    topUpCredit: {
+      type: new Schema(
+        {
+          periodId: { type: Schema.Types.ObjectId, ref: 'SubscriptionPeriod', required: true },
+          units: { type: Number, required: true, min: 1 },
+          creditedAt: { type: Date, required: true },
+        },
+        { _id: false },
+      ),
+      default: undefined,
+    },
     fulfillmentError: String,
     // A VAT invoice the Owner asked for, with the buyer details at that time; LawScan issues it
     // through its e-invoice provider and records the invoice number here.

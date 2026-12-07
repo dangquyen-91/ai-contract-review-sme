@@ -1,5 +1,6 @@
 import { env } from '../../config/env';
 import { AppError } from '../../errors/AppError';
+import { isInternalEmail } from '../../utils/internalAccount';
 
 export function ensureEmailConfigured() {
   if (!env.BREVO_API_KEY?.trim() || !env.BREVO_SENDER_EMAIL) {
@@ -9,6 +10,8 @@ export function ensureEmailConfigured() {
 
 // Shared transport for invitations and account verification. Never log message bodies or API keys.
 export async function sendEmail(input: { to: string; subject: string; text: string }) {
+  // Internal accounts have no mailbox; their Owner handles everything mail would.
+  if (isInternalEmail(input.to)) return;
   ensureEmailConfigured();
   try {
     const response = await fetch('https://api.brevo.com/v3/smtp/email', {

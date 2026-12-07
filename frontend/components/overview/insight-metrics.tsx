@@ -1,77 +1,75 @@
 import type { DashboardInsights } from "@/types/dashboard-insights";
 import { dashboardInsightConfig } from "@/config/dashboard-insights";
 import { formatInsight } from "@/lib/reports/insight-format";
-import { ChartNoAxesColumn, CircleDot, Timer } from "lucide-react";
-import styles from "@/components/reports/reports.module.css";
+import {
+  Building2,
+  ChartNoAxesColumn,
+  CircleCheck,
+  CircleX,
+  ClipboardCheck,
+  FileUp,
+  Inbox,
+  Library,
+  Percent,
+  Receipt,
+  RefreshCw,
+  Scale,
+  ShieldAlert,
+  ShieldCheck,
+  Timer,
+  Undo2,
+  Users,
+  Wallet,
+  type LucideIcon,
+} from "lucide-react";
+import { StatCard, StatGrid, type StatTone } from "@/components/ui/stat-card";
 
-export function InsightMetrics({
-  data,
-  reportPage = false,
-}: {
-  data: DashboardInsights;
-  reportPage?: boolean;
-}) {
+const metricVisuals: Record<string, { icon: LucideIcon; tone: StatTone }> = {
+  organizations: { icon: Building2, tone: "blue" },
+  users: { icon: Users, tone: "blue" },
+  uploads: { icon: FileUp, tone: "blue" },
+  completed: { icon: CircleCheck, tone: "emerald" },
+  failed: { icon: CircleX, tone: "red" },
+  successRate: { icon: Percent, tone: "emerald" },
+  withViolations: { icon: ShieldAlert, tone: "red" },
+  openVerification: { icon: ShieldCheck, tone: "amber" },
+  receivedAmount: { icon: Wallet, tone: "violet" },
+  paidAmount: { icon: Wallet, tone: "violet" },
+  paidOrders: { icon: Receipt, tone: "violet" },
+  averageDurationMs: { icon: Timer, tone: "slate" },
+  waiting: { icon: Inbox, tone: "amber" },
+  inProgress: { icon: ClipboardCheck, tone: "blue" },
+  approved: { icon: CircleCheck, tone: "emerald" },
+  returned: { icon: Undo2, tone: "red" },
+  legalSources: { icon: Library, tone: "blue" },
+  inForce: { icon: Scale, tone: "emerald" },
+  updated: { icon: RefreshCw, tone: "slate" },
+};
+
+function periodHint(current?: boolean) {
+  return current ? "Hiện tại" : "Trong kỳ đã chọn";
+}
+
+export function InsightMetrics({ data }: { data: DashboardInsights }) {
   const config = dashboardInsightConfig[data.role];
   return (
-    <dl
-      className={
-        reportPage
-          ? styles.metrics
-          : "grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-border bg-border lg:grid-cols-4 xl:flex xl:flex-wrap"
-      }
-      aria-label="Chỉ số thống kê"
-    >
-      {config.metrics.map((metric) => (
-        <div
-          key={metric.key}
-          className={
-            reportPage
-              ? styles.metric
-              : "min-w-0 bg-card px-4 py-5 sm:px-5 xl:flex-1 xl:basis-36"
-          }
-        >
-          <dt
-            className={
-              reportPage
-                ? styles.metricTop
-                : "text-xs font-medium leading-5 text-muted-foreground"
-            }
-          >
-            <span className={reportPage ? styles.metricLabel : undefined}>
-              {metric.label}
-            </span>
-            {reportPage && (
-              <span className={styles.metricIcon}>
-                {metric.format === "duration" ? (
-                  <Timer size={16} aria-hidden="true" />
-                ) : metric.current ? (
-                  <CircleDot size={16} aria-hidden="true" />
-                ) : (
-                  <ChartNoAxesColumn size={16} aria-hidden="true" />
-                )}
-              </span>
-            )}
-          </dt>
-          <dd
-            className={
-              reportPage
-                ? styles.metricValue
-                : "mt-2 break-words text-2xl font-semibold leading-tight tracking-tight tabular-nums sm:text-[28px]"
-            }
-          >
-            {formatInsight(data.metrics[metric.key], metric.format)}
-          </dd>
-          <dd
-            className={
-              reportPage
-                ? styles.metricFoot
-                : "mt-2 text-[11px] text-muted-foreground"
-            }
-          >
-            {metric.current ? "Hiện tại" : "Trong kỳ đã chọn"}
-          </dd>
-        </div>
-      ))}
-    </dl>
+    <StatGrid label="Chỉ số thống kê">
+      {config.metrics.map((metric) => {
+        const visual = metricVisuals[metric.key] ?? {
+          icon: ChartNoAxesColumn,
+          tone: "slate" as const,
+        };
+        return (
+          <StatCard
+            key={metric.key}
+            label={metric.label}
+            value={formatInsight(data.metrics[metric.key], metric.format)}
+            hint={periodHint(metric.current)}
+            icon={visual.icon}
+            tone={visual.tone}
+          />
+        );
+      })}
+    </StatGrid>
   );
 }

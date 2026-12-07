@@ -12,7 +12,6 @@ import { ClauseModel } from '../models/clause.model';
 import { RiskFindingModel } from '../models/riskFinding.model';
 import { ReviewModel } from '../models/review.model';
 import { ExpertReviewModel } from '../models/expertReview.model';
-import { ExpertActionModel } from '../models/expertAction.model';
 import { PaymentModel } from '../models/payment.model';
 import {
   SubscriptionModel,
@@ -62,7 +61,6 @@ const PERSONAL_SCOPED = [
   RiskFindingModel,
   ReviewModel,
   ExpertReviewModel,
-  ExpertActionModel,
   PaymentModel,
   SubscriptionPeriodModel,
   UsageRunModel,

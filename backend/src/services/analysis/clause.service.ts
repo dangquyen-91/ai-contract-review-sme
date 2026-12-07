@@ -3,7 +3,6 @@ import { ClauseModel } from '../../models/clause.model';
 import { ContractModel } from '../../models/contract.model';
 import { ContractVersionModel } from '../../models/contractVersion.model';
 import { RiskFindingModel } from '../../models/riskFinding.model';
-import { RiskCitationModel } from '../../models/riskCitation.model';
 import { segmentContractClauses } from './clauseSegmentation.service';
 import {
   claimStage,
@@ -12,7 +11,7 @@ import {
   settledStatus,
   resolveResultReview,
 } from '../contract/contractVersion.service';
-import { getTaxonomyByCodes, getTaxonomyIdByCode } from './clauseTypeTaxonomy.service';
+import { clauseTypeView, getTaxonomyByCodes } from './clauseTypeTaxonomy.service';
 import { buildReviewContext } from '../contract/contractProfile.service';
 import { createRedactor } from '../ai/redaction.service';
 import { groundClauseSummaries } from './summaryGrounding.service';
@@ -35,7 +34,7 @@ export async function segmentClauses(
   }
 
   const reviewContext = await buildReviewContext(contract);
-  const categories = await getTaxonomyByCodes(reviewContext.clauseCategories);
+  const categories = getTaxonomyByCodes(reviewContext.clauseCategories);
 
   const versionId = versionWithText._id;
   const claimed = await claimStage(versionId, 'segmentation', {
@@ -58,7 +57,6 @@ export async function segmentClauses(
     signal?.throwIfAborted();
     const grounded = await groundClauseSummaries(clauses, redactor, signal);
     signal?.throwIfAborted();
-    const taxonomyIdByCode = await getTaxonomyIdByCode();
 
     const oldClauseIds = await ClauseModel.find({
       contractVersionId: versionId,
@@ -74,7 +72,7 @@ export async function segmentClauses(
         text: clause.text,
         startOffset: clause.startOffset,
         endOffset: clause.endOffset,
-        clauseTypeId: taxonomyIdByCode.get(clause.category),
+        clauseType: clause.category,
         summary: grounded.get(clause.index)?.summary ?? clause.summary,
         summaryKind: grounded.get(clause.index)?.kind,
       })),
@@ -84,7 +82,6 @@ export async function segmentClauses(
       contractVersionId: versionId,
       reviewId,
     }).distinct('_id');
-    await RiskCitationModel.deleteMany({ riskFindingId: { $in: oldFindingIds } });
     await RiskFindingModel.deleteMany({ _id: { $in: oldFindingIds } });
     await ClauseModel.deleteMany({ _id: { $in: oldClauseIds } });
 
@@ -124,9 +121,7 @@ export async function segmentClauses(
     throw err;
   }
 
-  return ClauseModel.find({ contractVersionId: versionId, reviewId })
-    .sort({ index: 1 })
-    .populate('clauseTypeId');
+  return withClauseTypes(await ClauseModel.find({ contractVersionId: versionId, reviewId }).sort({ index: 1 }));
 }
 
 export async function listClauses(
@@ -141,7 +136,11 @@ export async function listClauses(
   }
   const scope = await resolveResultReview(contractId, versionId, reviewId);
   if (!scope.reviewId) return [];
-  return ClauseModel.find({ contractVersionId: scope.versionId, reviewId: scope.reviewId })
-    .sort({ index: 1 })
-    .populate('clauseTypeId');
+  return withClauseTypes(
+    await ClauseModel.find({ contractVersionId: scope.versionId, reviewId: scope.reviewId }).sort({ index: 1 }),
+  );
+}
+
+function withClauseTypes(clauses: { clauseType: string; toJSON: () => Record<string, unknown> }[]) {
+  return clauses.map((clause) => ({ ...clause.toJSON(), clauseTypeId: clauseTypeView(clause.clauseType) }));
 }

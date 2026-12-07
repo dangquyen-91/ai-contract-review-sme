@@ -1,6 +1,6 @@
 import { HydratedDocument } from 'mongoose';
 import { AppError } from '../../errors/AppError';
-import { ClauseTypeTaxonomyModel } from '../../models/clauseTypeTaxonomy.model';
+import { listClauseTaxonomy } from '../analysis/clauseTypeTaxonomy.service';
 import { ContractProfileModel } from '../../models/contractProfile.model';
 import { PlaybookUnit, PlaybookUnitKind, PlaybookUnitModel } from '../../models/playbookUnit.model';
 import type { CreatePlaybookUnitInput } from '../../validations/playbook.validation';
@@ -338,8 +338,8 @@ const REVIEW_STATUS_LABELS: Record<(typeof REVIEW_STATUSES)[number], string> = {
 };
 
 export async function getPlaybookMeta() {
-  const [taxonomy, profiles, factsUnit] = await Promise.all([
-    ClauseTypeTaxonomyModel.find().select('code name').sort({ code: 1 }).lean(),
+  const taxonomy = listClauseTaxonomy();
+  const [profiles, factsUnit] = await Promise.all([
     ContractProfileModel.find().select('code name parties clauseCategories').sort({ code: 1 }).lean(),
     PlaybookUnitModel.findOne({ kind: 'facts' }).select('draftJson').lean(),
   ]);

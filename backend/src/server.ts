@@ -10,7 +10,6 @@ import {
   ensureLegalVectorIndex,
   reconcileLegalEmbeddingModel,
 } from './services/legal/legalKnowledgeIngest.service';
-import { seedDefaultClauseTaxonomy } from './services/analysis/clauseTypeTaxonomy.service';
 import { seedDefaultContractProfiles } from './services/contract/contractProfile.service';
 import { startBackgroundWorkers, stopBackgroundWork } from './services/workers.service';
 import { OrganizationInvitationModel } from './models/organizationInvitation.model';
@@ -31,7 +30,6 @@ async function bootstrap() {
   await seedPlans();
   await seedTopUpPacks();
   await seedDefaultRoles();
-  await seedDefaultClauseTaxonomy();
   await seedDefaultContractProfiles();
   await ensureLegalVectorIndex();
   await ensureLegalTextIndex();

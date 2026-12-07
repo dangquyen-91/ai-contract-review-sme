@@ -41,7 +41,6 @@ export function ReviewAnalysisPane({ result, sectionId, isDocx, showSummary = tr
   const [selectedVerificationFilter, setVerificationFilter] = useState<"active" | "rejected">("active");
   const clauses = result.clauses;
   const version = result.contract.currentVersion;
-  const contractId = result.contract.id ?? result.contract._id;
   const risksComplete = version?.riskDetectionStatus === "completed";
   const activeFindings = activeRiskFindings(result.findings);
   const rejectedFindings = result.findings.filter((finding) => finding.verification?.verdict === "rejected");
@@ -110,8 +109,7 @@ export function ReviewAnalysisPane({ result, sectionId, isDocx, showSummary = tr
             onToggle={() => setExpandedFinding(expanded ? null : findingKey)}
             onJump={canJump ? () => source?.quote && source.clauseIndex != null && onJumpToSource ? onJumpToSource({ ...source, quote: source.quote, clauseIndex: source.clauseIndex }) : onJumpToClause(clauseIndex) : undefined}
             jumpLabel={`${finding.title}. ${isDocx ? "Xem vị trí trong file gốc" : "Xem vị trí trong văn bản đầy đủ"}`}>
-            <RiskDetails contractId={contractId} finding={finding} clauses={clauses} onSource={onJumpToSource}
-              allowProposalEditing={isDocx && canJump && finding.verification?.verdict !== "rejected" && finding.outcome !== "referral"} />
+            <RiskDetails finding={finding} clauses={clauses} onSource={onJumpToSource} />
           </RiskFindingCard>;
         })}</ul> : <p className="m-0 rounded-lg bg-muted/30 p-4 text-ui leading-6 text-muted-foreground">
           {groupFilter !== "all" ? "Không có mục nào trong nhóm đang chọn." : verificationFilter === "rejected" ? "Chưa có mục bị chuyên gia bác bỏ."

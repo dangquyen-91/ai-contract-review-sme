@@ -5,12 +5,10 @@ import { ContractModel } from '../../models/contract.model';
 import { ContractVersionModel } from '../../models/contractVersion.model';
 import { ClauseModel } from '../../models/clause.model';
 import { RiskFindingModel } from '../../models/riskFinding.model';
-import { RiskCitationModel } from '../../models/riskCitation.model';
 import { ChatMessageModel } from '../../models/chatMessage.model';
 import { ReviewModel } from '../../models/review.model';
+import { UserModel } from '../../models/user.model';
 import { ExpertReviewModel } from '../../models/expertReview.model';
-import { ExpertChatMessageModel } from '../../models/expertChatMessage.model';
-import { ExpertActionModel } from '../../models/expertAction.model';
 import { CreateContractInput, ListContractsQuery } from '../../validations/contract.validation';
 import { logger } from '../../config/logger';
 import {
@@ -394,11 +392,57 @@ export async function listContracts(
       ...sortStages,
       { $skip: pagination.skip },
       { $limit: pagination.limit },
+      {
+        $lookup: {
+          from: UserModel.collection.name,
+          localField: 'uploadedBy',
+          foreignField: '_id',
+          pipeline: [{ $project: { _id: 0, id: { $toString: '$_id' }, name: 1 } }],
+          as: '_uploader',
+        },
+      },
+      { $set: { uploader: { $ifNull: [{ $arrayElemAt: ['$_uploader', 0] }, null] } } },
+      { $project: { _uploader: 0 } },
     ]),
     ContractModel.aggregate([...pipeline, { $count: 'total' }]),
   ]);
 
   return { items: items.map((item) => contractDisplayNames(item)), total: totalResult[0]?.total ?? 0 };
+}
+
+export type ContractListStats = { total: number; reviewed: number; processing: number; withViolations: number };
+
+/** Counts over every contract of the account, independent of the list filters. */
+export async function getContractListStats(orgId: string): Promise<ContractListStats> {
+  const [stats] = await ContractModel.aggregate<ContractListStats>([
+    { $match: { orgId: new Types.ObjectId(orgId) } },
+    {
+      $lookup: {
+        from: ContractVersionModel.collection.name,
+        let: { contractId: '$_id' },
+        pipeline: [
+          { $match: { $expr: { $eq: ['$contractId', '$$contractId'] } } },
+          { $sort: { versionNumber: -1 } },
+          { $limit: 1 },
+          { $project: { violations: { $ifNull: ['$issueCounts.violations', 0] } } },
+        ],
+        as: '_version',
+      },
+    },
+    {
+      $group: {
+        _id: null,
+        total: { $sum: 1 },
+        reviewed: { $sum: { $cond: [{ $eq: ['$status', 'reviewed'] }, 1, 0] } },
+        processing: { $sum: { $cond: [{ $eq: ['$status', 'processing'] }, 1, 0] } },
+        withViolations: {
+          $sum: { $cond: [{ $gt: [{ $ifNull: [{ $arrayElemAt: ['$_version.violations', 0] }, 0] }, 0] }, 1, 0] },
+        },
+      },
+    },
+    { $project: { _id: 0 } },
+  ]);
+  return stats ?? { total: 0, reviewed: 0, processing: 0, withViolations: 0 };
 }
 
 export async function getContractById(orgId: string, id: string) {
@@ -449,16 +493,7 @@ export async function deleteContract(orgId: string, id: string) {
     const versions = await ContractVersionModel.find({ contractId: id }).session(session);
     const versionIds = versions.map((v) => v._id);
 
-    const findingIds = await RiskFindingModel.find({
-      contractVersionId: { $in: versionIds },
-    })
-      .distinct('_id')
-      .session(session);
-    await RiskCitationModel.deleteMany({ riskFindingId: { $in: findingIds } }).session(session);
     await RiskFindingModel.deleteMany({ contractVersionId: { $in: versionIds } }).session(session);
-    const expertReviewIds = await ExpertReviewModel.find({ contractId: id }).distinct('_id').session(session);
-    await ExpertActionModel.deleteMany({ expertReviewId: { $in: expertReviewIds } }).session(session);
-    await ExpertChatMessageModel.deleteMany({ contractId: id }).session(session);
     await ExpertReviewModel.deleteMany({ contractId: id }).session(session);
     await ReviewModel.deleteMany({ contractId: id }).session(session);
     await ClauseModel.deleteMany({ contractVersionId: { $in: versionIds } }).session(session);

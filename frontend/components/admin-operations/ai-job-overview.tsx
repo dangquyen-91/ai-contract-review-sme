@@ -1,50 +1,33 @@
-import type { ReactNode } from "react";
 import { Activity, AlertTriangle, CheckCircle2, Clock3 } from "lucide-react";
 import { aiJobErrorLabels, aiUsageKindLabels, formatDuration } from "@/lib/admin/ai-job-labels";
 import type { AiJobOverview } from "@/types/admin-operations";
-
-function Kpi({ icon, label, value, hint, alert, onClick }: { icon: ReactNode; label: string; value: string; hint: string; alert?: boolean; onClick?: () => void }) {
-  const body = (
-    <>
-      <span className={`grid size-9 place-items-center rounded-lg ${alert ? "bg-amber-100 text-amber-800" : "bg-slate-100 text-slate-600"}`}>{icon}</span>
-      <span className="min-w-0">
-        <span className="block text-xs text-slate-500">{label}</span>
-        <span className="block text-2xl font-semibold tabular-nums text-slate-900">{value}</span>
-        <span className="block truncate text-xs text-slate-500">{hint}</span>
-      </span>
-    </>
-  );
-  const frame = `flex items-center gap-3 rounded-xl border bg-white p-4 text-left ${alert ? "border-amber-300" : "border-slate-200"}`;
-  return onClick ? (
-    <button type="button" onClick={onClick} className={`${frame} transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300`}>{body}</button>
-  ) : (
-    <div className={frame}>{body}</div>
-  );
-}
+import { StatCard, StatGrid } from "@/components/ui/stat-card";
 
 export function AiJobOverviewPanel({ overview, onShowStuck }: { overview: AiJobOverview; onShowStuck: () => void }) {
   const { last24h } = overview;
   const failures = overview.errors.reduce((sum, row) => sum + row.count, 0);
   return (
     <div className="mb-6 grid gap-4">
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <Kpi icon={<Clock3 size={18} aria-hidden="true" />} label="Đang chờ / đang xử lý" value={`${overview.queued} / ${overview.running}`} hint="Tác vụ rà soát chưa xong" />
-        <Kpi
-          icon={<AlertTriangle size={18} aria-hidden="true" />}
+      <StatGrid label="Tình trạng tác vụ AI">
+        <StatCard icon={Clock3} tone="blue" label="Đang chờ / đang xử lý" value={`${overview.queued} / ${overview.running}`} hint="Tác vụ rà soát chưa xong" />
+        <StatCard
+          icon={AlertTriangle}
+          tone="slate"
           label="Có thể bị treo"
           value={String(overview.stuck)}
           hint={overview.stuck ? "Nhấn để xem và xử lý" : "Không có tác vụ treo"}
           alert={overview.stuck > 0}
           onClick={overview.stuck ? onShowStuck : undefined}
         />
-        <Kpi
-          icon={<CheckCircle2 size={18} aria-hidden="true" />}
+        <StatCard
+          icon={CheckCircle2}
+          tone="emerald"
           label="Tỷ lệ thành công 24 giờ"
           value={last24h.successRate === null ? "—" : `${Math.round(last24h.successRate)}%`}
           hint={`${last24h.completed} hoàn tất · ${last24h.failed} thất bại · ${last24h.cancelled} đã hủy`}
         />
-        <Kpi icon={<Activity size={18} aria-hidden="true" />} label="Thời gian rà soát trung bình" value={formatDuration(last24h.averageDurationMs)} hint="Các tác vụ hoàn tất trong 24 giờ" />
-      </div>
+        <StatCard icon={Activity} tone="slate" label="Thời gian rà soát trung bình" value={formatDuration(last24h.averageDurationMs)} hint="Các tác vụ hoàn tất trong 24 giờ" />
+      </StatGrid>
       <div className="grid gap-4 lg:grid-cols-2">
         <section aria-labelledby="ai-errors" className="rounded-xl border border-slate-200 bg-white p-4">
           <h3 id="ai-errors" className="text-sm font-semibold text-slate-900">Nguyên nhân thất bại trong 24 giờ</h3>

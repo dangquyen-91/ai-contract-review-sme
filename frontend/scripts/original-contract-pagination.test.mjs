@@ -49,6 +49,8 @@ test('Original DOCX shows every page and scrolls clause links inside the preview
     react: React, 'react/jsx-runtime': jsx,
     '@/components/ui/button': { Button: 'button' },
     '@/hooks/contracts/use-contracts': { useContractFile: () => file },
+    '@/lib/review/document-locate': load('../lib/review/document-locate.ts', {}),
+    './pdf-file-preview': { PdfFilePreview: () => null },
     'docx-preview': { renderAsync: async (_blob, container) => {
       container.innerHTML = '<div class="docx-wrapper"><section class="docx"><p>First page content</p></section><section class="docx"><p>Destination clause content</p></section><section class="docx"><p>Last page content</p></section></div>';
     } },

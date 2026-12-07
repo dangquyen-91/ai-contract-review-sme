@@ -8,7 +8,7 @@ import { emailVerificationCookie, emailVerificationCookieAge, encodeEmailVerific
 import { getApiSession } from "@/lib/auth/api-session";
 import { backendApiUrl } from "@/lib/api/backend";
 
-const allowedActions = new Set(["login", "register", "refresh", "workspace", "logout", "verify-email", "resend-verification", "google", "forgot-password", "reset-password"]);
+const allowedActions = new Set(["login", "register", "refresh", "logout", "verify-email", "resend-verification", "google", "forgot-password", "reset-password"]);
 
 export async function GET(request: NextRequest, context: RouteContext<"/api/auth/[action]">) {
   const { action } = await context.params;
@@ -55,8 +55,7 @@ export async function POST(request: NextRequest, context: RouteContext<"/api/aut
   }
 
   try {
-    const switchingWorkspace = action === "workspace";
-    const isRefresh = action === "refresh" || switchingWorkspace;
+    const isRefresh = action === "refresh";
     let requestBody: Record<string, unknown> = {};
     if (action !== "refresh") {
       let parsed: unknown;
@@ -66,12 +65,6 @@ export async function POST(request: NextRequest, context: RouteContext<"/api/aut
         return NextResponse.json({ success: false, error: { message: "Dữ liệu yêu cầu phải là một đối tượng." } }, { status: 400 });
       }
       requestBody = parsed as Record<string, unknown>;
-    }
-    if (switchingWorkspace && !isSameOriginRequest(request)) {
-      return NextResponse.json({ success: false, error: { message: "Yêu cầu không hợp lệ." } }, { status: 403 });
-    }
-    if (switchingWorkspace && (typeof requestBody.workspace !== "string" || !["personal", "organization"].includes(requestBody.workspace))) {
-      return NextResponse.json({ success: false, error: { message: "Không gian làm việc không hợp lệ." } }, { status: 400 });
     }
     const passwordRecovery = action === "forgot-password" || action === "reset-password";
     if (passwordRecovery && !isSameOriginRequest(request)) {
@@ -97,7 +90,7 @@ export async function POST(request: NextRequest, context: RouteContext<"/api/aut
       return response;
     }
 
-    const upstreamBody = isRefresh ? { refreshToken, ...(switchingWorkspace ? { workspace: requestBody.workspace } : {}) } : requestBody;
+    const upstreamBody = isRefresh ? { refreshToken } : requestBody;
     const upstream = await fetch(backendApiUrl(`/auth/${isRefresh ? "refresh" : action}`), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -140,7 +133,7 @@ export async function POST(request: NextRequest, context: RouteContext<"/api/aut
     };
     const response = NextResponse.json({
       success: true,
-      data: isRefresh && !switchingWorkspace ? { refreshed: true } : { user },
+      data: isRefresh ? { refreshed: true } : { user },
     });
     response.headers.set("Cache-Control", "no-store");
     const options = cookieOptions(secure);

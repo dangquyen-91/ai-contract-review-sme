@@ -27,6 +27,7 @@ const registerFields = {
   email,
   password,
   confirmPassword: z.string().min(1, "Vui lòng nhập lại mật khẩu."),
+  accountType: z.enum(["personal", "organization"], { message: "Vui lòng chọn loại tài khoản." }),
 };
 
 function validatePasswordConfirmation(

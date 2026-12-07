@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { invitationTokenSchema } from './invitation.validation';
+import { isInternalEmail } from '../utils/internalAccount';
 
 const commonPasswords = new Set([
   '123456789012',
@@ -9,9 +10,14 @@ const commonPasswords = new Set([
   'lawscan123456',
 ]);
 
+const emailSchema = z.string().trim().email().max(254).toLowerCase();
+
 export const registerSchema = z.object({
   name: z.string().trim().min(2).max(100),
-  email: z.string().trim().email().max(254).toLowerCase(),
+  email: emailSchema.refine(
+    (email) => !isInternalEmail(email),
+    'Địa chỉ này dành cho tài khoản nội bộ của tổ chức, không dùng để đăng ký.',
+  ),
   password: z
     .string()
     .min(12, 'Mật khẩu cần ít nhất 12 ký tự.')
@@ -21,10 +27,11 @@ export const registerSchema = z.object({
       'Mật khẩu này quá phổ biến. Hãy chọn mật khẩu khác.',
     ),
   invitationToken: invitationTokenSchema.optional(),
+  accountType: z.enum(['personal', 'organization']).optional(),
 });
 
 export const loginSchema = z.object({
-  email: registerSchema.shape.email,
+  email: emailSchema,
   password: z
     .string()
     .min(1)
@@ -36,7 +43,6 @@ export const loginSchema = z.object({
 export const refreshSchema = z.object({
   refreshToken: z.string().min(1),
   invitationToken: invitationTokenSchema.optional(),
-  workspace: z.enum(['personal', 'organization']).optional(),
 });
 
 export type RegisterInput = z.infer<typeof registerSchema>;

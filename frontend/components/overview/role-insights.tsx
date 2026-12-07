@@ -26,6 +26,13 @@ const InsightCharts = dynamic(
   () => import("./insight-charts").then((module) => module.InsightCharts),
   { ssr: false, loading: () => <ChartLoading panels={2} /> },
 );
+const ManagerInsightCharts = dynamic(
+  () =>
+    import("./manager-insight-charts").then(
+      (module) => module.ManagerInsightCharts,
+    ),
+  { ssr: false, loading: () => <ChartLoading panels={4} /> },
+);
 
 const SPARSE_ACTIVITY = 5;
 
@@ -34,11 +41,14 @@ export function RoleInsights({
   scopeId,
   heading = false,
   reportPage = false,
+  showMetrics = true,
 }: {
   role: DashboardRole;
   scopeId?: string;
   heading?: boolean;
   reportPage?: boolean;
+  /** Off when the page already shows its own stat cards above. */
+  showMetrics?: boolean;
 }) {
   const [period, setPeriod] = useState<InsightPeriod>("month");
   // Staff can narrow their report from the whole organization to their own work.
@@ -48,7 +58,7 @@ export function RoleInsights({
   const config = dashboardInsightConfig[role];
   const reportConfig = roleReportConfig[role];
   const title =
-    canNarrow && mine ? "Báo cáo công việc của tôi" : reportPage ? reportConfig.title : config.title;
+    canNarrow && mine ? "Báo cáo việc tôi làm trong tổ chức" : reportPage ? reportConfig.title : config.title;
   const description =
     canNarrow && mine
       ? "Hợp đồng bạn tải lên, lượt rà soát và xác minh bạn yêu cầu, và lượt AI bạn đã dùng trong tổ chức."
@@ -79,7 +89,7 @@ export function RoleInsights({
     );
     const link = document.createElement("a");
     link.href = url;
-    link.download = `lawscan-${role}${data.scope.mine ? "-cua-toi" : ""}-${data.period.startDate}-${data.period.endDate}.csv`;
+    link.download = `lawscan-${role}${data.scope.mine ? "-viec-toi-lam" : ""}-${data.period.startDate}-${data.period.endDate}.csv`;
     link.click();
     URL.revokeObjectURL(url);
   }
@@ -180,7 +190,7 @@ export function RoleInsights({
             >
               {([
                 [false, "Toàn tổ chức"],
-                [true, "Của tôi"],
+                [true, "Việc tôi làm"],
               ] as const).map(([value, label]) => (
                 <button
                   key={label}
@@ -267,7 +277,7 @@ export function RoleInsights({
               <p>Chỉ số hoạt động & tình trạng công việc</p>
             </div>
           )}
-          <InsightMetrics data={data} reportPage={reportPage} />
+          {showMetrics && <InsightMetrics data={data} />}
           {(role === "staff" || role === "user") && (
             <section
               className={
@@ -359,6 +369,15 @@ export function RoleInsights({
             </section>
           ) : (
             <InsightCharts data={data} reportPage={reportPage} />
+          )}
+          {role === "manager" && reportPage && (
+            <>
+              <div className={styles.sectionTitle}>
+                <h2>Doanh thu & khách hàng</h2>
+                <p>Thanh toán, tổ chức mới & tình trạng nạp dữ liệu</p>
+              </div>
+              <ManagerInsightCharts data={data} />
+            </>
           )}
           <details
             className={

@@ -3,7 +3,7 @@ import type { DashboardContractFilter } from "@/types/dashboard";
 import type { ContractShareSummary, ContractVersionSummary, ReviewBillingConfirmation, VersionMatchResult } from "@/types/contracts";
 import { readContractStream } from "@/lib/api/contract-stream";
 import { reviewIssueCounts } from "@/lib/review/issue-counts";
-import type { ChatStreamEvent, ContractChatMessage, ContractClause, ContractKeyTerms, ContractListResult, ContractProfile, ContractReviewResult, ContractReviewRun, ContractTextResult, DashboardContract, ProposedRevisionUpdate, RiskFinding } from "@/types/contracts";
+import type { ChatStreamEvent, ContractChatMessage, ContractClause, ContractKeyTerms, ContractListResult, ContractListStats, ContractProfile, ContractReviewResult, ContractReviewRun, ContractTextResult, DashboardContract, ProposedRevisionUpdate, RiskFinding } from "@/types/contracts";
 
 
 export const contractsApi = {
@@ -22,10 +22,10 @@ export const contractsApi = {
     return apiRequest<ContractProfile[]>({ url: "/contract-profiles" });
   },
   async list(filter: DashboardContractFilter & { page?: number; search?: string } = {}): Promise<ContractListResult> {
-    const response = await apiClient.get<{ data: DashboardContract[]; meta: { total: number; page: number; limit: number } }>("/contracts", {
+    const response = await apiClient.get<{ data: DashboardContract[]; meta: { total: number; page: number; limit: number; stats?: ContractListStats } }>("/contracts", {
       params: { ...filter, limit: 10, sortBy: "updatedAt", sortOrder: "desc" },
     });
-    return { items: response.data.data, total: response.data.meta.total };
+    return { items: response.data.data, total: response.data.meta.total, stats: response.data.meta.stats };
   },
   getContract(contractId: string) {
     return apiRequest<DashboardContract>({ url: `/contracts/${contractId}` });

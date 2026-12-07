@@ -3,9 +3,15 @@
 import Link from "next/link";
 import { VerificationWorkspaceLink } from "./verification-workspace-link";
 import { ArrowRight, ClipboardCheck, Inbox } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { contractTypeLabels } from "@/config/contract-display";
 import { verificationDate } from "@/lib/review/verification-display";
+import {
+  formatWaitingTime,
+  waitingTime,
+  waitingTone,
+} from "@/lib/review/verification-overview-stats";
 import {
   VerificationDataError,
   VerificationEmptyState,
@@ -26,6 +32,7 @@ export function VerificationWorkList({
   description,
   controls,
   updatedAt,
+  now,
 }: {
   kind: "assigned" | "waiting";
   items?: VerificationQueueItem[];
@@ -37,6 +44,8 @@ export function VerificationWorkList({
   description?: string;
   controls?: ReactNode;
   updatedAt?: number;
+  /** When set on the waiting list, each row shows how long it has waited. */
+  now?: number;
 }) {
   const assigned = kind === "assigned";
   const href = `/expert-verification?status=${assigned ? "in_progress" : "requested"}`;
@@ -105,6 +114,9 @@ export function VerificationWorkList({
                     : "Gửi " + verificationDate(item.requestedAt)}
                 </p>
               </div>
+              {!assigned && now !== undefined && (
+                <WaitingBadge item={item} now={now} />
+              )}
               {item.contractId ? (
                 <Button
                   asChild
@@ -150,5 +162,21 @@ export function VerificationWorkList({
         />
       </footer>
     </section>
+  );
+}
+
+function WaitingBadge({
+  item,
+  now,
+}: {
+  item: VerificationQueueItem;
+  now: number;
+}) {
+  const waited = waitingTime(item, now);
+  if (waited === null) return null;
+  return (
+    <Badge variant={waitingTone(waited)} className="shrink-0 tabular-nums">
+      Đã chờ {formatWaitingTime(waited)}
+    </Badge>
   );
 }

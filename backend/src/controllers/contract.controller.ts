@@ -88,9 +88,12 @@ export const listContractsHandler = asyncHandler(async (req: Request, res: Respo
 
   const pagination = parsePagination(req);
   const query = req.query as unknown as ListContractsQuery;
-  const { items, total } = await contractService.listContracts(user.orgId, query, pagination);
+  const [{ items, total }, stats] = await Promise.all([
+    contractService.listContracts(user.orgId, query, pagination),
+    contractService.getContractListStats(user.orgId),
+  ]);
 
-  paginated(res, items, { page: pagination.page, limit: pagination.limit, total });
+  paginated(res, items, { page: pagination.page, limit: pagination.limit, total, stats });
 });
 
 export const getContractHandler = asyncHandler(async (req: Request, res: Response) => {

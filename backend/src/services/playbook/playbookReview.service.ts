@@ -7,7 +7,6 @@ import { ClauseModel } from '../../models/clause.model';
 import type { ClauseCategory } from '../../models/clauseTypeTaxonomy.model';
 import { ContractModel } from '../../models/contract.model';
 import { ContractVersionModel } from '../../models/contractVersion.model';
-import { RiskCitationModel } from '../../models/riskCitation.model';
 import { RiskFindingModel } from '../../models/riskFinding.model';
 import { createRedactor, placeholderInstruction, Redactor } from '../ai/redaction.service';
 import { loadChunkSnapshots } from '../analysis/risk.service';
@@ -536,9 +535,7 @@ export async function runPlaybookReview(
   await setContractStatus(contractId, orgId, 'processing');
 
   try {
-    const clauseDocs = await ClauseModel.find({ contractVersionId: version._id, reviewId })
-      .sort({ index: 1 })
-      .populate<{ clauseTypeId: { code: ClauseCategory } }>('clauseTypeId');
+    const clauseDocs = await ClauseModel.find({ contractVersionId: version._id, reviewId }).sort({ index: 1 });
     if (clauseDocs.length === 0) throw AppError.badRequest('Hợp đồng không có điều khoản để rà soát.');
     const clauses: LoadedClause[] = clauseDocs.map((clause) => ({
       id: clause._id,
@@ -546,7 +543,7 @@ export async function runPlaybookReview(
       title: clause.title,
       text: clause.text,
       startOffset: clause.startOffset,
-      clauseTypes: [clause.clauseTypeId.code],
+      clauseTypes: [clause.clauseType as ClauseCategory],
     }));
     const clauseByIndex = new Map(clauses.map((clause) => [clause.index, clause]));
     const focus = analysisFocus ?? version.analysisFocus ?? undefined;
@@ -568,8 +565,6 @@ export async function runPlaybookReview(
       const check = contractPlaybook?.checks.find((c) => c.code === result.code);
       return check?.test.kind === 'clause_present' ? check.test.clauseType : undefined;
     };
-    const taxonomy = await getTaxonomyByCodes(reported.flatMap((result) => expectedTypeOf(result) ?? []));
-    const taxonomyByCode = new Map(taxonomy.map((entry) => [entry.code as string, entry]));
     const problemOf = (result: CheckResult) => describeProblem(result, Boolean(expectedTypeOf(result)));
 
     signal?.throwIfAborted();
@@ -641,7 +636,7 @@ export async function runPlaybookReview(
           reviewId,
           orgId,
           clauseId: clauseIdOf(result.clauseIndex),
-          expectedClauseTypeId: expectedType ? (taxonomyByCode.get(expectedType)?._id ?? null) : null,
+          expectedClauseType: expectedType ?? null,
           findingType: expectedType ? 'missing_clause' : 'clause_risk',
           checkCode: result.code,
           checkGroup: result.group,
@@ -743,17 +738,20 @@ export async function runPlaybookReview(
 
     const oldFindingIds = await RiskFindingModel.find({ contractVersionId: version._id, reviewId }).distinct('_id');
     const snapshots = await loadChunkSnapshots(pending.flatMap((item) => item.chunkIds));
-    const inserted = pending.length ? await RiskFindingModel.insertMany(pending.map((item) => item.doc)) : [];
-    const citations = inserted.flatMap((finding, i) =>
-      pending[i].chunkIds.map((chunkId) => ({
-        riskFindingId: finding._id,
+    const citationsOf = (item: (typeof pending)[number]) =>
+      item.chunkIds.map((chunkId) => ({
         legalKnowledgeChunkId: chunkId,
-        relevanceScore: pending[i].scores.get(chunkId) ?? 1,
+        relevanceScore: item.scores.get(chunkId) ?? 1,
         ...snapshots.get(chunkId),
-      })),
-    );
-    if (citations.length) await RiskCitationModel.insertMany(citations);
-    await RiskCitationModel.deleteMany({ riskFindingId: { $in: oldFindingIds } });
+      }));
+    if (pending.length) {
+      await RiskFindingModel.insertMany(
+        pending.map((item) => {
+          const citations = citationsOf(item);
+          return citations.length ? { ...item.doc, citations } : item.doc;
+        }),
+      );
+    }
     await RiskFindingModel.deleteMany({ _id: { $in: oldFindingIds } });
 
     const issueCounts = countIssues(pending.map((item) => item.doc as IssueCountInput));
@@ -764,7 +762,7 @@ export async function runPlaybookReview(
       narrative,
     );
     const documentCheckCount = Object.keys(DOCUMENT_CHECKS).length;
-    const uncoveredTaxonomy = await getTaxonomyByCodes(evaluation.coverage.clauseTypesWithoutPlaybook);
+    const uncoveredTaxonomy = getTaxonomyByCodes(evaluation.coverage.clauseTypesWithoutPlaybook);
     const checkCoverage = {
       playbookVersion: registry.version,
       playbookReleaseId: registry.releaseId,

@@ -27,7 +27,7 @@ export function ManagementDashboardShell({ name, children }: { name: string; chi
       workspaceName="LawScan"
       workspaceLabel="Không gian quản lý hệ thống"
       name={name}
-      roleLabel="Quản lý hệ thống"
+      roleLabel="Quản trị viên"
     >
       {children}
     </DashboardShell>

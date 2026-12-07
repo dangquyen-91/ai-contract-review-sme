@@ -5,15 +5,19 @@ import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
+import { UserRoundPlus } from "lucide-react";
 import { MemberTable } from "@/components/members/member-table";
 import { RemoveMemberDialog } from "@/components/members/remove-member-dialog";
 import { InvitationTable } from "@/components/invitations/invitation-table";
 import { InvitationFormDialog } from "@/components/invitations/invitation-form-dialog";
 import { Icon } from "@/components/ui/icon";
 import { MemberCapacityDialog } from "@/components/members/member-capacity-dialog";
+import { InternalMemberDialog } from "@/components/members/internal-member-dialog";
+import { ResetMemberPasswordDialog } from "@/components/members/reset-member-password-dialog";
+import { useCreateInternalMemberMutation, useResetMemberPasswordMutation } from "@/hooks/organizations/use-invitations";
 import { useCreateInvitationMutation, useMemberSubscription, useOrganizationInvitations, useOrganizationMembers, useRemoveMemberMutation, useRevokeInvitationMutation } from "@/hooks/organizations/use-invitations";
 import { isApiClientError } from "@/lib/api/client";
-import type { OrganizationMember } from "@/types/invitations";
+import type { InternalMemberCredentials, OrganizationMember } from "@/types/invitations";
 
 const errorMessage = (error: unknown) => isApiClientError(error) ? error.message : "Không thể xử lý yêu cầu. Vui lòng thử lại.";
 
@@ -31,7 +35,15 @@ export function MembersWorkspace({ orgId, organizationName }: { orgId: string; o
   const [email, setEmail] = useState("");
   const submitting = createInvitation.isPending;
   const revoking = revokeInvitation.isPending ? revokeInvitation.variables ?? null : null;
-  const actionLocks = useRef({ send: false, revoke: false, remove: false });
+  const actionLocks = useRef({ send: false, revoke: false, remove: false, internal: false, reset: false });
+  const createInternal = useCreateInternalMemberMutation(orgId);
+  const resetPassword = useResetMemberPasswordMutation(orgId);
+  const [showInternal, setShowInternal] = useState(false);
+  const [internalError, setInternalError] = useState<string>();
+  const [createdCredentials, setCreatedCredentials] = useState<InternalMemberCredentials | null>(null);
+  const [memberToReset, setMemberToReset] = useState<OrganizationMember | null>(null);
+  const [resetError, setResetError] = useState<string>();
+  const [resetCredentials, setResetCredentials] = useState<InternalMemberCredentials | null>(null);
 
   const members = useOrganizationMembers(orgId, page);
   const invitations = useOrganizationInvitations(orgId, page);
@@ -91,6 +103,61 @@ export function MembersWorkspace({ orgId, organizationName }: { orgId: string; o
     finally { actionLocks.current.revoke = false; }
   }
 
+  function openInternal() {
+    if (isFull) { setShowCapacity(true); return; }
+    setInternalError(undefined);
+    setCreatedCredentials(null);
+    setShowInternal(true);
+  }
+
+  function closeInternal() {
+    if (createInternal.isPending) return;
+    setShowInternal(false);
+    // Drop the temporary password from memory as soon as the dialog closes.
+    setCreatedCredentials(null);
+  }
+
+  async function submitInternal(input: { name: string; username: string }) {
+    if (createInternal.isPending || actionLocks.current.internal) return;
+    actionLocks.current.internal = true;
+    setInternalError(undefined);
+    try {
+      const result = await createInternal.mutateAsync(input);
+      setCreatedCredentials({ name: result.member.name, loginEmail: result.loginEmail, temporaryPassword: result.temporaryPassword });
+      setTab("members");
+      setPage(1);
+    } catch (error) {
+      if (isApiClientError(error) && error.serverCode === "MEMBER_LIMIT_REACHED") {
+        setShowInternal(false);
+        setShowCapacity(true);
+      } else setInternalError(errorMessage(error));
+    } finally { actionLocks.current.internal = false; }
+  }
+
+  function requestReset(member: OrganizationMember) {
+    if (!member.managed || resetPassword.isPending) return;
+    setResetError(undefined);
+    setResetCredentials(null);
+    setMemberToReset(member);
+  }
+
+  function closeReset() {
+    if (resetPassword.isPending) return;
+    setMemberToReset(null);
+    setResetCredentials(null);
+  }
+
+  async function confirmReset() {
+    if (!memberToReset || resetPassword.isPending || actionLocks.current.reset) return;
+    actionLocks.current.reset = true;
+    setResetError(undefined);
+    try {
+      const result = await resetPassword.mutateAsync(memberToReset.id);
+      setResetCredentials({ name: memberToReset.name, loginEmail: result.loginEmail, temporaryPassword: result.temporaryPassword });
+    } catch (error) { setResetError(errorMessage(error)); }
+    finally { actionLocks.current.reset = false; }
+  }
+
   function requestRemoval(member: OrganizationMember) {
     if (member.role === "owner" || removeMember.isPending || actionLocks.current.remove) return;
     setRemoveError(undefined);
@@ -121,7 +188,10 @@ export function MembersWorkspace({ orgId, organizationName }: { orgId: string; o
     <section className="flex flex-wrap items-end justify-between gap-5">
       <div><p className="mb-2 text-[12px] font-bold uppercase tracking-[.1em] text-[#2864dc]">Quản lý tổ chức</p><h1 className="m-0 text-[clamp(28px,3vw,40px)] font-bold tracking-[-.04em]">Thành viên & lời mời</h1><p className="mt-2 max-w-[670px] text-[14px] leading-6 text-[#6b778c]">Quản lý quyền truy cập của đội ngũ trong {organizationName}.</p></div>
       <div className="flex flex-col items-start gap-2 sm:items-end">
-        <Button variant="outline" size="default" type="button" onClick={() => isFull ? setShowCapacity(true) : setShowInvite(true)} ><Icon name="mail" className="h-4 w-4" />Mời thành viên</Button>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" size="default" type="button" onClick={openInternal}><UserRoundPlus className="h-4 w-4" aria-hidden="true" />Tạo tài khoản nội bộ</Button>
+          <Button variant="outline" size="default" type="button" onClick={() => isFull ? setShowCapacity(true) : setShowInvite(true)} ><Icon name="mail" className="h-4 w-4" />Mời qua email</Button>
+        </div>
         {quota && <span className={`text-[12px] ${isFull ? "font-semibold text-[#91621c]" : "text-[#6b778c]"}`}>{usedSeats}/{quota.limit} chỗ đã sử dụng · {planName}</span>}
       </div>
     </section>
@@ -142,11 +212,13 @@ export function MembersWorkspace({ orgId, organizationName }: { orgId: string; o
         </div>
         <label className="mb-3 flex min-h-10 items-center gap-2 rounded-lg border border-[#dde5ef] bg-[#fbfcfe] px-3 text-[#8b99aa]"><Icon name="search" className="h-4 w-4" /><span className="sr-only">Tìm theo tên hoặc email</span><input className="w-[min(220px,44vw)] bg-transparent text-[13px] text-[#14213d] outline-none" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Tìm trên trang này..." /></label>
       </div>
-      {current.isLoading ? <div className="p-12 text-center text-[14px] text-[#6b778c]" aria-busy="true">Đang tải dữ liệu...</div> : current.error ? <div className="p-9 text-center"><p className="text-[14px] text-[#a23a4d]">{errorMessage(current.error)}</p><Button variant="outline" size="sm"  type="button" onClick={() => current.refetch()}>Thử lại</Button></div> : !filtered?.length ? <div className="px-6 py-16 text-center"><span className="mx-auto grid h-12 w-12 place-items-center rounded-xl bg-[#edf3ff] text-[#2864dc]"><Icon name={tab === "members" ? "team" : "mail"} className="h-6 w-6" /></span><h2 className="mb-0 mt-4 text-[17px]">{search ? "Không tìm thấy kết quả" : tab === "members" ? "Chưa có thành viên" : "Chưa có lời mời"}</h2><p className="mt-2 text-[13px] text-[#718096]">{search ? "Thử từ khóa khác hoặc xóa bộ lọc." : tab === "members" ? "Thành viên được mời sẽ hiển thị tại đây sau khi chấp nhận." : "Mời đồng đội tham gia tổ chức để bắt đầu cộng tác."}</p></div> : tab === "members" ? <MemberTable members={(members.data?.items ?? []).filter((item) => filtered.includes(item))} removing={removeMember.isPending ? removeMember.variables ?? null : null} onRemove={requestRemoval} /> : <InvitationTable invitations={(invitations.data?.items ?? []).filter((item) => filtered.includes(item))} revoking={revoking} onRevoke={revoke} />}
+      {current.isLoading ? <div className="p-12 text-center text-[14px] text-[#6b778c]" aria-busy="true">Đang tải dữ liệu...</div> : current.error ? <div className="p-9 text-center"><p className="text-[14px] text-[#a23a4d]">{errorMessage(current.error)}</p><Button variant="outline" size="sm"  type="button" onClick={() => current.refetch()}>Thử lại</Button></div> : !filtered?.length ? <div className="px-6 py-16 text-center"><span className="mx-auto grid h-12 w-12 place-items-center rounded-xl bg-[#edf3ff] text-[#2864dc]"><Icon name={tab === "members" ? "team" : "mail"} className="h-6 w-6" /></span><h2 className="mb-0 mt-4 text-[17px]">{search ? "Không tìm thấy kết quả" : tab === "members" ? "Chưa có thành viên" : "Chưa có lời mời"}</h2><p className="mt-2 text-[13px] text-[#718096]">{search ? "Thử từ khóa khác hoặc xóa bộ lọc." : tab === "members" ? "Thành viên được mời sẽ hiển thị tại đây sau khi chấp nhận." : "Mời đồng đội tham gia tổ chức để bắt đầu cộng tác."}</p></div> : tab === "members" ? <MemberTable members={(members.data?.items ?? []).filter((item) => filtered.includes(item))} removing={removeMember.isPending ? removeMember.variables ?? null : null} onRemove={requestRemoval} onResetPassword={requestReset} /> : <InvitationTable invitations={(invitations.data?.items ?? []).filter((item) => filtered.includes(item))} revoking={revoking} onRevoke={revoke} />}
       {current.data && current.data.pages > 1 && <div className="flex items-center justify-between border-t border-[#e9edf3] px-6 py-4 text-[13px] text-[#738198]"><span>Trang {page} / {current.data.pages}</span><div className="flex gap-2"><Button variant="outline" size="sm" type="button"  disabled={page <= 1} onClick={() => setPage(page - 1)}>Trước</Button><Button variant="outline" size="sm" type="button"  disabled={page >= current.data.pages} onClick={() => setPage(page + 1)}>Sau</Button></div></div>}
     </section>
 
     {showInvite && <InvitationFormDialog organizationName={organizationName} email={email} submitting={submitting} onEmailChange={setEmail} onSubmit={sendInvitation} onClose={() => setShowInvite(false)} />}
+    {showInternal && <InternalMemberDialog organizationName={organizationName} accountDomain={members.data?.accountDomain} submitting={createInternal.isPending} error={internalError} credentials={createdCredentials} onSubmit={submitInternal} onClose={closeInternal} />}
+    {memberToReset && <ResetMemberPasswordDialog member={memberToReset} busy={resetPassword.isPending} error={resetError} credentials={resetCredentials} onConfirm={confirmReset} onClose={closeReset} />}
     {memberToRemove && <RemoveMemberDialog member={memberToRemove} organizationName={organizationName} busy={removeMember.isPending} error={removeError} onConfirm={confirmRemoval} onClose={closeRemoval} />}
   </div>;
 }

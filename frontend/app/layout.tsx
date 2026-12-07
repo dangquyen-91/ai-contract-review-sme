@@ -33,7 +33,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html
       lang="vi"
       suppressHydrationWarning
-      className={`${geistSans.variable} ${geistMono.variable} ${lora.variable} h-full antialiased [--background:#ffffff] [--foreground:#171717] dark:[--background:#0a0a0a] dark:[--foreground:#ededed]`}
+      className={`${geistSans.variable} ${geistMono.variable} ${lora.variable} h-full antialiased [--background:#ffffff] [--foreground:#171717]`}
     >
       <body suppressHydrationWarning className="min-h-full flex flex-col bg-background font-sans text-foreground">
         <NuqsAdapter>

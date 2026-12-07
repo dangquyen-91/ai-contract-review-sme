@@ -10,11 +10,11 @@ const article = (number: number, title: string, lines: string[]): TemplateSectio
 });
 
 // Keep the opening's indexes stable for the existing seller/buyer field mapping.
-export const SALES_CURRENT_OPENING = SALES_REFERENCE_OPENING.map((line, index) =>
-  index === 8
-    ? 'Căn cứ Luật Chất lượng sản phẩm, hàng hóa số 05/2007/QH12 đã được sửa đổi, bổ sung, bao gồm Luật số 78/2025/QH15 có hiệu lực từ ngày 01/01/2026;'
-    : line,
-);
+export const SALES_CURRENT_OPENING = SALES_REFERENCE_OPENING;
+
+// Opening lines that cite laws missing from the legal knowledge base. They keep their
+// index for formatting and are left out of the rendered contract.
+export const SALES_OPENING_OMITTED_LINES: ReadonlySet<number> = new Set([8, 9]);
 
 export const SALES_CURRENT_SECTIONS: TemplateSection[] = [
   article(1, 'ĐỐI TƯỢNG VÀ CHẤT LƯỢNG HÀNG HÓA', [

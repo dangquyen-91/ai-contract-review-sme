@@ -9,7 +9,7 @@ import { verificationClauseLabel } from "@/lib/review/verification-display";
 import type { VerificationFindingForm } from "@/schemas/verification-finding.schema";
 import type { ExpertWorkspace } from "@/types/verification-workspace";
 
-const field = "w-full rounded-lg border border-[#d7ddd4] bg-white px-3 py-2.5 text-sm leading-6 text-[#292c28] outline-none transition-shadow placeholder:text-[#93988f] focus-visible:border-[#315eac] focus-visible:ring-2 focus-visible:ring-[#315eac]/15 disabled:cursor-wait disabled:opacity-60 aria-invalid:border-rose-500 [color-scheme:light]";
+const field = "w-full rounded-lg border border-input bg-card px-3 py-2.5 text-sm leading-6 text-foreground outline-none transition-shadow placeholder:text-muted-foreground/70 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 disabled:cursor-wait disabled:opacity-60 aria-invalid:border-rose-500 [color-scheme:light]";
 
 type Form = UseFormReturn<VerificationFindingForm>;
 type TextFieldName = "problem" | "consequences" | "recommendations" | "reason";
@@ -26,9 +26,9 @@ function EditorTextField({ form, name, label, placeholder, rows = 3, required = 
   const error = form.formState.errors[name];
   return (
     <div className="min-w-0 space-y-1.5">
-      <label htmlFor={id} className="text-sm font-medium text-[#292c28]">
+      <label htmlFor={id} className="text-sm font-medium text-foreground">
         {label}{required && <span className="ml-1 text-rose-600" aria-hidden="true">*</span>}
-        {!required && <span className="ml-2 text-xs font-normal text-[#73766f]">Không bắt buộc</span>}
+        {!required && <span className="ml-2 text-xs font-normal text-muted-foreground">Không bắt buộc</span>}
       </label>
       <textarea
         {...form.register(name)}
@@ -59,13 +59,13 @@ export function FindingEditorFields({ form, clauses, editing, busy }: {
   return (
     <fieldset disabled={busy} className="m-0 min-w-0 space-y-5 border-0 p-0">
       <section className="space-y-4" aria-labelledby={`${id}-context`}>
-        <h3 id={`${id}-context`} className="m-0 flex items-center gap-2 text-sm font-semibold text-[#292c28]">
-          <FileText aria-hidden="true" className="size-4 text-[#73766f]" />Thông tin vấn đề
+        <h3 id={`${id}-context`} className="m-0 flex items-center gap-2 text-sm font-semibold text-foreground">
+          <FileText aria-hidden="true" className="size-4 text-muted-foreground" />Thông tin vấn đề
         </h3>
         <div className="space-y-1.5">
           <div className="flex items-center justify-between gap-3">
             <label htmlFor={`${id}-title`} className="text-sm font-medium">Tiêu đề <span aria-hidden="true" className="text-rose-600">*</span></label>
-            <span className="text-xs tabular-nums text-[#73766f]">{title?.length ?? 0}/300</span>
+            <span className="text-xs tabular-nums text-muted-foreground">{title?.length ?? 0}/300</span>
           </div>
           <Input
             {...form.register("title")}
@@ -104,7 +104,7 @@ export function FindingEditorFields({ form, clauses, editing, busy }: {
                   </option>
                 ))}
               </select>
-              <p id={`${id}-clause-hint`} className="m-0 text-xs leading-5 text-[#73766f]">
+              <p id={`${id}-clause-hint`} className="m-0 text-xs leading-5 text-muted-foreground">
                 Danh sách được lấy từ các phần đã tách trong hợp đồng này.
               </p>
               {errors.clauseIndex && <p id={`${id}-clause-error`} role="alert" className="m-0 text-xs text-rose-700">{errors.clauseIndex.message}</p>}
@@ -112,12 +112,12 @@ export function FindingEditorFields({ form, clauses, editing, busy }: {
           )}
         </div>
       </section>
-      <section className="space-y-4 border-t border-[#e4e6df] pt-5" aria-labelledby={`${id}-analysis`}>
+      <section className="space-y-4 border-t border-border pt-5" aria-labelledby={`${id}-analysis`}>
         <div className="flex flex-wrap items-center justify-between gap-1.5">
-          <h3 id={`${id}-analysis`} className="m-0 flex items-center gap-2 text-sm font-semibold text-[#292c28]">
-            <MessageSquareText aria-hidden="true" className="size-4 text-[#73766f]" />Phân tích và đề xuất
+          <h3 id={`${id}-analysis`} className="m-0 flex items-center gap-2 text-sm font-semibold text-foreground">
+            <MessageSquareText aria-hidden="true" className="size-4 text-muted-foreground" />Phân tích và đề xuất
           </h3>
-          <p className="m-0 text-xs text-[#73766f]">Mỗi ý trên một dòng</p>
+          <p className="m-0 text-xs text-muted-foreground">Mỗi ý trên một dòng</p>
         </div>
         <EditorTextField form={form} name="problem" label="Nội dung vấn đề" placeholder="Mô tả nội dung chưa rõ, còn thiếu hoặc cần điều chỉnh trong hợp đồng…" required />
         <div className="grid min-w-0 gap-4 sm:grid-cols-2">

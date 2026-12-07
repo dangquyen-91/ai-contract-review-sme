@@ -16,10 +16,17 @@ const userSchema = new Schema(
     isActive: { type: Boolean, default: true },
     deletedAt: { type: Date, default: null },
     hasCompletedOnboarding: { type: Boolean, default: false },
+    // Chosen once at sign-up: a personal account never creates an organization, and an
+    // organization account finishes onboarding only by creating one.
+    accountType: { type: String, enum: ['personal', 'organization'], default: null },
     permissionsVersion: { type: Number, default: 0 },
     authVersion: { type: Number, default: 0 },
     emailVerifiedAt: { type: Date, default: null },
     googleSubject: { type: String, unique: true, sparse: true, select: false },
+    // Internal accounts: created by this organization's Owner, who also resets their password.
+    managedByOrgId: { type: Schema.Types.ObjectId, ref: 'Organization', default: null, index: true },
+    // Set for temporary passwords; every API except changing the password is refused until then.
+    mustChangePassword: { type: Boolean, default: false },
   },
   { timestamps: true },
 );

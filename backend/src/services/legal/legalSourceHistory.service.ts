@@ -1,7 +1,7 @@
 import { ClientSession, Types } from 'mongoose';
 import { logger } from '../../config/logger';
-import { LEGAL_SOURCE_EVENT_ACTIONS, LegalSourceEventModel } from '../../models/legalSourceEvent.model';
-import { LegalSourceModel } from '../../models/legalSource.model';
+import { AuditAction, AuditEventModel } from '../../models/auditEvent.model';
+import { LEGAL_SOURCE_EVENT_ACTIONS, LegalSourceModel } from '../../models/legalSource.model';
 import { UserModel } from '../../models/user.model';
 import { AppError } from '../../errors/AppError';
 
@@ -19,23 +19,43 @@ export interface LegalSourceEventInput {
   details?: Record<string, unknown>;
 }
 
-const eventDocument = ({ source, action, actor, details }: LegalSourceEventInput) => ({
-  legalSourceId: source._id,
-  code: source.code,
-  title: source.title,
-  action,
-  actorId: actor.id,
-  actorRole: actor.role,
-  details,
-});
+const LEGAL_SOURCE_TARGET = 'legal_source';
+
+const AUDIT_ACTION_OF: Record<LegalSourceEventAction, AuditAction> = {
+  created: 'legal_source.create',
+  part_appended: 'legal_source.part_append',
+  updated: 'legal_source.update',
+  status_changed: 'legal_source.status_change',
+  ingestion_resumed: 'legal_source.ingestion_resume',
+  reparsed: 'legal_source.reparse',
+  content_replaced: 'legal_source.replace',
+  deleted: 'legal_source.delete',
+};
+
+const EVENT_ACTION_OF = new Map(
+  Object.entries(AUDIT_ACTION_OF).map(([event, audit]) => [audit as string, event as LegalSourceEventAction]),
+);
+
+const isFieldDiff = (action: LegalSourceEventAction) => action === 'updated' || action === 'status_changed';
+
+function eventDocument({ source, action, actor, details }: LegalSourceEventInput) {
+  const changes = isFieldDiff(action) ? (details?.changes as Record<string, unknown> | undefined) : details;
+  return {
+    action: AUDIT_ACTION_OF[action],
+    actorId: actor.id,
+    actorRole: actor.role,
+    target: { type: LEGAL_SOURCE_TARGET, id: String(source._id), code: source.code, label: source.title },
+    ...(changes && Object.keys(changes).length ? { changes } : {}),
+  };
+}
 
 export async function recordLegalSourceEvent(input: LegalSourceEventInput, session?: ClientSession) {
   if (session) {
-    await LegalSourceEventModel.create([eventDocument(input)], { session });
+    await AuditEventModel.create([eventDocument(input)], { session });
     return;
   }
   try {
-    await LegalSourceEventModel.create(eventDocument(input));
+    await AuditEventModel.create(eventDocument(input));
   } catch (err) {
     logger.error('Failed to record a legal source history event', {
       legalSourceId: String(input.source._id),
@@ -86,29 +106,34 @@ export async function actorsById(ids: unknown[]) {
 }
 
 export async function listLegalSourceHistory(legalSourceId: string, { page, limit, action }: LegalSourceHistoryQuery) {
-  const filter = { legalSourceId: new Types.ObjectId(legalSourceId), ...(action ? { action } : {}) };
+  const target = { 'target.type': LEGAL_SOURCE_TARGET, 'target.id': legalSourceId };
+  const filter = { ...target, action: action ? AUDIT_ACTION_OF[action] : { $in: Object.values(AUDIT_ACTION_OF) } };
   const [events, total, exists] = await Promise.all([
-    LegalSourceEventModel.find(filter)
+    AuditEventModel.find(filter)
       .sort({ createdAt: -1, _id: -1 })
       .skip((page - 1) * limit)
       .limit(limit)
       .lean(),
-    LegalSourceEventModel.countDocuments(filter),
-    LegalSourceEventModel.exists({ legalSourceId: filter.legalSourceId }),
+    AuditEventModel.countDocuments(filter),
+    AuditEventModel.exists(target),
   ]);
-  if (!exists && !(await LegalSourceModel.exists({ _id: filter.legalSourceId }))) {
+  if (!exists && !(await LegalSourceModel.exists({ _id: new Types.ObjectId(legalSourceId) }))) {
     throw AppError.notFound('Không tìm thấy văn bản pháp luật.');
   }
   const actors = await actorsById(events.map((event) => event.actorId));
-  const items = events.map((event) => ({
-    _id: String(event._id),
-    action: event.action,
-    code: event.code,
-    title: event.title,
-    actor: actors.get(String(event.actorId)) ?? { id: String(event.actorId), name: null, email: null },
-    actorRole: event.actorRole,
-    details: event.details ?? {},
-    createdAt: event.createdAt,
-  }));
+  const items = events.map((event) => {
+    const eventAction = EVENT_ACTION_OF.get(event.action) as LegalSourceEventAction;
+    const changes = (event.changes ?? undefined) as Record<string, unknown> | undefined;
+    return {
+      _id: String(event._id),
+      action: eventAction,
+      code: event.target?.code ?? null,
+      title: event.target?.label ?? null,
+      actor: actors.get(String(event.actorId)) ?? { id: String(event.actorId), name: null, email: null },
+      actorRole: event.actorRole,
+      details: isFieldDiff(eventAction) ? { changes: changes ?? {} } : (changes ?? {}),
+      createdAt: event.createdAt,
+    };
+  });
   return { items, total };
 }

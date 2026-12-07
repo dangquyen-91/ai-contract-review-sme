@@ -56,8 +56,8 @@ export function RecentContractList({
 }) {
   const invite = onUpload && contracts.length < 5;
   return (
-    <section aria-labelledby="recent-contracts-heading" className={`flex flex-col overflow-hidden rounded-[14px] border border-[#e4e8ef] bg-white shadow-[0_22px_50px_-48px_rgb(23_45_78_/_0.7)] ${className}`}>
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e4e8ef] px-5 py-4">
+    <section aria-labelledby="recent-contracts-heading" className={`flex flex-col overflow-hidden rounded-xl border border-border bg-card ${className}`}>
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
         <div>
           <h2 id="recent-contracts-heading" className="m-0 text-ui-card font-semibold">Hợp đồng gần đây</h2>
           <p className="mb-0 mt-1 text-ui-meta text-muted-foreground">Mở để xem kết quả, hỏi đáp hoặc tải phiên bản mới.</p>

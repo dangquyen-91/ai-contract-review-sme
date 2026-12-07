@@ -19,6 +19,21 @@ export type DashboardInsights = {
     partial: boolean;
   };
   metrics: Record<string, number | null>;
-  distribution: { key: string; label?: string; value: number }[];
+  distribution: InsightSlice[];
   trend: { date: string; [key: string]: string | number | null }[];
+  /**
+   * Extra role-specific breakdowns. Manager: `ingestion`, `payments`, `contractTypes`,
+   * `plans`, `reviewHours`, `topOrganizations`, `topReviewers`, `topPayers`.
+   */
+  breakdowns?: Record<string, InsightSlice[]>;
+};
+export type InsightSlice = {
+  key: string;
+  label?: string;
+  /** Secondary text, e.g. a user's email in a ranking. */
+  detail?: string;
+  value: number;
+  count?: number;
+  /** VND received, when `value` counts orders (plans). */
+  amount?: number;
 };

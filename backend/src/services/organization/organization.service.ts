@@ -3,7 +3,6 @@ import mongoose from 'mongoose';
 import { OrganizationInvitationModel } from '../../models/organizationInvitation.model';
 import { ContractModel } from '../../models/contract.model';
 import { OrganizationModel } from '../../models/organization.model';
-import { IndustryModel } from '../../models/industry.model';
 import { UserModel } from '../../models/user.model';
 import { MembershipModel } from '../../models/membership.model';
 import { countMembers } from '../identity/account.service';
@@ -19,20 +18,21 @@ function ensureOrganizationAccess(organizationId: string, userOrganizationId: st
 }
 
 export async function createOrganization(userId: string, input: CreateOrganizationInput) {
-  if (input.industry && !(await IndustryModel.exists({ code: input.industry }))) {
-    throw AppError.badRequest('Ngành kinh doanh không hợp lệ. Vui lòng chọn lại.');
-  }
   try {
     return await mongoose.connection.transaction(async (session) => {
-      const user = await UserModel.findOneAndUpdate(
-        { _id: userId, isActive: true, platformRole: null },
-        { $set: { hasCompletedOnboarding: true }, $inc: { permissionsVersion: 1 } },
-        { new: true, session },
-      );
+      const user = await UserModel.findOne({ _id: userId, isActive: true, platformRole: null }).session(session);
       if (!user) throw AppError.notFound('Không tìm thấy tài khoản.');
       if (await MembershipModel.exists({ userId }).session(session)) {
         throw AppError.conflict('Tài khoản đã thuộc một tổ chức.');
       }
+      // The account type is chosen at sign-up: a personal account stays personal.
+      if (user.hasCompletedOnboarding && user.accountType !== 'organization') {
+        throw AppError.forbidden('Tài khoản cá nhân không thể tạo tổ chức. Vui lòng đăng ký tài khoản tổ chức.');
+      }
+      user.hasCompletedOnboarding = true;
+      user.accountType = 'organization';
+      user.permissionsVersion = (user.permissionsVersion ?? 0) + 1;
+      await user.save({ session });
       const [organization] = await OrganizationModel.create([input], { session });
       await MembershipModel.create([{ userId, orgId: organization._id, role: 'owner' }], { session });
       await grantBusinessTrial(organization._id, user._id, session);
@@ -77,9 +77,6 @@ export async function updateOrganization(
 ) {
   ensureOrganizationAccess(organizationId, userOrganizationId);
 
-  if (input.industry && !(await IndustryModel.exists({ code: input.industry }))) {
-    throw AppError.badRequest('Ngành kinh doanh không hợp lệ. Vui lòng chọn lại.');
-  }
   const organization = await OrganizationModel.findByIdAndUpdate(
     organizationId,
     { $set: input },

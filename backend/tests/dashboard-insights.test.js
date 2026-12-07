@@ -24,7 +24,7 @@ const { OrganizationModel } = require('../dist/models/organization.model');
 const { UserModel } = require('../dist/models/user.model');
 const { MembershipModel } = require('../dist/models/membership.model');
 const { PaymentModel } = require('../dist/models/payment.model');
-const { UsageRunModel } = require('../dist/models/subscription.model');
+const { PlanModel, UsageRunModel } = require('../dist/models/subscription.model');
 const id = () => new mongoose.Types.ObjectId();
 const now = new Date('2026-11-15T05:00:00Z');
 const inside = new Date('2026-11-10T02:00:00Z');
@@ -87,7 +87,7 @@ test('staff sees the organization, personal workspace sees only the actor, and p
   expect(staff.period.startDate).toBe('2026-11-01');
   expect(staff.period.toExclusive).toBe(now.toISOString());
   const personal = await getDashboardInsights(
-    { sub: String(user), role: 'user', workspace: 'personal' },
+    { sub: String(user), role: 'user' },
     query,
     now,
   );
@@ -250,6 +250,9 @@ test('manager reports stored legal status and sources whose latest update is in 
   });
   expect(result.trend.reduce((sum, row) => sum + row.updated, 0)).toBe(2);
   expect(result.metrics.receivedAmount).toBeUndefined();
+  expect(Object.fromEntries(result.breakdowns.ingestion.map((row) => [row.key, row.value]))).toEqual({
+    completed: 1, queued: 0, running: 0, paused: 1, failed: 1, none: 0,
+  });
 });
 
 test('manager sees receipts paid in the period and orders still waiting for activation', async () => {
@@ -269,8 +272,89 @@ test('manager sees receipts paid in the period and orders still waiting for acti
   ].map(row));
   const result = await getDashboardInsights({ sub: String(id()), role: 'manager' }, query, now);
   expect(result.metrics).toMatchObject({ paidAmount: 598000, paidOrders: 2, unfulfilled: 1 });
+  expect(result.trend.reduce((sum, row) => sum + row.paidAmount, 0)).toBe(598000);
+  expect(result.trend.reduce((sum, row) => sum + row.paidOrders, 0)).toBe(2);
+  expect(result.breakdowns.payments).toEqual([
+    { key: 'subscription', value: 598000, count: 2 },
+    { key: 'top_up', value: 0, count: 0 },
+    { key: 'contract_review', value: 0, count: 0 },
+  ]);
   const admin = await getDashboardInsights({ sub: String(id()), role: 'administrator' }, query, now);
   expect(admin.metrics).toMatchObject({ receivedAmount: 598000, paidOrders: 2, unfulfilled: 1, stuck: 0 });
+});
+
+test('manager ranks contract types, plans, review hours, paying organizations, reviewers and payers', async () => {
+  const org = id(), small = id(), alice = id(), bob = id(), carol = id();
+  await OrganizationModel.collection.insertMany([
+    { _id: org, name: 'Công ty A' },
+    { _id: small, name: 'Công ty B' },
+  ]);
+  await UserModel.collection.insertMany([
+    { _id: alice, name: 'Alice', email: 'alice@example.com' },
+    { _id: bob, name: 'Bob', email: 'bob@example.com' },
+    { _id: carol, name: 'Carol', email: 'carol@example.com' },
+  ]);
+  await PlanModel.collection.insertMany([
+    { code: 'business_starter', name: 'Doanh nghiệp Khởi đầu' },
+    { code: 'business_pro', name: 'Doanh nghiệp Pro' },
+  ]);
+  const lease = id(), service = id(), unknown = id();
+  await ContractModel.collection.insertMany([
+    { _id: lease, orgId: org, type: 'lease', createdAt: inside },
+    { _id: service, orgId: org, type: 'service', createdAt: inside },
+    { _id: unknown, orgId: org, createdAt: inside },
+  ]);
+  // 09:00 and 14:00 in Vietnam (UTC+7).
+  const nine = new Date('2026-11-10T02:00:00Z');
+  const two = new Date('2026-11-10T07:30:00Z');
+  await ReviewModel.collection.insertMany([
+    { contractId: lease, orgId: org, requestedBy: alice, status: 'completed', createdAt: nine, finishedAt: nine },
+    { contractId: lease, orgId: org, requestedBy: alice, status: 'completed', createdAt: nine, finishedAt: nine },
+    { contractId: service, orgId: org, requestedBy: bob, status: 'completed', createdAt: two, finishedAt: two },
+    { contractId: unknown, orgId: org, requestedBy: bob, status: 'failed', createdAt: two, finishedAt: two },
+    // Finished before the period: neither a review nor a request of this period.
+    { contractId: service, orgId: org, requestedBy: carol, status: 'completed', createdAt: new Date(start - 1), finishedAt: new Date(start - 1) },
+  ]);
+  const order = (fields, index) => ({
+    orderCode: 9400000000000 + index, idempotencyKey: `rank-${index}`, action: 'purchase', currency: 'VND',
+    isOpen: false, expiresAt: inside, createdAt: inside, status: 'paid', paidAt: inside, fulfilledAt: inside, ...fields,
+  });
+  await PaymentModel.collection.insertMany([
+    { orgId: org, createdBy: alice, purpose: 'subscription', planCode: 'business_pro', amount: 999000 },
+    { orgId: small, createdBy: bob, purpose: 'subscription', planCode: 'business_starter', amount: 499000 },
+    { orgId: small, createdBy: bob, purpose: 'subscription', planCode: 'business_starter', amount: 499000 },
+    { orgId: small, createdBy: bob, purpose: 'top_up', packCode: 'analysis_10', amount: 100000 },
+    // A personal account pays under its own user id: a payer, never a paying organization.
+    { orgId: carol, createdBy: carol, purpose: 'contract_review', amount: 50000 },
+    { orgId: org, createdBy: carol, purpose: 'subscription', planCode: 'business_pro', amount: 999000, status: 'pending', paidAt: null },
+  ].map(order));
+  const { breakdowns } = await getDashboardInsights({ sub: String(id()), role: 'manager' }, query, now);
+  expect(breakdowns.contractTypes).toEqual([
+    { key: 'lease', value: 2, count: 2 },
+    { key: 'service', value: 1, count: 1 },
+  ]);
+  expect(breakdowns.plans).toEqual([
+    { key: 'business_starter', label: 'Doanh nghiệp Khởi đầu', value: 2, count: 2, amount: 998000 },
+    { key: 'business_pro', label: 'Doanh nghiệp Pro', value: 1, count: 1, amount: 999000 },
+  ]);
+  expect(breakdowns.reviewHours).toHaveLength(24);
+  expect(breakdowns.reviewHours.filter((row) => row.value)).toEqual([
+    { key: '9', value: 2 },
+    { key: '14', value: 2 },
+  ]);
+  expect(breakdowns.topOrganizations).toEqual([
+    { key: String(small), label: 'Công ty B', value: 1098000, count: 3 },
+    { key: String(org), label: 'Công ty A', value: 999000, count: 1 },
+  ]);
+  expect(breakdowns.topReviewers).toEqual([
+    { key: String(alice), label: 'Alice', detail: 'alice@example.com', value: 2, count: 2 },
+    { key: String(bob), label: 'Bob', detail: 'bob@example.com', value: 1, count: 1 },
+  ]);
+  expect(breakdowns.topPayers.map((row) => [row.label, row.value, row.count])).toEqual([
+    ['Bob', 1098000, 3],
+    ['Alice', 999000, 1],
+    ['Carol', 50000, 1],
+  ]);
 });
 
 test('staff can narrow the organization report to their own work', async () => {

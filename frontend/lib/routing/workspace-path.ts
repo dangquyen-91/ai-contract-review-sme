@@ -2,7 +2,7 @@ import { routes } from "@/config/routes";
 import type { AuthUser } from "@/types/auth";
 
 export function needsOnboarding(user: AuthUser) {
-  if (user.role === "user") return false;
+  if (!["user", "owner", "staff"].includes(user.role)) return false;
   const isOrganizationMember = Boolean(user.orgId)
     && ["owner", "staff"].includes(user.role);
   return !user.hasCompletedOnboarding && !isOrganizationMember;

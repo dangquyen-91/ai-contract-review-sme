@@ -8,7 +8,6 @@ import { usePaymentReceipt } from "@/hooks/subscription/use-payments";
 import { paymentItemLabel } from "@/lib/subscription/payment-labels";
 import { formatVietnamDateTime } from "@/lib/format/date-time";
 import { formatMoney } from "@/lib/subscription/subscription-plans";
-import type { AuthUser } from "@/types/auth";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -22,9 +21,24 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 }
 
 /** The receipt of a paid order, and the VAT invoice request of an organization. */
-export function PaymentReceiptView({ user, orgId, orderCode }: { user: AuthUser; orgId: string; orderCode: number }) {
+export function PaymentReceiptView({
+  email: buyerEmail,
+  orgId,
+  orderCode,
+  embedded = false,
+}: {
+  /** Suggested address for the VAT invoice. */
+  email: string;
+  orgId: string;
+  orderCode: number;
+  /** Shown inside a dialog: no page frame and no links to other pages. */
+  embedded?: boolean;
+}) {
+  const frame = embedded
+    ? "text-[#080e2f]"
+    : "mx-auto max-w-2xl rounded-2xl border border-[#dce4ef] bg-white p-6 text-[#080e2f] sm:p-9 print:border-0 print:p-0";
   const { query, requestInvoice } = usePaymentReceipt(orgId, orderCode);
-  const [email, setEmail] = useState(user.email ?? "");
+  const [email, setEmail] = useState(buyerEmail);
   const [formError, setFormError] = useState("");
   const receipt = query.data;
 
@@ -42,33 +56,41 @@ export function PaymentReceiptView({ user, orgId, orderCode }: { user: AuthUser;
 
   if (query.isPending)
     return (
-      <section className="mx-auto max-w-2xl rounded-2xl border border-[#dce4ef] bg-white p-7">
+      <section className={embedded ? "" : "mx-auto max-w-2xl rounded-2xl border border-[#dce4ef] bg-white p-7"}>
         <p role="status" className="text-sm">Đang tải biên nhận…</p>
       </section>
     );
   if (query.error || !receipt)
     return (
-      <section role="alert" className="mx-auto max-w-2xl rounded-2xl border border-[#dce4ef] bg-white p-7">
+      <section role="alert" className={embedded ? "" : "mx-auto max-w-2xl rounded-2xl border border-[#dce4ef] bg-white p-7"}>
         <h1 className="text-2xl font-semibold">Chưa xem được biên nhận</h1>
         <p className="mt-3 text-sm leading-6">{query.error?.message ?? "Vui lòng thử lại."}</p>
-        <Button asChild variant="outline" className="mt-5">
-          <Link href={`/payment/result?orderCode=${orderCode}`}>Xem đơn thanh toán</Link>
-        </Button>
+        {embedded ? (
+          <Button variant="outline" className="mt-5" disabled={query.isFetching} onClick={() => query.refetch()}>
+            Thử lại
+          </Button>
+        ) : (
+          <Button asChild variant="outline" className="mt-5">
+            <Link href={`/payment/result?orderCode=${orderCode}`}>Xem đơn thanh toán</Link>
+          </Button>
+        )}
       </section>
     );
 
   const { order, buyer, invoice } = receipt;
   return (
-    <section className="mx-auto max-w-2xl rounded-2xl border border-[#dce4ef] bg-white p-6 text-[#080e2f] sm:p-9 print:border-0 print:p-0">
+    <section className={frame}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wider text-[#0066ff]">LawScan</p>
           <h1 className="mt-2 text-2xl font-semibold">Biên nhận thanh toán</h1>
           <p className="mt-1 text-sm text-[#64748b]">Đơn #{order.orderCode}</p>
         </div>
-        <Button variant="outline" className="print:hidden" onClick={() => window.print()}>
-          In biên nhận
-        </Button>
+        {!embedded && (
+          <Button variant="outline" className="print:hidden" onClick={() => window.print()}>
+            In biên nhận
+          </Button>
+        )}
       </div>
 
       <h2 className="mt-7 text-sm font-semibold">Bên mua</h2>
@@ -146,11 +168,13 @@ export function PaymentReceiptView({ user, orgId, orderCode }: { user: AuthUser;
         )}
       </div>
 
-      <div className="mt-6 flex flex-wrap gap-3 print:hidden">
-        <Button asChild variant="outline">
-          <Link href={`/payment/result?orderCode=${order.orderCode}`}>Xem đơn thanh toán</Link>
-        </Button>
-      </div>
+      {!embedded && (
+        <div className="mt-6 flex flex-wrap gap-3 print:hidden">
+          <Button asChild variant="outline">
+            <Link href={`/payment/result?orderCode=${order.orderCode}`}>Xem đơn thanh toán</Link>
+          </Button>
+        </div>
+      )}
     </section>
   );
 }

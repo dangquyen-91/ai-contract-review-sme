@@ -19,8 +19,6 @@ interface AccountUser {
   platformRole?: PlatformRole | null;
 }
 
-export const PERSONAL_ROLES: RoleCode[] = ['user', 'owner', 'staff'];
-
 export function accessOf(
   user: Pick<AccountUser, 'platformRole'>,
   membership?: { orgId: unknown; role: MembershipRole } | null,

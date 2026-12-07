@@ -7,7 +7,12 @@ import { UserModel } from '../../models/user.model';
 import { MembershipModel } from '../../models/membership.model';
 import { countMembers, findMembership } from '../identity/account.service';
 import { ensureInvitationEmailConfigured, sendInvitationEmail } from './invitationEmail.service';
-import { CreateInvitationInput } from '../../validations/invitation.validation';
+import bcrypt from 'bcryptjs';
+import {
+  CreateInternalMemberInput,
+  CreateInvitationInput,
+} from '../../validations/invitation.validation';
+import { accountDomainFor, internalEmail, temporaryPassword } from '../../utils/internalAccount';
 import {
   assertInvitationCapacity,
   assertMemberCapacity,
@@ -83,8 +88,13 @@ export async function createInvitation(
     throw AppError.badRequest('Chủ tổ chức chỉ được mời Staff.');
   }
   ensureInvitationEmailConfigured();
-  const existing = await UserModel.findOne({ email: input.email }).select('platformRole');
-  await assertCanJoinOrganization(existing, orgId);
+  // Organizations only take new accounts: the invitee must sign up with the invited email.
+  if (await UserModel.exists({ email: input.email })) {
+    throw AppError.conflict(
+      'Email này đã có tài khoản LawScan nên không thể mời vào tổ chức. Vui lòng nhập một email khác chưa đăng ký.',
+      'EMAIL_ALREADY_REGISTERED',
+    );
+  }
   const token = randomBytes(32).toString('hex');
   const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
   let invitation;
@@ -183,12 +193,18 @@ export async function revokeInvitation(userId: string, orgId: string, invitation
 }
 
 export async function listMembers(userId: string, orgId: string, page: number, limit: number) {
-  await requireOwner(userId, orgId);
+  const organization = await requireOwner(userId, orgId);
   const [memberships, total] = await Promise.all([
     MembershipModel.find({ orgId })
       .populate<{
-        userId: { _id: unknown; name: string; email: string; isActive: boolean } | null;
-      }>('userId', 'name email isActive')
+        userId: {
+          _id: unknown;
+          name: string;
+          email: string;
+          isActive: boolean;
+          managedByOrgId?: unknown;
+        } | null;
+      }>('userId', 'name email isActive managedByOrgId')
       .sort({ joinedAt: 1, _id: 1 })
       .skip((page - 1) * limit)
       .limit(limit),
@@ -203,8 +219,11 @@ export async function listMembers(userId: string, orgId: string, page: number, l
         email: membership.userId!.email,
         role: membership.role,
         isActive: membership.userId!.isActive,
+        managed: Boolean(membership.userId!.managedByOrgId),
       })),
     total,
+    // Login domain for internal accounts, or the one the first account would get.
+    accountDomain: organization.accountDomain ?? accountDomainFor(organization.name),
   };
 }
 
@@ -226,12 +245,21 @@ export async function removeMember(ownerId: string, orgId: string, memberId: str
 async function detachMember(
   orgId: string,
   membershipId: Types.ObjectId,
-  member: { _id: Types.ObjectId; email: string },
+  member: { _id: Types.ObjectId; email: string; managedByOrgId?: Types.ObjectId | null },
   session: ClientSession,
 ) {
   await MembershipModel.deleteOne({ _id: membershipId }, { session });
-  // The user stays onboarded and continues in their personal workspace.
-  await UserModel.updateOne({ _id: member._id }, { $inc: { permissionsVersion: 1 } }, { session });
+  if (member.managedByOrgId) {
+    // An internal account exists only for this organization: lock it and end its sessions.
+    await UserModel.updateOne(
+      { _id: member._id },
+      { $set: { isActive: false }, $inc: { permissionsVersion: 1, authVersion: 1 } },
+      { session },
+    );
+  } else {
+    // The user stays onboarded and continues in their personal workspace.
+    await UserModel.updateOne({ _id: member._id }, { $inc: { permissionsVersion: 1 } }, { session });
+  }
   // A previous pending link must not silently restore access after leaving.
   await OrganizationInvitationModel.updateMany(
     { orgId, email: member.email, status: 'pending' },
@@ -288,6 +316,13 @@ export async function acceptInvitation(userId: string, token?: string, invitatio
     if (!invitation || invitation.role !== 'staff')
       throw AppError.badRequest('Lời mời không còn hiệu lực.');
     await assertCanJoinOrganization(user, invitation.orgId.toString(), session);
+    // Only an account created after the invitation was sent may join; personal accounts never do.
+    if (user.createdAt < invitation.createdAt) {
+      throw AppError.conflict(
+        'Lời mời chỉ dành cho tài khoản mới đăng ký bằng email được mời. Tài khoản cá nhân đã có không thể tham gia tổ chức.',
+        'PERSONAL_ACCOUNT_CANNOT_JOIN',
+      );
+    }
     // Writing the organization serializes acceptance against organization deletion.
     const organization = await OrganizationModel.findOneAndUpdate(
       { _id: invitation.orgId },
@@ -333,4 +368,119 @@ export async function acceptInvitation(userId: string, token?: string, invitatio
     // Retain the old personal workspace and its data; joining does not transfer private contracts.
     return updated;
   });
+}
+
+/** Gives the organization a login domain for internal accounts the first time it needs one. */
+async function ensureAccountDomain(orgId: string) {
+  const organization = await OrganizationModel.findById(orgId).select('name accountDomain');
+  if (!organization) throw AppError.notFound('Không tìm thấy tổ chức.');
+  if (organization.accountDomain) return organization.accountDomain;
+  const base = accountDomainFor(organization.name);
+  for (let attempt = 1; attempt <= 50; attempt += 1) {
+    const candidate = attempt === 1 ? base : `${base}-${attempt}`;
+    try {
+      const claimed = await OrganizationModel.findOneAndUpdate(
+        { _id: orgId, accountDomain: null },
+        { $set: { accountDomain: candidate } },
+        { new: true },
+      );
+      // Another request may have set it first; use whichever value won.
+      if (!claimed) return (await OrganizationModel.findById(orgId).select('accountDomain'))!.accountDomain!;
+      return candidate;
+    } catch (error) {
+      if ((error as { code?: number }).code !== 11000) throw error;
+    }
+  }
+  throw AppError.conflict('Không tạo được tên miền đăng nhập cho tổ chức. Vui lòng thử lại.');
+}
+
+/**
+ * Creates a Staff account that the Owner manages, for staff without a real mailbox.
+ * The temporary password is returned once and must be changed at first sign-in.
+ */
+export async function createInternalMember(
+  ownerId: string,
+  orgId: string,
+  input: CreateInternalMemberInput,
+) {
+  await requireOwner(ownerId, orgId);
+  const domain = await ensureAccountDomain(orgId);
+  const email = internalEmail(input.username, domain);
+  const password = temporaryPassword();
+  const passwordHash = await bcrypt.hash(password, 10);
+  try {
+    const user = await mongoose.connection.transaction(async (session) => {
+      await requireOwner(ownerId, orgId, session);
+      await lockSubscriptionOrganization(orgId, session);
+      if (await UserModel.exists({ email }).session(session)) {
+        throw AppError.conflict(
+          'Tên đăng nhập này đã được dùng trong tổ chức. Vui lòng chọn tên khác.',
+          'USERNAME_TAKEN',
+        );
+      }
+      await assertInvitationCapacity(orgId, session);
+      const now = new Date();
+      const [created] = await UserModel.create(
+        [
+          {
+            name: input.name,
+            email,
+            passwordHash,
+            hasPassword: true,
+            emailVerifiedAt: now,
+            hasCompletedOnboarding: true,
+            managedByOrgId: orgId,
+            mustChangePassword: true,
+          },
+        ],
+        { session },
+      );
+      await MembershipModel.create(
+        [{ userId: created._id, orgId, role: 'staff', invitedBy: ownerId, joinedAt: now }],
+        { session },
+      );
+      return created;
+    });
+    return {
+      member: {
+        id: user.id,
+        name: user.name,
+        email,
+        role: 'staff' as const,
+        isActive: true,
+        managed: true,
+      },
+      loginEmail: email,
+      temporaryPassword: password,
+    };
+  } catch (error) {
+    if ((error as { code?: number }).code === 11000) {
+      throw AppError.conflict(
+        'Tên đăng nhập này đã được dùng trong tổ chức. Vui lòng chọn tên khác.',
+        'USERNAME_TAKEN',
+      );
+    }
+    throw error;
+  }
+}
+
+/** Issues a new temporary password for an internal account and signs it out everywhere. */
+export async function resetInternalMemberPassword(ownerId: string, orgId: string, memberId: string) {
+  await requireOwner(ownerId, orgId);
+  const membership = await findMembership(memberId, orgId);
+  const member = membership
+    ? await UserModel.findOne({ _id: memberId, managedByOrgId: orgId, isActive: true }).select('email')
+    : null;
+  if (!membership || !member) {
+    throw AppError.notFound('Không tìm thấy tài khoản nội bộ trong tổ chức.');
+  }
+  const password = temporaryPassword();
+  await UserModel.updateOne(
+    { _id: member._id },
+    {
+      $set: { passwordHash: await bcrypt.hash(password, 10), mustChangePassword: true },
+      $inc: { authVersion: 1, permissionsVersion: 1 },
+    },
+  );
+  return { id: member.id, loginEmail: member.email, temporaryPassword: password };
 }

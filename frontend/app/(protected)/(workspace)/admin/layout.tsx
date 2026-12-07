@@ -3,7 +3,7 @@ import { requirePermission } from "@/lib/auth/access";
 import { SystemDashboardShell } from "@/components/layouts/dashboard/system-dashboard-shell";
 
 export const metadata: Metadata = {
-  title: "Quản trị hệ thống | LawScan",
+  title: "Không gian quản trị | LawScan",
   robots: { index: false, follow: false },
 };
 

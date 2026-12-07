@@ -23,6 +23,6 @@ export function SystemDashboardShell({ name, children }: { name: string; childre
     name={name}
     roleLabel="Quản trị hệ thống"
     mainId="admin-content"
-    footer={<footer className="mx-auto flex max-w-[1420px] flex-wrap justify-between gap-2 px-[18px] pb-7 text-xs text-slate-500 sm:px-8 lg:px-[clamp(24px,4vw,52px)]"><span>LawScan · Không gian quản trị hệ thống</span><Link href="/" className="hover:text-blue-700">Về trang chủ ↗</Link></footer>}
+    footer={<footer className="mx-auto flex max-w-[1420px] flex-wrap justify-between gap-2 px-[18px] pb-7 text-xs text-slate-500 sm:px-8 lg:px-[clamp(24px,4vw,52px)]"><span>LawScan · Không gian quản trị</span><Link href="/" className="hover:text-blue-700">Về trang chủ ↗</Link></footer>}
   >{children}</DashboardShell>;
 }

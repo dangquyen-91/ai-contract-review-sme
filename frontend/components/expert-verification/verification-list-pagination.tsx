@@ -37,10 +37,10 @@ export function VerificationListPagination({
     <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 sm:px-6">
       <p
         role="status"
-        className="m-0 text-xs leading-5 tabular-nums text-[#6b778a]"
+        className="m-0 text-xs leading-5 tabular-nums text-muted-foreground"
       >
         Hiển thị{" "}
-        <strong className="font-semibold text-[#4c5c73]">
+        <strong className="font-semibold text-foreground/80">
           {first}–{last}
         </strong>{" "}
         trong số {total} {unit}
@@ -54,7 +54,7 @@ export function VerificationListPagination({
               className="text-xs"
             />
           </PaginationItem>
-          <PaginationItem className="px-2 text-xs tabular-nums text-[#6b778a] sm:hidden">
+          <PaginationItem className="px-2 text-xs tabular-nums text-muted-foreground sm:hidden">
             Trang {page}/{pages}
           </PaginationItem>
           {visiblePages.map((value, index) => (

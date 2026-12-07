@@ -230,15 +230,9 @@ test('joining preserves personal Pro, private contracts and independent organiza
   const member = await invitations.acceptInvitation(personal.id, sendInvitationEmail.mock.calls.at(-1)[0].token);
   const { refresh } = require('../dist/services/identity/auth.service');
   const { toPublicUser } = require('../dist/services/identity/publicUser');
-  const personalSession = await refresh((await tokensForUser(member)).refreshToken, undefined, 'personal');
-  expect(toPublicUser(personalSession.user, personalSession.access, personalSession.workspace)).toMatchObject({ role: 'user', orgId: null, workspace: 'personal', organizationMembership: { orgId: w.org.id, role: 'staff' } });
-  expect((await refresh(personalSession.refreshToken)).workspace).toBe('personal');
-  const auth = `Bearer ${personalSession.accessToken}`;
-  const privateList = await request(app).get('/api/v1/contracts').set('Authorization', auth);
-  expect(privateList.status).toBe(200);
-  expect(privateList.body.data.map(row => row._id)).toEqual([contract.id]);
-  expect((await request(app).get(`/api/v1/contracts/${w.contract.id}`).set('Authorization', auth)).status).toBe(404);
-  const orgSession = await refresh(personalSession.refreshToken, undefined, 'organization');
+  const orgSession = await refresh((await tokensForUser(member)).refreshToken);
+  expect(toPublicUser(orgSession.user, orgSession.access)).toMatchObject({ role: 'staff', orgId: w.org.id, organizationMembership: { orgId: w.org.id, role: 'staff' } });
+  // The private contract stays in the personal scope; the organization cannot see it.
   expect((await request(app).get(`/api/v1/contracts/${contract.id}`).set('Authorization', `Bearer ${orgSession.accessToken}`)).status).toBe(404);
   const before = await getSubscription(member.id, member.id);
   expect(before).toMatchObject({ periodId: paid.id, plan: { code: 'personal_pro' }, members: { count: 1 } });
@@ -252,9 +246,6 @@ test('joining preserves personal Pro, private contracts and independent organiza
   await SubscriptionPeriodModel.updateOne({ _id: paid._id }, { $set: { chatUsed: paid.plan.chatLimit } });
   await expect(reserveUsage({ ...base, orgId: member.id, contractId: contract.id, idempotencyKey: randomUUID() })).rejects.toMatchObject({ statusCode: 403 });
   expect((await getSubscription(member.id, w.org.id)).chat.used).toBe(1);
-  const draft = await request(app).post('/api/v1/contract-drafts').set('Authorization', auth).send({ templateCode: 'housing_purchase', title: 'Private housing purchase', ourParty: 'buyer', input: {}, editorMode: 'studio' });
-  expect(draft.status).toBe(201);
-  expect((await request(app).get(`/api/v1/contract-drafts/${draft.body.data.id}`).set('Authorization', `Bearer ${orgSession.accessToken}`)).status).toBe(404);
   expect((await ContractModel.findById(contract.id)).orgId.toString()).toBe(personal.id);
   expect((await MembershipModel.findOne({ userId: member.id })).orgId.toString()).toBe(w.org.id);
 });
@@ -263,7 +254,7 @@ test('removal revokes organization context while personal subscription survives'
   const w = await workspace();
   const staff = await user('staff', w.org._id);
   const { refresh } = require('../dist/services/identity/auth.service');
-  const scoped = await refresh((await tokensForUser(staff)).refreshToken, undefined, 'organization');
+  const scoped = await refresh((await tokensForUser(staff)).refreshToken);
   const personal = await getSubscription(staff.id, staff.id);
   await invitations.removeMember(w.owner.id, w.org.id, staff.id);
   expect((await request(app).get('/api/v1/contracts').set('Authorization', `Bearer ${scoped.accessToken}`)).status).toBe(401);
@@ -271,19 +262,13 @@ test('removal revokes organization context while personal subscription survives'
   expect(recovered.user.orgId).toBeFalsy();
   expect((await request(app).get('/api/v1/contracts').set('Authorization', `Bearer ${recovered.accessToken}`)).status).toBe(200);
   expect((await getSubscription(staff.id, staff.id)).periodId).toBe(personal.periodId);
-  await expect(refresh(recovered.refreshToken, undefined, 'organization')).rejects.toMatchObject({ statusCode: 403 });
 });
 
-test('staff can receive a previously purchased personal plan after joining; management roles cannot switch to personal', async () => {
+test('staff can receive a previously purchased personal plan after joining', async () => {
   const w = await workspace();
   const staff = await user('staff', w.org._id);
   await activatePaidSubscription({ orgId: staff.id, planCode: 'personal_pro', action: 'purchase', amount: 99000, paymentReference: randomUUID() });
   expect((await getSubscription(staff.id, staff.id)).plan.code).toBe('personal_pro');
-  const { refresh } = require('../dist/services/identity/auth.service');
-  for (const role of ['administrator', 'manager', 'expert']) {
-    const admin = await user(role);
-    await expect(refresh((await tokensForUser(admin)).refreshToken, undefined, 'personal')).rejects.toMatchObject({ statusCode: 403 });
-  }
 });
 
 test('standalone personal Pro supports downgrade and cancellation without changing membership', async () => {

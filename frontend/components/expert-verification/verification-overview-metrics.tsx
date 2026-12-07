@@ -1,85 +1,75 @@
-import Link from "next/link";
-import { ClipboardCheck, Files, Inbox } from "lucide-react";
+import { CircleCheck, ClipboardCheck, Inbox, Timer, Undo2 } from "lucide-react";
+import { StatCard, StatGrid } from "@/components/ui/stat-card";
+import { formatInsight } from "@/lib/reports/insight-format";
+import { approvalRate } from "@/lib/review/verification-overview-stats";
+import type { DashboardInsights } from "@/types/dashboard-insights";
 
+const percent = (value: number) =>
+  `${(value * 100).toLocaleString("vi-VN", { maximumFractionDigits: 0 })}%`;
+
+/** The five expert numbers from the dashboard insights, as stat cards. */
 export function VerificationOverviewMetrics({
-  assigned,
-  waiting,
-  assignedPending = false,
-  waitingPending = false,
+  data,
+  overdue,
 }: {
-  assigned?: number;
-  waiting?: number;
-  assignedPending?: boolean;
-  waitingPending?: boolean;
+  data?: DashboardInsights;
+  /** Waiting requests older than 24 hours in the loaded queue, if known. */
+  overdue?: number;
 }) {
-  const items = [
-    {
-      label: "Yêu cầu đang theo dõi",
-      value:
-        assigned !== undefined && waiting !== undefined
-          ? assigned + waiting
-          : undefined,
-      pending: assignedPending || waitingPending,
-      href: "/expert-verification",
-      icon: Files,
-      tone: "bg-blue-50 text-blue-700",
-    },
-    {
-      label: "Tôi đang xử lý",
-      value: assigned,
-      pending: assignedPending,
-      href: "/expert-verification?status=in_progress",
-      icon: ClipboardCheck,
-      tone: "bg-emerald-50 text-emerald-700",
-    },
-    {
-      label: "Chờ tiếp nhận",
-      value: waiting,
-      pending: waitingPending,
-      href: "/expert-verification?status=requested",
-      icon: Inbox,
-      tone: "bg-amber-50 text-amber-800",
-    },
-  ];
+  const metrics = data?.metrics;
+  const pending = !data;
+  const value = (key: string, format?: "duration") =>
+    formatInsight(metrics?.[key] ?? null, format);
+  const rate = approvalRate(metrics?.approved, metrics?.returned);
   return (
-    <section
-      aria-label="Tình trạng công việc xác minh"
-      className="grid gap-3.5 sm:grid-cols-3"
-    >
-      {items.map(({ label, value, pending, href, icon: Icon, tone }) => (
-        <Link
-          key={href}
-          href={href}
-          className="flex min-w-0 items-center gap-4 rounded-2xl border border-[#e1e8f2] bg-card p-5 shadow-[0_12px_26px_-25px_#4b668b] outline-none transition-colors hover:border-primary/40 focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
-        >
-          <span
-            className={`grid size-12 shrink-0 place-items-center rounded-xl ${tone}`}
-          >
-            <Icon className="size-[22px]" aria-hidden="true" />
-          </span>
-          <div className="min-w-0">
-            <h2 className="m-0 text-ui-meta font-semibold text-muted-foreground">
-              {label}
-            </h2>
-            {pending && value === undefined ? (
-              <div
-                role="status"
-                aria-label="Đang tải số lượng"
-                className="mt-2 h-8 w-16 animate-pulse rounded bg-muted motion-reduce:animate-none"
-              />
-            ) : (
-              <p className="mb-0 mt-1 text-[29px] font-bold leading-tight tracking-tight tabular-nums">
-                {value === undefined ? "—" : value.toLocaleString("vi-VN")}
-              </p>
-            )}
-            <p className="mb-0 mt-1 text-ui-caption text-muted-foreground">
-              {!pending && value === undefined
-                ? "Chưa tải đủ dữ liệu"
-                : "Theo danh sách đã tải"}
-            </p>
-          </div>
-        </Link>
-      ))}
-    </section>
+    <StatGrid label="Tình trạng công việc xác minh" busy={pending}>
+      <StatCard
+        label="Chờ tiếp nhận"
+        icon={Inbox}
+        tone="amber"
+        alert={Boolean(overdue)}
+        pending={pending}
+        value={value("waiting")}
+        hint={
+          overdue
+            ? `${overdue.toLocaleString("vi-VN")} yêu cầu chờ quá 24 giờ`
+            : "Trong hàng chờ chung · hiện tại"
+        }
+        href="/expert-verification?status=requested"
+      />
+      <StatCard
+        label="Tôi đang xử lý"
+        icon={ClipboardCheck}
+        tone="blue"
+        pending={pending}
+        value={value("inProgress")}
+        hint="Đã tiếp nhận, chưa hoàn tất · hiện tại"
+        href="/expert-verification?status=in_progress"
+      />
+      <StatCard
+        label="Đã duyệt"
+        icon={CircleCheck}
+        tone="emerald"
+        pending={pending}
+        value={value("approved")}
+        hint={rate === null ? "Trong kỳ đã chọn" : `${percent(rate)} lần xác minh kết thúc`}
+      />
+      <StatCard
+        label="Đã trả lại"
+        icon={Undo2}
+        tone="red"
+        pending={pending}
+        value={value("returned")}
+        hint="Trong kỳ đã chọn"
+      />
+      <StatCard
+        label="Thời gian xác minh trung bình"
+        icon={Timer}
+        tone="slate"
+        pending={pending}
+        value={value("averageDurationMs", "duration")}
+        hint="Từ lúc tiếp nhận đến khi kết thúc"
+      />
+    </StatGrid>
   );
 }

@@ -1,13 +1,19 @@
 import { apiClient, apiRequest } from "@/lib/api/client";
 import type { AuthSession } from "@/types/auth";
-import type { CreateInvitationInput, InvitationPreview, MemberSubscription, OrganizationInvitation, OrganizationMember, PageResult, ReceivedInvitation } from "@/types/invitations";
+import type { CreateInternalMemberInput, CreateInvitationInput, InvitationPreview, MemberSubscription, OrganizationInvitation, OrganizationMember, PageResult, ReceivedInvitation } from "@/types/invitations";
 
-type PaginatedResponse<T> = { data: T[]; meta: { page: number; total: number; totalPages?: number; limit: number } };
+type PaginatedResponse<T> = { data: T[]; meta: { page: number; total: number; totalPages?: number; limit: number; accountDomain?: string } };
 
 async function list<T>(url: string, page: number): Promise<PageResult<T>> {
   const response = await apiClient.get<PaginatedResponse<T>>(url, { params: { page, limit: 20 } });
   const { data, meta } = response.data;
-  return { items: data, total: meta.total, page: meta.page, pages: meta.totalPages ?? Math.max(1, Math.ceil(meta.total / meta.limit)) };
+  return {
+    items: data,
+    total: meta.total,
+    page: meta.page,
+    pages: meta.totalPages ?? Math.max(1, Math.ceil(meta.total / meta.limit)),
+    ...(meta.accountDomain ? { accountDomain: meta.accountDomain } : {}),
+  };
 }
 
 export const invitationsApi = {
@@ -22,6 +28,19 @@ export const invitationsApi = {
   },
   members(orgId: string, page = 1) {
     return list<OrganizationMember>(`/organizations/${orgId}/members`, page);
+  },
+  createInternalMember(orgId: string, input: CreateInternalMemberInput) {
+    return apiRequest<{ member: OrganizationMember; loginEmail: string; temporaryPassword: string }>({
+      url: `/organizations/${orgId}/members/internal`,
+      method: "POST",
+      data: input,
+    });
+  },
+  resetMemberPassword(orgId: string, userId: string) {
+    return apiRequest<{ id: string; loginEmail: string; temporaryPassword: string }>({
+      url: `/organizations/${orgId}/members/${userId}/reset-password`,
+      method: "POST",
+    });
   },
   removeMember(orgId: string, userId: string) {
     return apiRequest<void>({ url: `/organizations/${orgId}/members/${userId}`, method: "DELETE" });

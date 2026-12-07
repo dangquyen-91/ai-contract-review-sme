@@ -342,10 +342,9 @@ async function fulfill(order: Payment) {
     if (order.purpose === 'top_up') {
       await activateTopUp(
         {
+          paymentId: String(order._id),
           orgId: order.orgId.toString(),
           packCode: order.packCode!,
-          amount: order.amount,
-          paymentReference: reference(order.orderCode),
           periodId: order.subscriptionPeriodId?.toString(),
         },
         order.paidAt!,

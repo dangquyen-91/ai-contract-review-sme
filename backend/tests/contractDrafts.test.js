@@ -385,17 +385,6 @@ test('personal policyholder can edit, complete and export the insurance draft wi
   expect((await call(personal, 'post').send({ templateCode: 'life_insurance', title: 'Wrong perspective', ourParty: 'insurer', input: {} })).status).toBe(400);
 });
 
-test('workspace selection controls the template catalog, not the account membership alone', async () => {
-  const { refresh } = require('../dist/services/identity/auth.service');
-  const session = await refresh(staff.testSession.refreshToken, undefined, 'personal');
-  const catalog = await request(app).get('/api/v1/contract-drafts/templates').set('Authorization', `Bearer ${session.accessToken}`);
-  expect(catalog.status).toBe(200);
-  expect(catalog.body.data.templates.map(template => template.code).sort()).toEqual(['housing_purchase', 'labor', 'life_insurance']);
-  const forbidden = await request(app).post('/api/v1/contract-drafts').set('Authorization', `Bearer ${session.accessToken}`)
-    .send({ templateCode: 'sales', title: 'Business draft in personal space', ourParty: 'seller', input: {} });
-  expect(forbidden.status).toBe(403);
-});
-
 test('saved legacy rental remains readable and exportable but cannot be copied into a new out-of-scope draft', async () => {
   const personal = await user('user');
   const rental = CONTRACT_TEMPLATES.find(template => template.code === 'rental');

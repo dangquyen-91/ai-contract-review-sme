@@ -32,9 +32,14 @@ const actionLabels: Record<string, string> = {
   "legal_source.delete": "Xóa văn bản pháp luật",
   "legal_source.reparse": "Phân tích lại văn bản pháp luật",
   "legal_source.replace": "Thay tệp văn bản pháp luật",
+  "legal_source.part_append": "Thêm phần văn bản pháp luật",
+  "legal_source.status_change": "Đổi hiệu lực văn bản pháp luật",
+  "legal_source.ingestion_resume": "Tiếp tục xử lý văn bản pháp luật",
   "invitation.create": "Gửi lời mời",
   "invitation.revoke": "Thu hồi lời mời",
   "member.remove": "Xóa thành viên",
+  "member.create_internal": "Tạo tài khoản nội bộ",
+  "member.reset_password": "Đặt lại mật khẩu thành viên",
   "organization.delete": "Xóa tổ chức",
   "subscription.schedule_downgrade": "Đặt lịch hạ gói",
   "subscription.cancel_downgrade": "Hủy lịch hạ gói",
@@ -56,6 +61,14 @@ const actionLabels: Record<string, string> = {
   "draft.delete": "Xóa bản nháp",
   "verification.request": "Gửi chuyên gia xác minh",
   "plan.update_top_up": "Sửa gói mua thêm lượt",
+  "playbook.unit_create": "Thêm tiêu chí rà soát",
+  "playbook.unit_update": "Sửa tiêu chí rà soát",
+  "playbook.unit_delete": "Xóa tiêu chí rà soát",
+  "playbook.unit_retire": "Ngừng dùng tiêu chí rà soát",
+  "playbook.unit_restore": "Dùng lại tiêu chí rà soát",
+  "playbook.publish": "Phát hành bộ tiêu chí rà soát",
+  "playbook.activate": "Áp dụng phiên bản bộ tiêu chí",
+  "playbook.test_run": "Chạy thử bộ tiêu chí rà soát",
 };
 
 export const auditActionLabel = (action: string) => actionLabels[action] ?? action;
@@ -74,12 +87,15 @@ const targetTypeLabels: Record<string, string> = {
   top_up_pack: "Gói mua thêm lượt",
   contract: "Hợp đồng",
   draft: "Bản nháp",
+  playbook_unit: "Tiêu chí rà soát",
+  playbook_release: "Phiên bản bộ tiêu chí",
+  playbook_test_run: "Lượt chạy thử",
 };
 export const auditTargetTypeLabel = (type: string) => targetTypeLabels[type] ?? type;
 
 /** Actions that remove or break something stand out in the log. */
 export function auditTone(action: string) {
-  if (/\.(delete|remove|revoke|activation_failed|cancel)$/.test(action)) return "danger" as const;
+  if (/[._](delete|remove|revoke|activation_failed|cancel)$/.test(action)) return "danger" as const;
   if (action === "account.password_change" || action.endsWith("_downgrade")) return "warning" as const;
   return "neutral" as const;
 }
@@ -108,6 +124,13 @@ const fieldLabels: Record<string, string> = {
   imported: "Nhập từ tệp",
   taxCode: "Mã số thuế",
   invoiceNumber: "Số hóa đơn",
+  kind: "Loại",
+  key: "Mã tiêu chí",
+  revision: "Lần sửa",
+  previousVersion: "Phiên bản trước",
+  contractType: "Loại hợp đồng",
+  baseVersion: "Phiên bản gốc",
+  reused: "Dùng lại kết quả cũ",
 };
 // Fields a Manager can edit on a plan or top-up pack.
 const planFieldLabels: Record<string, string> = {

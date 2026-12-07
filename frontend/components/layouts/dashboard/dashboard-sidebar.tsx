@@ -3,8 +3,6 @@
 import Link from "next/link";
 import { Brand } from "@/components/ui/brand";
 import { Icon } from "@/components/ui/icon";
-import { CreateOrganizationTrigger } from "@/components/organizations/create-organization-dialog";
-import { useOrganizationMembership } from "@/hooks/dashboard/use-organization-membership";
 import type { NavigationItem } from "@/config/dashboard-navigation";
 
 type NavigationProps = {
@@ -22,15 +20,6 @@ export function DashboardNavigation({
   contractCount,
   mobile = false,
 }: NavigationProps) {
-  // An account belongs to one organization at most; a member cannot create another one.
-  const member = Boolean(useOrganizationMembership());
-  const visible = items.reduce<NavigationItem[]>((shown, item, index) => {
-    if (member && item.dialog === "create-organization") return shown;
-    const previous = items[index - 1];
-    // Keep a group heading when the item that carried it is hidden.
-    const group = item.group ?? (member && previous?.dialog === "create-organization" ? previous.group : undefined);
-    return [...shown, group ? { ...item, group } : item];
-  }, []);
   return (
     <nav
       aria-label={
@@ -42,7 +31,7 @@ export function DashboardNavigation({
           : "mt-6 grid content-start gap-1"
       }
     >
-      {visible
+      {items
         .filter((item) => !mobile || item.mobile)
         .map((item) => {
           const active = item.key === activeKey;
@@ -70,11 +59,7 @@ export function DashboardNavigation({
                   {item.group}
                 </p>
               )}
-              {item.dialog === "create-organization" ? (
-                <CreateOrganizationTrigger className={className}>
-                  {content}
-                </CreateOrganizationTrigger>
-              ) : item.href ? (
+              {item.href ? (
                 <Link
                   href={item.href}
                   onNavigate={

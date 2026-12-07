@@ -8,7 +8,7 @@ import { ExpertWorkRecordModel } from '../../models/expertWorkRecord.model';
 import { LegalSourceModel } from '../../models/legalSource.model';
 import { OrganizationModel } from '../../models/organization.model';
 import { UserModel } from '../../models/user.model';
-import { UsageRunModel } from '../../models/subscription.model';
+import { PlanModel, UsageRunModel } from '../../models/subscription.model';
 import { PaymentModel } from '../../models/payment.model';
 import { DashboardQuery } from '../../validations/dashboard.validation';
 import { resolveReportPeriods, CalendarReportWindow } from './reportPeriods';
@@ -18,10 +18,53 @@ import { countStuckAiJobs } from './aiJobs.service';
 
 type Count = { _id: string; count: number };
 type TrendRow = { date: string; [key: string]: number | string | null };
+type Slice = {
+  key: string;
+  label?: string;
+  detail?: string;
+  value: number;
+  count?: number;
+  amount?: number;
+};
+type Ranked = {
+  _id: Types.ObjectId | string | null;
+  value: number;
+  count: number;
+  amount?: number;
+  label?: string;
+  detail?: string;
+};
+const TOP_ACCOUNTS = 5;
+const TOP_CONTRACT_TYPES = 10;
+const ranked = (rows: Ranked[]): Slice[] =>
+  rows.map((row) => ({
+    key: row._id == null ? 'unknown' : String(row._id),
+    ...(row.label ? { label: row.label } : {}),
+    ...(row.detail ? { detail: row.detail } : {}),
+    value: row.value,
+    count: row.count,
+    ...(row.amount !== undefined ? { amount: row.amount } : {}),
+  }));
+/** Joins the name (and email) of the referenced user or organization, keeping only those fields. */
+const nameOf = (from: string, withEmail: boolean): PipelineStage[] => [
+  {
+    $lookup: {
+      from,
+      localField: '_id',
+      foreignField: '_id',
+      as: 'ref',
+      pipeline: [{ $project: { _id: 0, name: 1, ...(withEmail ? { email: 1 } : {}) } }],
+    },
+  },
+  { $set: { label: { $first: '$ref.name' }, detail: { $first: '$ref.email' } } },
+  { $project: { ref: 0 } },
+];
 type InsightData = {
   metrics: Record<string, number | null>;
-  distribution: { key: string; label?: string; value: number }[];
+  distribution: Slice[];
   trend: TrendRow[];
+  // Extra role-specific breakdowns charted beside the main distribution.
+  breakdowns?: Record<string, Slice[]>;
 };
 const counts = (rows: Count[]) => Object.fromEntries(rows.map((row) => [row._id, row.count]));
 const range = (window: CalendarReportWindow) => ({ $gte: window.from, $lt: window.to });
@@ -267,9 +310,108 @@ async function expert(
   };
 }
 
+/**
+ * Manager rankings for the period: what is reviewed and bought most, when reviews are
+ * requested, and which accounts review or pay the most.
+ */
+async function managementRankings(window: CalendarReportWindow) {
+  const paid = { status: 'paid', currency: 'VND', paidAt: range(window) };
+  const completed = { status: 'completed', finishedAt: range(window) };
+  const byAmount = (field: string): PipelineStage[] => [
+    { $match: paid },
+    { $group: { _id: field, value: { $sum: '$amount' }, count: { $sum: 1 } } },
+    { $sort: { value: -1, count: -1, _id: 1 } },
+  ];
+  const [contractTypes, plans, hours, organizations, reviewers, payers] = await Promise.all([
+    // Completed reviews by the reviewed contract's confirmed type.
+    ReviewModel.aggregate<Ranked>([
+      { $match: completed },
+      {
+        $lookup: {
+          from: ContractModel.collection.name,
+          localField: 'contractId',
+          foreignField: '_id',
+          as: 'contract',
+          pipeline: [{ $project: { _id: 0, type: 1 } }],
+        },
+      },
+      { $group: { _id: { $ifNull: [{ $first: '$contract.type' }, null] }, value: { $sum: 1 } } },
+      { $set: { count: '$value' } },
+      { $sort: { value: -1, _id: 1 } },
+      { $limit: TOP_CONTRACT_TYPES },
+    ]),
+    // Plan orders (purchase, renewal, upgrade, downgrade) paid in the period.
+    PaymentModel.aggregate<Ranked>([
+      { $match: { ...paid, $or: [{ purpose: 'subscription' }, { purpose: null }] } },
+      { $group: { _id: '$planCode', value: { $sum: 1 }, amount: { $sum: '$amount' } } },
+      { $set: { count: '$value' } },
+      { $sort: { value: -1, amount: -1, _id: 1 } },
+      {
+        $lookup: {
+          from: PlanModel.collection.name,
+          localField: '_id',
+          foreignField: 'code',
+          as: 'ref',
+          pipeline: [{ $project: { _id: 0, name: 1 } }],
+        },
+      },
+      { $set: { label: { $first: '$ref.name' } } },
+      { $project: { ref: 0 } },
+    ]),
+    // Reviews requested in the period, by hour of day in Vietnam time.
+    ReviewModel.aggregate<{ _id: number; count: number }>([
+      { $match: { createdAt: range(window) } },
+      { $group: { _id: { $hour: { date: '$createdAt', timezone: REPORT_TIMEZONE } }, count: { $sum: 1 } } },
+    ]),
+    // Personal accounts pay under their user id; only organizations are ranked here.
+    PaymentModel.aggregate<Ranked>([
+      ...byAmount('$orgId'),
+      ...nameOf(OrganizationModel.collection.name, false),
+      { $match: { label: { $ne: null } } },
+      { $limit: TOP_ACCOUNTS },
+    ]),
+    ReviewModel.aggregate<Ranked>([
+      { $match: completed },
+      { $group: { _id: '$requestedBy', value: { $sum: 1 } } },
+      { $set: { count: '$value' } },
+      { $sort: { value: -1, _id: 1 } },
+      { $limit: TOP_ACCOUNTS },
+      ...nameOf(UserModel.collection.name, true),
+    ]),
+    PaymentModel.aggregate<Ranked>([
+      ...byAmount('$createdBy'),
+      { $limit: TOP_ACCOUNTS },
+      ...nameOf(UserModel.collection.name, true),
+    ]),
+  ]);
+  const perHour = new Map(hours.map((row) => [row._id, row.count]));
+  return {
+    contractTypes: ranked(contractTypes),
+    // value = paid orders, amount = VND received for that plan.
+    plans: ranked(plans),
+    reviewHours: Array.from({ length: 24 }, (_, hour) => ({
+      key: String(hour),
+      value: perHour.get(hour) ?? 0,
+    })),
+    topOrganizations: ranked(organizations),
+    topReviewers: ranked(reviewers),
+    topPayers: ranked(payers),
+  };
+}
+
 async function management(window: CalendarReportWindow): Promise<InsightData> {
   const monthly = window.days > 31;
-  const [organizations, [sources], [payments], unfulfilled] = await Promise.all([
+  const paid = { status: 'paid', currency: 'VND', paidAt: range(window) };
+  const [
+    organizations,
+    [sources],
+    [payments],
+    unfulfilled,
+    paymentTrend,
+    purposes,
+    newOrganizations,
+    rankings,
+  ] = await Promise.all([
     OrganizationModel.countDocuments({}),
     LegalSourceModel.aggregate<{
       statuses: Count[];
@@ -289,14 +431,52 @@ async function management(window: CalendarReportWindow): Promise<InsightData> {
     ]),
     // Same receipts as the reports: paid in the period, in VND.
     PaymentModel.aggregate<{ amount: number; count: number }>([
-      { $match: { status: 'paid', currency: 'VND', paidAt: range(window) } },
+      { $match: paid },
       { $group: { _id: null, amount: { $sum: '$amount' }, count: { $sum: 1 } } },
     ]),
     // Paid but not yet activated, right now; the Manager follows these up in the payment history.
     PaymentModel.countDocuments({ paidAt: { $ne: null }, fulfilledAt: null }),
+    PaymentModel.aggregate<{ _id: string; amount: number; count: number }>([
+      { $match: paid },
+      {
+        $group: {
+          _id: dateGroup('$paidAt', monthly),
+          amount: { $sum: '$amount' },
+          count: { $sum: 1 },
+        },
+      },
+    ]),
+    PaymentModel.aggregate<{ _id: string | null; amount: number; count: number }>([
+      { $match: paid },
+      { $group: { _id: '$purpose', amount: { $sum: '$amount' }, count: { $sum: 1 } } },
+    ]),
+    OrganizationModel.aggregate<Count>([
+      { $match: { createdAt: range(window) } },
+      { $group: { _id: dateGroup('$createdAt', monthly), count: { $sum: 1 } } },
+    ]),
+    managementRankings(window),
   ]);
   const statuses = counts(sources?.statuses ?? []);
   const ingestion = counts(sources?.ingestion ?? []);
+  // Payments created before `purpose` existed default to subscriptions.
+  const byPurpose = new Map<string, { amount: number; count: number }>();
+  for (const row of purposes) {
+    const key = row._id ?? 'subscription';
+    const entry = byPurpose.get(key) ?? { amount: 0, count: 0 };
+    byPurpose.set(key, { amount: entry.amount + row.amount, count: entry.count + row.count });
+  }
+  const trend = new Map<string, TrendRow>();
+  const point = (date: string) => {
+    const row = trend.get(date) ?? { date };
+    trend.set(date, row);
+    return row;
+  };
+  for (const row of sources?.updated ?? []) point(row._id).updated = row.count;
+  for (const row of paymentTrend) {
+    point(row._id).paidAmount = row.amount;
+    point(row._id).paidOrders = row.count;
+  }
+  for (const row of newOrganizations) point(row._id).newOrganizations = row.count;
   return {
     metrics: {
       organizations,
@@ -314,11 +494,29 @@ async function management(window: CalendarReportWindow): Promise<InsightData> {
       key,
       value: statuses[key] ?? 0,
     })),
-    trend: fillTrend(
-      window,
-      (sources?.updated ?? []).map((row) => ({ date: row._id, updated: row.count })),
-      ['updated'],
-    ),
+    trend: fillTrend(window, [...trend.values()], [
+      'updated',
+      'paidAmount',
+      'paidOrders',
+      'newOrganizations',
+    ]),
+    breakdowns: {
+      // Current ingestion state of every source; sources never ingested count as "none".
+      ingestion: ['completed', 'queued', 'running', 'paused', 'failed', 'none'].map((key) => ({
+        key,
+        value:
+          key === 'none'
+            ? (ingestion.null ?? 0) + (ingestion.undefined ?? 0)
+            : (ingestion[key] ?? 0),
+      })),
+      // Received VND in the period, by what was bought.
+      payments: ['subscription', 'top_up', 'contract_review'].map((key) => ({
+        key,
+        value: byPurpose.get(key)?.amount ?? 0,
+        count: byPurpose.get(key)?.count ?? 0,
+      })),
+      ...rankings,
+    },
   };
 }
 
