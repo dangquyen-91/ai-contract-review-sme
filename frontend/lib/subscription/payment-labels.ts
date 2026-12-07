@@ -2,12 +2,15 @@ import type { PaymentAction, PaymentOrder } from "@/types/payment";
 import type { PlanCode } from "@/types/subscription";
 import { topUpKindLabel } from "./payment-state";
 
-export const paymentPlanNames: Record<PlanCode, string> = {
+// Names of the built-in plans; a plan added by a Manager shows its code.
+const builtInPlanNames: Record<string, string> = {
   personal_free: "Personal Free",
   personal_pro: "Personal Pro",
   business_starter: "Business Starter",
   business_pro: "Business Pro",
 };
+
+export const paymentPlanName = (code: PlanCode) => builtInPlanNames[code] ?? code;
 
 export const paymentActionNames: Record<PaymentAction, string> = {
   purchase: "Mua gói",
@@ -41,6 +44,6 @@ type ItemSource = Pick<PaymentOrder, "purpose" | "planCode" | "action" | "topUpK
 export function paymentItemLabel(order: ItemSource) {
   if (order.purpose === "top_up") return `Mua thêm ${order.topUpUnits ?? ""} lượt ${topUpKindLabel(order)}`;
   if (order.purpose === "contract_review") return `Rà soát hợp đồng · ${order.reviewUnits ?? "?"} lượt`;
-  const plan = order.planCode ? paymentPlanNames[order.planCode] : "Gói dịch vụ";
+  const plan = order.planCode ? paymentPlanName(order.planCode) : "Gói dịch vụ";
   return `${paymentActionNames[order.action]} · ${plan}`;
 }

@@ -28,7 +28,7 @@ async function review(fields) {
     idempotencyKey: `job-${sequence}`, usageRunId: run._id, ...fields,
   });
 }
-const jobs = (query = '') => call('get', `/admin/ai-jobs${query}`, admin);
+const jobs = (query = '') => call('get', `/ai-jobs${query}`, admin);
 
 beforeAll(async () => {
   await start();
@@ -84,7 +84,7 @@ describe('AI job monitoring', () => {
   });
 
   test('cancelling a stuck job ends it, returns its units and is audited', async () => {
-    const response = await call('post', `/admin/ai-jobs/${stuck.id}/cancel`, admin, {});
+    const response = await call('post', `/ai-jobs/${stuck.id}/cancel`, admin, {});
     expect(response.status).toBe(200);
     expect(response.body.data).toMatchObject({ id: stuck.id, status: 'cancelled' });
     const run = await UsageRunModel.findById(stuck.usageRunId);
@@ -94,25 +94,25 @@ describe('AI job monitoring', () => {
     expect(event.target.label).toBe('Hợp đồng thuê kho');
     expect(String(event.orgId)).toBe(company.id);
     expect(event.changes).toEqual({ status: { from: 'running', to: 'cancelled' }, refunded: true });
-    const listed = (await call('get', '/admin/audit-log?group=ai_job', admin)).body.data[0];
+    const listed = (await call('get', '/audit-log?group=ai_job', admin)).body.data[0];
     expect(listed.organization).toEqual({ id: company.id, type: 'organization', name: 'Công ty Giám Sát' });
   });
 
   test('a finished or unknown job cannot be cancelled', async () => {
-    expect((await call('post', `/admin/ai-jobs/${completed.id}/cancel`, admin, {})).status).toBe(409);
-    expect((await call('post', `/admin/ai-jobs/${missingId()}/cancel`, admin, {})).status).toBe(404);
+    expect((await call('post', `/ai-jobs/${completed.id}/cancel`, admin, {})).status).toBe(409);
+    expect((await call('post', `/ai-jobs/${missingId()}/cancel`, admin, {})).status).toBe(404);
   });
 });
 
 describe('audit log', () => {
-  const log = (query = '') => call('get', `/admin/audit-log${query}`, admin);
+  const log = (query = '') => call('get', `/audit-log${query}`, admin);
 
   test('creating, updating and deleting an account is recorded with who did it and what changed', async () => {
-    const created = await call('post', '/admin/users', admin, { name: 'Người Kiểm Thử', email: 'audit-target@example.com', password: 'AuditPassword#2026', role: 'expert', isActive: true });
+    const created = await call('post', '/users', admin, { name: 'Người Kiểm Thử', email: 'audit-target@example.com', password: 'AuditPassword#2026', role: 'expert', isActive: true });
     expect(created.status).toBe(201);
     const userId = created.body.data.id;
-    expect((await call('patch', `/admin/users/${userId}`, admin, { isActive: false })).status).toBe(200);
-    expect((await call('delete', `/admin/users/${userId}`, admin)).status).toBe(204);
+    expect((await call('patch', `/users/${userId}`, admin, { isActive: false })).status).toBe(200);
+    expect((await call('delete', `/users/${userId}`, admin)).status).toBe(204);
     const { body } = await log('?group=user');
     const events = body.data.filter((item) => item.target.id === userId);
     expect(events.map((item) => item.action)).toEqual(['user.delete', 'user.update', 'user.create']);
@@ -152,7 +152,7 @@ describe('audit log', () => {
 
 test.each(['manager', 'expert', 'user'])('a %s cannot use the admin operations', async (role) => {
   const someone = await account(role);
-  for (const path of ['/admin/ai-jobs', '/admin/ai-jobs/overview', '/admin/audit-log']) {
+  for (const path of ['/ai-jobs', '/ai-jobs/overview', '/audit-log']) {
     const response = await call('get', path, someone);
     expect(response.status).toBe(403);
     expect(errorOf(response)).toBe('Bạn không có quyền thực hiện thao tác này.');
@@ -160,7 +160,7 @@ test.each(['manager', 'expert', 'user'])('a %s cannot use the admin operations',
 });
 
 test('an organization Owner cannot cancel AI jobs', async () => {
-  expect((await call('post', `/admin/ai-jobs/${missingId()}/cancel`, owner, {})).status).toBe(403);
+  expect((await call('post', `/ai-jobs/${missingId()}/cancel`, owner, {})).status).toBe(403);
 });
 
 test('an Owner removing a member is recorded under the organization', async () => {

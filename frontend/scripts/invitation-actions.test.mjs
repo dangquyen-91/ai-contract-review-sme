@@ -40,6 +40,8 @@ function harness(file, mutations) {
       useCreateInvitationMutation: () => mutations.create,
       useRevokeInvitationMutation: () => mutations.revoke,
       useRemoveMemberMutation: () => mutations.remove ?? {},
+      useCreateInternalMemberMutation: () => mutations.createInternal ?? {},
+      useResetMemberPasswordMutation: () => mutations.resetPassword ?? {},
       useInvitationPreview: () => ({ data: { email: 'test@example.com', organizationName: 'Test', role: 'staff', expiresAt: '2026-10-20T00:00:00Z' } }),
       useOrganizationMembers: () => ({ data: { items: mutations.members ?? [], total: mutations.members?.length ?? 0, pages: 1 } }),
       useOrganizationInvitations: () => ({ data: { items: [{ _id: 'invitation-1', email: 'test@example.com', status: 'pending' }], total: 1, pages: 1 } }),
@@ -67,6 +69,9 @@ function find(node, predicate) {
   if (typeof node.type === 'function') return find(node.type(node.props), predicate);
   return [...(predicate(node) ? [node] : []), ...find(node.props?.children, predicate)];
 }
+const text = (node) => Array.isArray(node) ? node.map(text).join('') : node && typeof node === 'object' ? text(node.props?.children) : typeof node === 'string' ? node : '';
+const plain = (value) => JSON.parse(JSON.stringify(value));
+const buttonWith = (tree, label) => find(tree, (node) => node.type === 'button' && text(node.props.children).includes(label))[0];
 const token = 'a'.repeat(64);
 const user = { email: 'test@example.com', orgId: null };
 
@@ -135,7 +140,7 @@ test('Invitation form follows mutation pending and duplicate submissions are pre
   const create = { isPending: false, mutateAsync: (input) => { assert.equal(input.role, 'staff'); count++; return request.promise; } };
   const ctx = harness('../components/members/members-workspace.tsx', { create, revoke: {} });
   const props = { orgId: 'org-1', organizationName: 'Test' };
-  find(ctx.render(props), (node) => node.type === 'button')[0].props.onClick();
+  buttonWith(ctx.render(props), 'Mời qua email').props.onClick();
   const form = find(ctx.render(props), (node) => Boolean(node.props?.onSubmit))[0];
   const event = { preventDefault() {} };
   const first = form.props.onSubmit(event); await form.props.onSubmit(event);
@@ -144,6 +149,50 @@ test('Invitation form follows mutation pending and duplicate submissions are pre
   assert.equal(find(ctx.render(props), (node) => Boolean(node.props?.onSubmit))[0].props.submitting, true);
   request.resolve(); await first; create.isPending = false;
   assert.equal(find(ctx.render(props), (node) => Boolean(node.props?.onSubmit)).length, 0);
+});
+
+test('creating an internal account submits once, then shows the sign-in details until the dialog closes', async () => {
+  const request = deferred(); let count = 0;
+  const createInternal = { isPending: false, mutateAsync: (input) => { count++; assert.deepEqual(input, { name: 'Lê Văn Bình', username: 'binh.le' }); return request.promise; } };
+  const ctx = harness('../components/members/members-workspace.tsx', { create: {}, revoke: {}, createInternal });
+  const props = { orgId: 'org-1', organizationName: 'Test' };
+  const dialog = () => find(ctx.render(props), (node) => node.props && 'credentials' in node.props && 'accountDomain' in node.props)[0];
+  assert.equal(dialog(), undefined);
+  buttonWith(ctx.render(props), 'Tạo tài khoản nội bộ').props.onClick();
+  assert.equal(dialog().props.credentials, null);
+  const first = dialog().props.onSubmit({ name: 'Lê Văn Bình', username: 'binh.le' });
+  await dialog().props.onSubmit({ name: 'Lê Văn Bình', username: 'binh.le' });
+  assert.equal(count, 1);
+  request.resolve({ member: { id: 'u1', name: 'Lê Văn Bình' }, loginEmail: 'binh.le@test.lawscan.local', temporaryPassword: 'Abcdefgh2345' });
+  await first;
+  assert.deepEqual(plain(dialog().props.credentials), { name: 'Lê Văn Bình', loginEmail: 'binh.le@test.lawscan.local', temporaryPassword: 'Abcdefgh2345' });
+  dialog().props.onClose();
+  assert.equal(dialog(), undefined);
+  // Reopening never shows the previous temporary password again.
+  buttonWith(ctx.render(props), 'Tạo tài khoản nội bộ').props.onClick();
+  assert.equal(dialog().props.credentials, null);
+});
+
+test('only internal accounts offer a password reset, which shows the new temporary password once', async () => {
+  let count = 0;
+  const resetPassword = { isPending: false, mutateAsync: async (id) => { count++; assert.equal(id, 'internal-1'); return { id, loginEmail: 'an@test.lawscan.local', temporaryPassword: 'Zyxwvuts9876' }; } };
+  const members = [
+    { id: 'internal-1', name: 'Nội Bộ', email: 'an@test.lawscan.local', role: 'staff', isActive: true, managed: true },
+    { id: 'invited-1', name: 'Được Mời', email: 'moi@example.com', role: 'staff', isActive: true, managed: false },
+  ];
+  const ctx = harness('../components/members/members-workspace.tsx', { create: {}, revoke: {}, resetPassword, members });
+  const props = { orgId: 'org-1', organizationName: 'Test' };
+  const table = () => find(ctx.render(props), (node) => node.props && 'onResetPassword' in node.props)[0];
+  const dialog = () => find(ctx.render(props), (node) => node.props && 'onConfirm' in node.props && 'credentials' in node.props)[0];
+  table().props.onResetPassword(members[1]);
+  assert.equal(dialog(), undefined);
+  table().props.onResetPassword(members[0]);
+  assert.equal(dialog().props.credentials, null);
+  await dialog().props.onConfirm();
+  assert.equal(count, 1);
+  assert.deepEqual(plain(dialog().props.credentials), { name: 'Nội Bộ', loginEmail: 'an@test.lawscan.local', temporaryPassword: 'Zyxwvuts9876' });
+  dialog().props.onClose();
+  assert.equal(dialog(), undefined);
 });
 
 test('Revoking uses mutation variables for the busy row and rejects concurrent revoke actions', async () => {

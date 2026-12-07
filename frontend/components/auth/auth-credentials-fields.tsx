@@ -2,12 +2,7 @@ import Link from "next/link";
 import { get, type FieldError, type UseFormReturn } from "react-hook-form";
 import { AuthInput } from "./auth-input";
 import { AuthPasswordFields } from "./auth-password-fields";
-import type { AccountType, AuthFormValues } from "@/types/auth";
-
-const accountTypes: { value: AccountType; label: string; hint: string }[] = [
-  { value: "personal", label: "Cá nhân", hint: "Rà soát hợp đồng của riêng bạn" },
-  { value: "organization", label: "Tổ chức", hint: "Tạo tổ chức và làm việc cùng đội ngũ" },
-];
+import type { AuthFormValues } from "@/types/auth";
 
 export function AuthCredentialsFields({
   form,
@@ -17,7 +12,6 @@ export function AuthCredentialsFields({
   accountExists,
   password,
   confirmPassword,
-  accountType,
 }: {
   form: UseFormReturn<AuthFormValues>;
   isRegister: boolean;
@@ -26,7 +20,6 @@ export function AuthCredentialsFields({
   accountExists: boolean;
   password: string;
   confirmPassword: string;
-  accountType: AccountType;
 }) {
   const {
     register,
@@ -36,31 +29,6 @@ export function AuthCredentialsFields({
 
   return (
     <>
-      {isRegister && !invited && (
-        <fieldset className="m-0 min-w-0 border-0 p-0">
-          <legend className="mb-2 p-0 text-[11px] font-semibold text-[#253858]">Loại tài khoản</legend>
-          <div className="grid grid-cols-2 gap-2.5">
-            {accountTypes.map((option) => {
-              const selected = accountType === option.value;
-              return (
-                <label
-                  key={option.value}
-                  className={`flex cursor-pointer flex-col gap-1 rounded-[10px] border border-solid px-3 py-2.5 transition-colors has-[:focus-visible]:[outline:3px_solid_#8ab8fa] has-[:focus-visible]:outline-offset-2 ${selected ? "border-[#0868ed] bg-[#f1f7ff]" : "border-[#dfe6ef] bg-white hover:border-[#b9cce6]"}`}
-                >
-                  <span className="flex items-center gap-2 text-[12px] font-semibold text-[#14233c]">
-                    <input type="radio" value={option.value} className="m-0 size-[14px] accent-[#0868ed]" {...register("accountType")} />
-                    {option.label}
-                  </span>
-                  <span className="text-[10px] leading-snug text-[#69788e]">{option.hint}</span>
-                </label>
-              );
-            })}
-          </div>
-          <p className="mb-0 mt-1.5 text-[10px] leading-snug text-[#69788e]">
-            Loại tài khoản không thể đổi sau khi đăng ký.
-          </p>
-        </fieldset>
-      )}
       {isRegister && (
         <AuthInput
           id="name"

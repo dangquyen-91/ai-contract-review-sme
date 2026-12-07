@@ -814,46 +814,15 @@ test('Invitation Dialog labels itself, blocks dismissal while sending and restor
   }
 });
 
-test('creating an organization from the menu opens a form in place instead of leaving the page', async () => {
-  const submitted = [];
-  modules.set('hooks/onboarding/use-onboarding-workflow.ts', { exports: { useOnboardingWorkflow: () => ({
-    busy: false, error: '', setupCompleted: false, clearError() {}, createOrganization: async (values) => { submitted.push(values); },
-  }) } });
-  modules.set('hooks/organizations/use-industry-options.ts', { exports: { useIndustryOptionsQuery: () => ({ industries: [{ code: 'legal', name: 'Pháp lý' }], isPending: false, isFetching: false, refetch() {} }) } });
-  modules.set('hooks/organizations/use-vietnam-addresses.ts', { exports: { useVietnamAddresses: () => ({ data: { provinces: [] }, isPending: false, isError: false, refetch() {} }) } });
-  let membership = null;
-  modules.set('hooks/dashboard/use-organization-membership.ts', { exports: { useOrganizationMembership: () => membership } });
+test('dashboard navigation offers no way to create an organization: the account type is fixed at sign-up', () => {
   const { DashboardNavigation } = load('components/layouts/dashboard/dashboard-sidebar.tsx');
   const items = [
     { key: 'review', href: '/review', label: 'Tải & rà soát', icon: 'upload' },
-    { key: 'create-organization', href: '/chon-to-chuc', dialog: 'create-organization', label: 'Tạo tổ chức', icon: 'building' },
-  ];
-  const host = document.createElement('div'); document.body.append(host);
-  const root = createRoot(host);
-  try {
-    await React.act(async () => root.render(React.createElement(DashboardNavigation, { items, activeKey: 'review' })));
-    assert.equal(host.querySelector('a[href="/chon-to-chuc"]'), null);
-    assert.ok(host.querySelector('a[href="/review"]'));
-    const trigger = [...host.querySelectorAll('button')].find((node) => node.textContent.includes('Tạo tổ chức'));
-    assert.equal(trigger.getAttribute('aria-haspopup'), 'dialog');
-    assert.equal(document.querySelector('[role="dialog"]'), null);
-    await React.act(async () => trigger.click()); await flush();
-    const dialog = document.querySelector('[role="dialog"]');
-    assert.ok(dialog);
-    assert.match(dialog.textContent, /Tạo tổ chức của bạn/);
-    assert.ok(dialog.querySelector('#organization-name'));
-    // The onboarding page's "back to choices" link has no place in the dialog.
-    assert.ok(!dialog.textContent.includes('Quay lại lựa chọn'));
-    assert.equal(window.location.pathname, '/');
-  } finally { await React.act(async () => root.unmount()); await flush(); host.remove(); }
-  // An account already in an organization cannot create another: the item is hidden, its group heading kept.
-  membership = { orgId: 'org', role: 'staff' };
-  const grouped = [
-    { key: 'review', href: '/review', label: 'Tải & rà soát', icon: 'upload' },
-    { key: 'create-organization', href: '/chon-to-chuc', dialog: 'create-organization', label: 'Tạo tổ chức', icon: 'building', group: 'Hỗ trợ' },
+    { key: 'sample-report', href: '/sample-report', label: 'Báo cáo mẫu', icon: 'search', group: 'Hỗ trợ' },
     { key: 'subscription', href: '/subscription', label: 'Gói dịch vụ', icon: 'sparkle' },
   ];
-  const html = renderToStaticMarkup(React.createElement(DashboardNavigation, { items: grouped, activeKey: 'review' }));
-  assert.doesNotMatch(html, /Tạo tổ chức/);
-  assert.match(html, /Hỗ trợ<\/p>.*Gói dịch vụ/s);
+  const html = renderToStaticMarkup(React.createElement(DashboardNavigation, { items, activeKey: 'review' }));
+  assert.doesNotMatch(html, /Tạo tổ chức|aria-haspopup/);
+  assert.match(html, /href="\/review"/);
+  assert.match(html, /Hỗ trợ<\/p>.*Báo cáo mẫu.*Gói dịch vụ/s);
 });

@@ -18,10 +18,12 @@ const { OrganizationModel } = require('../dist/models/organization.model');
 const { deleteContract } = require('../dist/services/contract/contract.service');
 const { ExpertReviewModel } = require('../dist/models/expertReview.model');
 const { ExpertWorkRecordModel } = require('../dist/models/expertWorkRecord.model');
-const { ExpertChatMessageModel } = require('../dist/models/expertChatMessage.model');
 const router = require('../dist/routes/review.routes').default;
 const { errorHandler } = require('../dist/middlewares/errorHandler');
 const oid = () => new mongoose.Types.ObjectId();
+// Chat messages are stored on the verification session (ExpertReview.messages).
+const storedMessages = async (filter = {}) =>
+  (await ExpertReviewModel.collection.find(filter).toArray()).flatMap(review => review.messages ?? []);
 const ids = Object.fromEntries(['owner', 'staff', 'otherStaff', 'expert', 'otherExpert', 'user', 'otherUser', 'administrator', 'manager', 'org', 'otherOrg'].map(k => [k, oid()]));
 let replica, app, reviewId, contractId, verification;
 
@@ -42,7 +44,7 @@ beforeAll(async () => {
   replica = await MongoMemoryReplSet.create({ replSet: { count: 1 } });
   await mongoose.connect(replica.getUri());
   await Promise.all(mongoose.modelNames().map(name => mongoose.model(name).init()));
-  await Promise.all([UserModel.init(), MembershipModel.init(), ContractModel.init(), ExpertReviewModel.init(), ExpertWorkRecordModel.init(), ExpertChatMessageModel.init()]);
+  await Promise.all([UserModel.init(), MembershipModel.init(), ContractModel.init(), ExpertReviewModel.init(), ExpertWorkRecordModel.init()]);
   for (const role of ['owner', 'staff', 'otherStaff', 'expert', 'otherExpert', 'user', 'otherUser', 'administrator', 'manager']) {
     await UserModel.create({ _id: ids[role], name: role, email: `${role}@test.local`, passwordHash: 'unused', emailVerifiedAt: new Date(),
       ...(['expert', 'otherExpert', 'administrator', 'manager'].includes(role) ? { platformRole: role === 'otherExpert' ? 'expert' : role } : {}) });
@@ -52,7 +54,7 @@ beforeAll(async () => {
   app = express(); app.use(express.json()); app.use('/reviews', router); app.use(errorHandler);
 });
 beforeEach(async () => {
-  await Promise.all([ExpertChatMessageModel.deleteMany({}), ExpertReviewModel.deleteMany({}), ExpertWorkRecordModel.deleteMany({}), ContractModel.deleteMany({})]);
+  await Promise.all([ExpertReviewModel.deleteMany({}), ExpertWorkRecordModel.deleteMany({}), ContractModel.deleteMany({})]);
   reviewId = oid(); contractId = oid();
   await ContractModel.collection.insertOne({ _id: contractId, orgId: ids.org, title: 'Test contract' });
   verification = await ExpertReviewModel.create({ reviewId, contractId, orgId: ids.org, requestedBy: ids.staff, expertId: ids.expert, status: 'in_progress', attempt: 1, requestedAt: new Date(), assignedAt: new Date() });
@@ -70,7 +72,7 @@ test('requester and assigned Expert exchange messages; content is encrypted at r
   expect(response.body.data.message.senderName).toBe('expert');
   expect(JSON.stringify(history.body.data.items)).not.toMatch(/test\.local|passwordHash/);
   expect(history.body.data.canSend).toBe(true);
-  const raw = await ExpertChatMessageModel.collection.findOne({ senderId: ids.expert });
+  const raw = (await storedMessages()).find(m => String(m.senderId) === String(ids.expert));
   expect(raw.content).toMatch(/^enc:v1:/);
   expect(raw.content).not.toContain('kiểm tra');
 });
@@ -91,14 +93,14 @@ test('requires authentication and rejects invalid IDs, blank/long content and fo
   for (const body of [{ content: '  ' }, { content: 'a'.repeat(2001) }, { content: 'enc:v1:invalid' }, { senderId: String(ids.expert) }, { attempt: '1' }, { clientMessageId: 'invalid' }]) {
     expect((await send('staff', body)).status).toBe(400);
   }
-  expect(await ExpertChatMessageModel.countDocuments()).toBe(0);
+  expect(await storedMessages()).toHaveLength(0);
 });
 
 test('duplicate and concurrent retries create one message; changed content conflicts', async () => {
   const body = { clientMessageId: randomUUID(), content: 'Một tin nhắn duy nhất' };
   const responses = await Promise.all([send('staff', body), send('staff', body)]);
   expect(responses.map(r => r.status).sort()).toEqual([200, 201]);
-  expect(await ExpertChatMessageModel.countDocuments()).toBe(1);
+  expect(await storedMessages()).toHaveLength(1);
   expect((await send('staff', { ...body, content: 'Nội dung khác' })).status).toBe(409);
 });
 
@@ -161,11 +163,10 @@ test('removed member and deleted contract lose access', async () => {
 test('cursor order follows committed sequence even when ObjectIds sort differently', async () => {
   await send('staff', { content: 'First' });
   await send('expert', { content: 'Second' });
-  const rows = await ExpertChatMessageModel.collection.find({}).sort({ sequence: 1 }).toArray();
-  await ExpertChatMessageModel.collection.deleteMany({});
+  const rows = (await storedMessages()).sort((a, b) => a.sequence - b.sequence);
   rows[0]._id = new mongoose.Types.ObjectId('ffffffffffffffffffffffff');
   rows[1]._id = new mongoose.Types.ObjectId('000000000000000000000001');
-  await ExpertChatMessageModel.collection.insertMany(rows);
+  await ExpertReviewModel.collection.updateOne({ _id: verification._id }, { $set: { messages: rows } });
   const page = (await get('staff', { limit: 1 })).body.data;
   expect(page.items[0].content).toBe('Second');
   const older = (await get('staff', { before: page.nextBefore })).body.data;
@@ -180,15 +181,16 @@ test('sending concurrently with closure either saves before closure or returns a
     ExpertReviewModel.updateOne({ _id: verification.id }, { $set: { status: 'returned' } }),
   ]);
   expect([201, 409]).toContain(response.status);
-  expect(await ExpertChatMessageModel.countDocuments()).toBe(response.status === 201 ? 1 : 0);
+  expect(await storedMessages()).toHaveLength(response.status === 201 ? 1 : 0);
   expect((await send('expert')).status).toBe(409);
 });
 
 test('deleting a contract removes expert messages without removing another conversation', async () => {
   await send('staff');
   const untouchedContract = oid();
-  await ExpertChatMessageModel.create({ expertReviewId: oid(), contractId: untouchedContract, attempt: 1, sequence: 1, senderId: ids.staff, senderType: 'requester', clientMessageId: randomUUID(), content: 'Other chat' });
+  await ExpertReviewModel.collection.insertOne({ reviewId: oid(), contractId: untouchedContract, orgId: ids.org, requestedBy: ids.staff, status: 'in_progress', attempt: 1,
+    messages: [{ _id: oid(), attempt: 1, sequence: 1, senderId: ids.staff, senderType: 'requester', clientMessageId: randomUUID(), content: 'Other chat', createdAt: new Date() }] });
   await deleteContract(String(ids.org), String(contractId));
-  expect(await ExpertChatMessageModel.countDocuments({ contractId })).toBe(0);
-  expect(await ExpertChatMessageModel.countDocuments({ contractId: untouchedContract })).toBe(1);
+  expect(await storedMessages({ contractId })).toHaveLength(0);
+  expect(await storedMessages({ contractId: untouchedContract })).toHaveLength(1);
 });

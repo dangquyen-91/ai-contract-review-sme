@@ -1,5 +1,6 @@
-export const planCodes = ["personal_free", "personal_pro", "business_starter", "business_pro"] as const;
-export type PlanCode = typeof planCodes[number];
+// Managers can add plans, so a plan code is any code matching this pattern.
+export const PLAN_CODE_PATTERN = /^[a-z][a-z0-9_]{2,39}$/;
+export type PlanCode = string;
 export type PlanAudience = "personal" | "business";
 
 export type SubscriptionPlan = {
@@ -42,6 +43,8 @@ export type RenewalState = {
   status: "none" | "not_open" | "open" | "grace" | "renewed";
   planCode: PlanCode | null;
   payable: boolean;
+  // The plan to renew was taken off sale, so the account has to choose another plan.
+  offSale?: boolean;
   dueAt: string | null;
   opensAt: string | null;
   graceUntil: string | null;

@@ -1,6 +1,6 @@
 import type { AuthUser } from "@/types/auth";
 import { workspacePath } from "@/lib/routing/workspace-path";
-import { planCodes } from "@/types/subscription";
+import { PLAN_CODE_PATTERN } from "@/types/subscription";
 
 // Keep payment context across password, Google and OTP sign-in without open redirects.
 export function safeAuthReturn(value: unknown) {
@@ -11,7 +11,7 @@ export function safeAuthReturn(value: unknown) {
     if (url.pathname === "/profile") return "/profile";
     if (url.pathname === "/pricing/confirm") {
       const plan = url.searchParams.get("plan");
-      return planCodes.some(code => code === plan) ? `/pricing/confirm?plan=${plan}` : null;
+      return plan && PLAN_CODE_PATTERN.test(plan) ? `/pricing/confirm?plan=${plan}` : null;
     }
     if (["/payment/result", "/payment/cancel", "/payment/failed"].includes(url.pathname)) {
       const code = url.searchParams.get("orderCode") ?? "";

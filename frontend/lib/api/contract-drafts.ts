@@ -21,6 +21,7 @@ export const contractDraftsApi = {
     return apiRequest<ContractDraft>({ url: `${base}/import`, method: 'POST', data, timeout: 60_000 });
   },
   openStudio: (id: string, revision: number) => apiRequest<ContractDraft>({ url: `${base}/${id}/studio`, method: 'POST', data: { revision } }),
+  recognizeFields: (id: string, revision: number) => apiRequest<{ draft: ContractDraft; recognized: number; placed: number; charged: boolean }>({ url: `${base}/${id}/recognize-fields`, method: 'POST', data: { revision }, timeout: 110_000 }),
   copyLatest: (id: string, revision: number) => apiRequest<ContractDraft>({ url: `${base}/${id}/copy-latest`, method: 'POST', data: { revision } }),
   saveStudio: (id: string, revision: number, input: { title: string; ourParty: string; input: Record<string, string>; document: StudioDocument; legalSourceIds?: string[] }) => apiRequest<ContractDraft>({ url: `${base}/${id}`, method: 'PATCH', data: { ...input, content: '', revision } }),
   assistantHistory: (id: string) => apiRequest<StudioProposal[]>({ url: `${base}/${id}/assistant` }),

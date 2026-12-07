@@ -21,7 +21,7 @@ const classification = load('../lib/contracts/contract-classification.ts');
 const planCodes = ['personal_free', 'personal_pro', 'business_starter', 'business_pro'];
 const state = load('../lib/subscription/payment-state.ts');
 const originCheck = load('../lib/api/request-origin.ts');
-const returns = load('../lib/auth/auth-return.ts', { '@/lib/routing/workspace-path': { workspacePath: () => '/dashboard/owner' }, '@/types/subscription': { planCodes } });
+const returns = load('../lib/auth/auth-return.ts', { '@/lib/routing/workspace-path': { workspacePath: () => '/dashboard/owner' }, '@/types/subscription': { PLAN_CODE_PATTERN: /^[a-z][a-z0-9_]{2,39}$/ } });
 const order = { orderCode: 1234567890123, orgId: 'a'.repeat(24), planCode: 'business_starter', action: 'purchase',
   amount: 499000, currency: 'VND', status: 'pending', checkoutUrl: 'https://pay.payos.vn/web/test',
   qrCode: null, expiresAt: '2026-10-19T10:00:00Z', paidAt: null, fulfilledAt: null, fulfillmentError: null, providerError: null };
@@ -207,11 +207,16 @@ test('personal payment result stays on order status instead of asking an authent
     '@/lib/routing/workspace-path': { workspacePath: () => '/dashboard' },
     '@/lib/subscription/billing-account': billing,
     './payment-order-status': { PaymentOrderStatus: 'fixture-order-status' },
+    './payment-failed-status': { PaymentFailedStatus: 'fixture-failed-status' },
   }).PaymentResult;
   const account = { id: 'c'.repeat(24), orgId: null, role: 'user' };
   const result = Component({ user: account, orderCode: order.orderCode, cancelled: false });
   assert.equal(result.type, 'fixture-order-status');
   assert.equal(result.props.orgId, account.id);
+  // The failure page shows the same order through its own view.
+  const failed = Component({ user: account, orderCode: order.orderCode, cancelled: false, failed: true });
+  assert.equal(failed.type, 'fixture-failed-status');
+  assert.equal(failed.props.orgId, account.id);
 });
 
 test('rapid checkout clicks create one request and navigate only to its returned payOS URL', async () => {
@@ -282,4 +287,17 @@ test('quota errors point owners to top-ups only when a paid plan is active', () 
   assert.equal(quota.quotaRecovery({ status: 'expired', plan: null }).href, '/goi-dich-vu');
   assert.equal(quota.canBuyTopUp('owner') && quota.canBuyTopUp('user'), true);
   assert.equal(quota.canBuyTopUp('staff'), false);
+});
+
+test('only unpaid failed or expired orders use the failure page, and retrying starts the same purchase', () => {
+  const base = { paidAt: null, fulfilledAt: null };
+  assert.equal(state.isFailedPayment({ ...base, status: 'failed' }), true);
+  assert.equal(state.isFailedPayment({ ...base, status: 'expired' }), true);
+  for (const status of ['creating', 'pending', 'paid', 'cancelled']) assert.equal(state.isFailedPayment({ ...base, status }), false, status);
+  // Money received outweighs a failed status: that order is handled on the result page.
+  assert.equal(state.isFailedPayment({ status: 'failed', paidAt: '2026-12-01T00:00:00Z', fulfilledAt: null }), false);
+  assert.equal(state.retryPaymentHref({ purpose: 'subscription', planCode: 'business_pro' }), '/pricing/confirm?plan=business_pro');
+  assert.equal(state.retryPaymentHref({ purpose: 'top_up' }), '/subscription');
+  assert.equal(state.retryPaymentHref({ purpose: 'contract_review', contractId: 'a'.repeat(24) }), `/contract/${'a'.repeat(24)}`);
+  assert.equal(state.retryPaymentHref({ purpose: 'subscription', planCode: null }), '/pricing');
 });

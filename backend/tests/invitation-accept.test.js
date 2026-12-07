@@ -1,4 +1,4 @@
-// Unit test cases for MEM-07 acceptInvitation (UTCID01–UTCID20 in the test-case sheet).
+// Unit test cases for MEM-07 acceptInvitation (UTCID01–UTCID21 in the test-case sheet).
 const {
   DAY, start, stop, account, ownerWithCompany, seedInvitation, call, errorOf, statusOf, membershipOf,
   UserModel, OrganizationModel, OrganizationInvitationModel,
@@ -8,10 +8,13 @@ const { sessionOf } = require('./helpers/accounts');
 const byToken = (token, user) => call('post', '/invitations/accept', user, { token });
 const byId = (invitation, user) => call('post', `/invitations/received/${invitation.id}/accept`, user);
 const UNUSABLE = 'Lời mời không hợp lệ, đã hết hạn, đã bị thu hồi hoặc đã được sử dụng.';
+const PERSONAL = 'Lời mời chỉ dành cho tài khoản mới đăng ký bằng email được mời. Tài khoản cá nhân đã có không thể tham gia tổ chức.';
+/** An invitation, then the new account the invitee registers with the invited email. */
 async function invited(fields = {}, role = 'user', orgId) {
   const { company, owner } = await ownerWithCompany();
-  const user = await account(role, orgId, { hasCompletedOnboarding: false });
-  return { company, owner, user, ...(await seedInvitation(company, owner, { email: user.email, ...fields })) };
+  const seeded = await seedInvitation(company, owner, fields);
+  const user = await account(role, orgId, { email: seeded.invitation.email, hasCompletedOnboarding: false });
+  return { company, owner, user, ...seeded };
 }
 
 beforeAll(start);
@@ -156,16 +159,18 @@ test('UTCID16: an account registered after the invitation was sent can still joi
   expect((await membershipOf(user)).orgId).toEqual(company._id);
 });
 
-test('UTCID17: a former Owner whose organization was deleted can join another one', async () => {
+test('UTCID17: a former Owner whose organization was deleted is a personal account and cannot join another one', async () => {
   const old = await ownerWithCompany('Công ty đã giải thể');
   expect((await call('delete', `/organizations/${old.company.id}`, old.owner)).status).toBe(204);
   old.owner.testSession = await sessionOf(old.owner);
   const { company, owner } = await ownerWithCompany();
   const { token, invitation } = await seedInvitation(company, owner, { email: old.owner.email });
   const response = await byToken(token, old.owner);
-  expect(response.status).toBe(200);
-  expect(response.body.data.user).toMatchObject({ orgId: company.id, role: 'staff' });
-  expect(await statusOf(invitation)).toBe('accepted');
+  expect(response.status).toBe(409);
+  expect(response.body.error.code).toBe('PERSONAL_ACCOUNT_CANNOT_JOIN');
+  expect(errorOf(response)).toBe(PERSONAL);
+  expect(await membershipOf(old.owner)).toBeNull();
+  expect(await statusOf(invitation)).toBe('pending');
 });
 
 test('UTCID18: the same invitation accepted twice at the same time is used once', async () => {
@@ -176,9 +181,11 @@ test('UTCID18: the same invitation accepted twice at the same time is used once'
 });
 
 test('UTCID19: two invitations accepted at the same time join only one organization', async () => {
-  const { user, token, invitation } = await invited();
+  const first = await ownerWithCompany();
   const other = await ownerWithCompany('Công ty cạnh tranh');
-  const second = await seedInvitation(other.company, other.owner, { email: user.email });
+  const { token, invitation } = await seedInvitation(first.company, first.owner);
+  const second = await seedInvitation(other.company, other.owner, { email: invitation.email });
+  const user = await account('user', undefined, { email: invitation.email });
   const responses = await Promise.all([byToken(token, user), byToken(second.token, user)]);
   expect(responses.filter((response) => response.status === 200)).toHaveLength(1);
   const statuses = [await statusOf(invitation), await statusOf(second.invitation)].sort();
@@ -193,4 +200,16 @@ test('UTCID20: accepting while the organization is deleted never leaves an orpha
   const membership = await membershipOf(user);
   if (membership) expect(await OrganizationModel.exists({ _id: membership.orgId })).toBeTruthy();
   else expect(await statusOf(invitation)).not.toBe('accepted');
+});
+
+test('UTCID21: a personal account created before the invitation cannot join, by link or in the app', async () => {
+  const { company, owner } = await ownerWithCompany();
+  const person = await account('user', undefined, { hasCompletedOnboarding: false });
+  const { token, invitation } = await seedInvitation(company, owner, { email: person.email });
+  for (const response of [await byToken(token, person), await byId(invitation, person)]) {
+    expect(response.status).toBe(409);
+    expect(errorOf(response)).toBe(PERSONAL);
+  }
+  expect(await membershipOf(person)).toBeNull();
+  expect(await statusOf(invitation)).toBe('pending');
 });

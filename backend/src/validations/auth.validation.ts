@@ -27,7 +27,6 @@ export const registerSchema = z.object({
       'Mật khẩu này quá phổ biến. Hãy chọn mật khẩu khác.',
     ),
   invitationToken: invitationTokenSchema.optional(),
-  accountType: z.enum(['personal', 'organization']).optional(),
 });
 
 export const loginSchema = z.object({

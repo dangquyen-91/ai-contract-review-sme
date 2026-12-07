@@ -1,11 +1,11 @@
 import { z } from 'zod';
-import { PLAN_CODES, TOP_UP_PACK_CODES } from '../models/subscription.model';
+import { PLAN_CODE_PATTERN, TOP_UP_PACK_CODES } from '../models/subscription.model';
 import { PAYMENT_ACTIONS } from '../models/payment.model';
 import { PAYMENT_HISTORY_INVOICES, PAYMENT_HISTORY_PURPOSES, PAYMENT_HISTORY_STATUSES } from '../services/billing/paymentHistory.service';
 
 const subscriptionPaymentSchema = z
   .object({
-    planCode: z.enum(PLAN_CODES),
+    planCode: z.string().regex(PLAN_CODE_PATTERN, 'Mã gói không hợp lệ.'),
     action: z.enum(PAYMENT_ACTIONS),
   })
   .strict();

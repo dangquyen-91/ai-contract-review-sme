@@ -1,4 +1,4 @@
-// Unit test cases for ONB-01 completeOnboarding (UTCID01–UTCID06 in the test-case sheet).
+// Unit test cases for ONB-01 completeOnboarding (UTCID01–UTCID08 in the test-case sheet).
 process.env.NODE_ENV = 'test';
 process.env.MONGODB_URI = 'mongodb://127.0.0.1/unused';
 process.env.JWT_ACCESS_SECRET = 'onboarding-test-access';
@@ -90,4 +90,18 @@ test('UTCID06: a token issued before a password change is rejected', async () =>
   const response = await complete(user.testSession.accessToken);
   expect(response.status).toBe(401);
   expect(response.body.error.message).toBe('Quyền của tài khoản vừa thay đổi. Vui lòng tải lại trang.');
+});
+
+test('UTCID07: finishing onboarding without an organization makes the account personal', async () => {
+  const user = await account({ hasCompletedOnboarding: false });
+  expect((await complete(user.testSession.accessToken)).body.data.user.accountType).toBe('personal');
+  expect((await UserModel.findById(user.id)).accountType).toBe('personal');
+});
+
+test('UTCID08: an organization account must create its organization instead of skipping', async () => {
+  const user = await account({ hasCompletedOnboarding: false, accountType: 'organization' });
+  const response = await complete(user.testSession.accessToken);
+  expect(response.status).toBe(409);
+  expect(response.body.error.message).toBe('Tài khoản tổ chức cần tạo tổ chức để hoàn tất thiết lập.');
+  expect((await UserModel.findById(user.id)).hasCompletedOnboarding).toBe(false);
 });

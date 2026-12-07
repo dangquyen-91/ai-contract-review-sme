@@ -129,6 +129,42 @@ export function useTemplateStudio(initial: ContractDraft) {
     });
     setError("");
   }
+  /** A template field that has no place in the text (an uploaded file): its value is kept on its own. */
+  function changeInput(key: string, value: string) {
+    setValues((current) => ({ ...current, input: { ...current.input, [key]: value } }));
+    setError("");
+  }
+  /** Fills the template fields of an uploaded text with AI; uses one drafting unit when it finds any. */
+  async function recognizeFields() {
+    if (lock.current || draft.status !== "draft") return;
+    lock.current = true;
+    setBusy("recognize");
+    setError("");
+    try {
+      const current = await persist();
+      const result = await contractDraftsApi.recognizeFields(
+        current.id,
+        current.revision,
+      );
+      accept(result.draft, undefined, true);
+      if (!result.recognized)
+        toast.info("AI chưa tìm thấy thông tin nào trên văn bản. Không trừ lượt soạn.");
+      else
+        toast.success(
+          `Đã điền ${result.recognized} mục${result.placed ? `, gắn ${result.placed} mục vào vị trí trên văn bản` : ""}. ${result.charged ? "Đã dùng 1 lượt soạn; các lần nhận diện sau trên bản nháp này miễn phí." : "Không trừ lượt soạn."}`,
+        );
+    } catch (reason) {
+      setError(
+        reason instanceof Error
+          ? reason.message
+          : "Chưa nhận diện được thông tin. Vui lòng thử lại.",
+      );
+    } finally {
+      lock.current = false;
+      setBusy("");
+      void client.invalidateQueries({ queryKey: ["org-subscription"] });
+    }
+  }
   function changeTitle(title: string) {
     setValues((current) => ({ ...current, title }));
     setError("");
@@ -321,6 +357,8 @@ export function useTemplateStudio(initial: ContractDraft) {
     run,
     reload,
     changeDocument,
+    changeInput,
+    recognizeFields,
     changeTitle,
     changeLegalSources: (legalSourceIds: string[]) => {
       if (lock.current || draft.status !== "draft") return;

@@ -24,8 +24,10 @@ import { reserveUsage, finishUsage } from '../billing/usage.service';
 import { draftingError } from './draftingErrors';
 import { buildStudioTemplate, importedStudioDocument, legacyStudioDocument } from './studioTemplate';
 import { readUploadText } from './uploadText.service';
+import { isUploadedDraft, missingPlacedFields } from './draftFieldRules';
+import { readDocxContent, type DocxContent, type DraftSnapshot } from './docxImport.service';
 import { DRAFT_IMPORT_MAX_BYTES } from '../../config/draftImport';
-import { normalizeStudioDocument, studioInput, studioText } from './studioDocument';
+import { normalizeStudioDocument, studioInput, studioText, type StudioDocument } from './studioDocument';
 import { createStudioDocx } from './studioDocx.service';
 import { validateStudioLaws } from './studioLegalSources.service';
 import { findMembership } from '../identity/account.service';
@@ -50,11 +52,15 @@ export async function requireDraftAccess(actor: AccessTokenPayload) {
 export function scope(actor: AccessTokenPayload, id?: string): FilterQuery<Draft> {
   return { orgId: actor.orgId ?? null, deletedAt: null, ...(id ? { _id: id } : {}), ...(actor.role !== 'owner' ? { createdBy: actor.sub } : {}) };
 }
+/** AI field recognition runs allowed per draft: the first that fills something uses a unit, the rest are free. */
+export const RECOGNITION_RUN_LIMIT = 5;
 function view(draft: InstanceType<typeof ContractDraftModel>) {
   return {
     ...draftSummary(draft), templateVersion: draft.templateVersion,
     template: JSON.parse(draft.templateJson),
     ourParty: draft.ourParty, input: JSON.parse(draft.inputJson), organization: JSON.parse(draft.organizationJson),
+    uploaded: isUploadedDraft(draft),
+    recognition: { charged: Boolean(draft.recognitionCharged), remaining: Math.max(0, RECOGNITION_RUN_LIMIT - (draft.recognitionRuns ?? 0)) },
     content: draft.content,
     legalSourceIds: (draft.legalSourceIds ?? []).map(String),
     document: draft.documentJson ? JSON.parse(draft.documentJson) : null,
@@ -113,7 +119,33 @@ export async function getDraft(actor: AccessTokenPayload, id: string) {
   await requireDraftAccess(actor);
   return view(await findDraft(actor, id));
 }
-export async function createDraft(actor: AccessTokenPayload, input: DraftInput, importedText?: string) {
+/** An uploaded contract: its text, its Word blocks with formatting, and the draft packed into a LawScan export. */
+type ImportedContract = { text: string } & Partial<DocxContent>;
+/** The draft packed into a LawScan Word file, if it fits the chosen template; otherwise null. */
+function restoredDraft(snapshot: DraftSnapshot | undefined, input: DraftInput, values: Record<string, string>, template: ContractTemplate) {
+  if (!snapshot || snapshot.templateCode !== input.templateCode) return null;
+  try {
+    const document = normalizeStudioDocument(snapshot.document, template);
+    const stored = Object.fromEntries(Object.entries(snapshot.input).filter(([key]) => template.fields.some(field => field.key === key)));
+    const restored = studioInput(document, { ...values, ...stored });
+    validateInput(input.templateCode, restored, input.ourParty, false, template);
+    return { document, values: restored };
+  } catch {
+    return null;
+  }
+}
+/** The studio document of an uploaded file: its Word formatting when it can be kept, else its plain text. */
+function importedDocument(imported: ImportedContract, template: ContractTemplate) {
+  if (imported.blocks?.length) {
+    try {
+      return importedStudioDocument(imported.blocks, template);
+    } catch {
+      // Formatting the editor cannot hold; the plain text is used instead.
+    }
+  }
+  return importedStudioDocument(imported.text, template);
+}
+export async function createDraft(actor: AccessTokenPayload, input: DraftInput, imported?: ImportedContract) {
   const organization = await requireDraftAccess(actor);
   const personal = actor.role === 'user';
   const template = await publishedAccountTemplate(input.templateCode, personal, input.templateId);
@@ -123,24 +155,31 @@ export async function createDraft(actor: AccessTokenPayload, input: DraftInput, 
     : { companyName: organization.name, companyAddress: organization.address ?? '', companyTaxCode: organization.taxCode ?? '' };
   const values = { ...defaults, ...Object.fromEntries(Object.entries(prefilled).filter(([key]) => template.fields.some(field => field.key === key))), ...input.input };
   validateInput(input.templateCode, values, input.ourParty, false, template);
-  const document = importedText !== undefined
-    ? importedStudioDocument(importedText, template)
-    : input.editorMode === 'studio' ? buildStudioTemplate(template, values, organization.name, input.ourParty) : null;
+  const restored = restoredDraft(imported?.snapshot, input, values, template);
+  if (restored) Object.assign(values, restored.values);
+  const document = restored ? restored.document
+    : imported ? importedDocument(imported, template)
+      : input.editorMode === 'studio' ? buildStudioTemplate(template, values, organization.name, input.ourParty) : null;
   const draft = await ContractDraftModel.create({
     ownerType: actor.orgId ? 'organization' : 'personal', orgId: actor.orgId ?? null, createdBy: actor.sub, title: input.title,
     templateCode: input.templateCode, templateVersion: template.version, ourParty: input.ourParty,
     templateJson: JSON.stringify(template),
+    ...(document ? { source: imported && !restored ? 'import' : 'template' } : {}),
     inputJson: JSON.stringify(values), organizationJson: JSON.stringify({ name: organization.name, taxCode: organization.taxCode ?? '', address: organization.address ?? '' }),
     ...(document ? { documentJson: JSON.stringify(document), content: studioText(document, template) } : {}),
   });
   return view(draft);
 }
-/** Creates a studio draft from the text of an uploaded contract file. */
+/**
+ * Creates a studio draft from an uploaded contract file. A Word file LawScan exported and that was
+ * not changed since restores the draft as it was; other Word files keep their formatting.
+ */
 export async function importDraft(actor: AccessTokenPayload, input: DraftImportInput, file?: Express.Multer.File) {
   await requireDraftAccess(actor);
   if (!file || file.buffer.length > DRAFT_IMPORT_MAX_BYTES)
     throw AppError.badRequest('Vui lòng chọn tệp hợp đồng tối đa 10 MB.');
   const { name, text } = await readUploadText(file, 60);
+  const docx = /.docx$/i.test(name) ? await readDocxContent(file.buffer) : null;
   const title = (input.title?.trim() || name.replace(/\.(docx|pdf|txt)$/i, '').trim()).slice(0, 200);
   return createDraft(actor, {
     templateCode: input.templateCode,
@@ -149,7 +188,7 @@ export async function importDraft(actor: AccessTokenPayload, input: DraftImportI
     ourParty: input.ourParty,
     input: {},
     editorMode: 'studio',
-  }, text);
+  }, { text, ...docx });
 }
 export async function updateDraft(actor: AccessTokenPayload, id: string, input: z.infer<typeof updateDraftSchema>) {
   await requireDraftAccess(actor);
@@ -246,7 +285,14 @@ export async function decideDraft(actor: AccessTokenPayload, id: string, revisio
   if (actor.role === 'user' && action === 'submit') throw AppError.badRequest('Hãy tự duyệt bản nháp cá nhân trước khi xuất hợp đồng.');
   if (action === 'return' && !note.trim()) throw AppError.badRequest('Vui lòng nhập lý do yêu cầu chỉnh sửa.');
   if (action !== 'return') {
-    validateInput(draft.templateCode as TemplateCode, JSON.parse(draft.inputJson), draft.ourParty, true, JSON.parse(draft.templateJson));
+    const template = JSON.parse(draft.templateJson) as ContractTemplate;
+    const input = JSON.parse(draft.inputJson) as Record<string, string>;
+    if (isUploadedDraft(draft)) {
+      // An uploaded text needs only the fields placed in it; the values it has must still be valid.
+      validateInput(draft.templateCode as TemplateCode, input, draft.ourParty, false, template);
+      const missing = missingPlacedFields(template, JSON.parse(draft.documentJson) as StudioDocument, input);
+      if (missing.length) throw AppError.badRequest(missing.map(field => `Vui lòng nhập ${field.label.toLowerCase()}`).join('. '));
+    } else validateInput(draft.templateCode as TemplateCode, input, draft.ourParty, true, template);
     if (draft.content.trim().length < 200) throw AppError.badRequest('Vui lòng tạo và kiểm tra nội dung hợp đồng trước.');
   }
   const allowed = action === 'approve' ? ['draft', 'pending_approval'] : action === 'return' ? ['pending_approval'] : ['draft'];
@@ -261,10 +307,14 @@ export async function exportDraft(actor: AccessTokenPayload, id: string) {
   await requireDraftAccess(actor);
   const draft = await findDraft(actor, id);
   if (draft.status !== 'approved') throw AppError.conflict('Cần hoàn tất bản nháp trước khi xuất hợp đồng.');
-  return { content: draft.content, title: draft.title, document: draft.documentJson ? JSON.parse(draft.documentJson) : null, template: JSON.parse(draft.templateJson), buffer: await draftDocx(draft) };
+  return { content: draft.content, title: draft.title, document: draft.documentJson ? JSON.parse(draft.documentJson) : null, template: JSON.parse(draft.templateJson), buffer: await draftDocx(draft, true) };
 }
-function draftDocx(draft: InstanceType<typeof ContractDraftModel>) {
-  return draft.documentJson ? createStudioDocx(JSON.parse(draft.documentJson), JSON.parse(draft.templateJson)) : createDraftDocx(draft.content);
+/** The Word file of a draft; a downloaded copy carries the draft so uploading it again restores it. */
+function draftDocx(draft: InstanceType<typeof ContractDraftModel>, packDraft = false) {
+  if (!draft.documentJson) return createDraftDocx(draft.content);
+  const document = JSON.parse(draft.documentJson);
+  const snapshot = packDraft ? { templateCode: draft.templateCode, document, input: JSON.parse(draft.inputJson) } : undefined;
+  return createStudioDocx(document, JSON.parse(draft.templateJson), snapshot);
 }
 export async function publishDraft(actor: AccessTokenPayload, id: string, revision: number) {
   await requireDraftAccess(actor);

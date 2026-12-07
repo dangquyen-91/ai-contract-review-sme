@@ -28,7 +28,10 @@ export const AUDIT_ACTIONS = [
   'playbook.activate',
   'playbook.test_run',
   // Manager: plan and top-up pack prices and limits
+  'plan.create',
   'plan.update',
+  'plan.activate',
+  'plan.deactivate',
   'plan.update_top_up',
   // Owner: organization, members and plan
   'invitation.create',

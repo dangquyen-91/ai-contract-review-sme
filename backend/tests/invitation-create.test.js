@@ -13,6 +13,14 @@ const { sendInvitationEmail } = require('../dist/services/organization/invitatio
 const invite = (company, user, body) => call('post', `/organizations/${company.id}/invitations`, user, body);
 const countIn = (company) => OrganizationInvitationModel.countDocuments({ orgId: company._id });
 const LIMIT = 'Đã đạt giới hạn thành viên. Vui lòng nâng cấp gói hoặc xóa bớt thành viên.';
+const REGISTERED = 'Email này đã có tài khoản LawScan nên không thể mời vào tổ chức. Vui lòng nhập một email khác chưa đăng ký.';
+async function expectRegisteredRejected(company, owner, email) {
+  const response = await invite(company, owner, { email, role: 'staff' });
+  expect(response.status).toBe(409);
+  expect(response.body.error.code).toBe('EMAIL_ALREADY_REGISTERED');
+  expect(errorOf(response)).toBe(REGISTERED);
+  await expectNothingSent(company);
+}
 async function expectNothingSent(company, count = 0) {
   expect(await countIn(company)).toBe(count);
   expect(sendInvitationEmail).not.toHaveBeenCalled();
@@ -44,11 +52,10 @@ test('UTCID02: an expired invitation can be replaced by a new one', async () => 
   expect(await statusOf(invitation)).toBe('expired');
 });
 
-test('UTCID03: an existing personal account can be invited and does not join before accepting', async () => {
+test('UTCID03: an existing personal account cannot be invited', async () => {
   const { company, owner } = await ownerWithCompany();
   const person = await account();
-  const response = await invite(company, owner, { email: person.email, role: 'staff' });
-  expect(response.status).toBe(201);
+  await expectRegisteredRejected(company, owner, person.email);
   expect(await membershipOf(person)).toBeNull();
 });
 
@@ -96,28 +103,19 @@ test('UTCID08: an email with a pending invitation is rejected', async () => {
 test('UTCID09: a current member is rejected', async () => {
   const { company, owner } = await ownerWithCompany();
   const staff = await account('staff', company._id);
-  const response = await invite(company, owner, { email: staff.email, role: 'staff' });
-  expect(response.status).toBe(409);
-  expect(errorOf(response)).toBe('Người dùng này đã là thành viên.');
-  await expectNothingSent(company);
+  await expectRegisteredRejected(company, owner, staff.email);
 });
 
 test('UTCID10: a member of another organization is rejected', async () => {
   const { company, owner } = await ownerWithCompany();
   const other = await ownerWithCompany('Công ty khác');
-  const response = await invite(company, owner, { email: other.owner.email, role: 'staff' });
-  expect(response.status).toBe(409);
-  expect(errorOf(response)).toBe('Người dùng này đã thuộc tổ chức khác.');
-  await expectNothingSent(company);
+  await expectRegisteredRejected(company, owner, other.owner.email);
 });
 
 test('UTCID11: a system account is rejected', async () => {
   const { company, owner } = await ownerWithCompany();
   const manager = await account('manager');
-  const response = await invite(company, owner, { email: manager.email, role: 'staff' });
-  expect(response.status).toBe(409);
-  expect(errorOf(response)).toBe('Chỉ tài khoản cá nhân mới tham gia được tổ chức.');
-  await expectNothingSent(company);
+  await expectRegisteredRejected(company, owner, manager.email);
 });
 
 test('UTCID12: a failed email marks the invitation as not delivered', async () => {

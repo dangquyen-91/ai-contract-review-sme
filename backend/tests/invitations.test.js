@@ -210,20 +210,33 @@ test('wrong email, expired invitation and revoked invitation cannot be accepted'
   const intended = await makeUser('user', undefined, invitation.email);
   await Invitations.updateOne({ _id: invitation.data.id }, { $set: { expiresAt: new Date(0) } });
   expect((await accept(intended, invitation.token)).status).toBe(400);
-  const fresh = await invite(invitation.email);
+  const fresh = await invite();
+  const freshUser = await makeUser('user', undefined, fresh.email);
   const revoked = await request(app)
     .delete(`/api/v1/organizations/${org.id}/invitations/${fresh.data.id}`)
     .set('Authorization', ownerToken);
   expect(revoked.status).toBe(200);
-  expect((await accept(intended, fresh.token)).status).toBe(400);
+  expect((await accept(freshUser, fresh.token)).status).toBe(400);
   expect(await orgOf(intended.id)).toBeUndefined();
+  expect(await orgOf(freshUser.id)).toBeUndefined();
 });
 
-test('standalone personal user can be invited and joins only after acceptance', async () => {
+test('a standalone personal account cannot be invited', async () => {
   const user = await makeUser();
-  await UserModel.updateOne({ _id: user.id }, { $set: { hasCompletedOnboarding: true } });
+  const response = await request(app)
+    .post(`/api/v1/organizations/${org.id}/invitations`)
+    .set('Authorization', ownerToken)
+    .send({ email: user.email, role: 'staff' });
+  expect(response.status).toBe(409);
+  expect(response.body.error.code).toBe('EMAIL_ALREADY_REGISTERED');
+  expect(await Invitations.countDocuments({ email: user.email })).toBe(0);
+  expect(await orgOf(user.id)).toBeUndefined();
+});
+
+test('a new account joins only after acceptance and its old token stops working', async () => {
+  const invitation = await invite();
+  const user = await makeUser('user', undefined, invitation.email);
   const oldToken = bearer(user);
-  const invitation = await invite(user.email, 'staff');
   expect(await orgOf(user.id)).toBeUndefined();
   const result = await accept(user, invitation.token);
   expect(result.status).toBe(200);
@@ -242,7 +255,7 @@ test('an account registered after the invitation was sent can still join', async
   expect(await orgOf(user.id)).toBe(org.id);
 });
 
-test('deleting an organization releases its owner, who can then accept another invitation', async () => {
+test('deleting an organization releases its owner to a personal account that cannot be invited', async () => {
   const deleted = await OrganizationModel.create({ name: 'Short-lived company' });
   const formerOwner = await makeUser('owner', deleted._id);
   const removed = await request(app)
@@ -252,11 +265,15 @@ test('deleting an organization releases its owner, who can then accept another i
   expect(await orgOf(formerOwner.id)).toBeUndefined();
   // Deletion bumps permissionsVersion, so the former owner signs in again.
   formerOwner.testToken = (await sessionFor(await UserModel.findById(formerOwner.id))).accessToken;
-  const invitation = await invite(formerOwner.email);
-  const response = await accept(formerOwner, invitation.token);
-  expect(response.status).toBe(200);
-  expect(response.body.data.user).toMatchObject({ orgId: org.id, role: 'staff' });
-  expect((await Invitations.findById(invitation.data.id)).status).toBe('accepted');
+  const me = await request(app).get('/api/v1/auth/workspaces').set('Authorization', bearer(formerOwner));
+  expect(me.status).toBe(200);
+  expect(me.body.data.items.map((item) => item.key)).toEqual(['personal']);
+  const blocked = await request(app)
+    .post(`/api/v1/organizations/${org.id}/invitations`)
+    .set('Authorization', ownerToken)
+    .send({ email: formerOwner.email, role: 'staff' });
+  expect(blocked.status).toBe(409);
+  expect(blocked.body.error.code).toBe('EMAIL_ALREADY_REGISTERED');
 });
 
 test('company membership blocks acceptance without consuming invitation', async () => {
@@ -395,8 +412,9 @@ test('received invitations are scoped to the authenticated email and never expos
 });
 
 test('dashboard acceptance assigns orgId and role without needing the email token', async () => {
-  const user = await makeUser();
-  const invitation = await seedReceivedInvitation(user.email, 'staff');
+  const email = `received${++sequence}@example.com`;
+  const invitation = await seedReceivedInvitation(email, 'staff');
+  const user = await makeUser('user', undefined, email);
   const response = await request(app)
     .post(`/api/v1/invitations/received/${invitation.data.id}/accept`)
     .set('Authorization', bearer(user));

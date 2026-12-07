@@ -6,8 +6,9 @@ import { OrganizationChoiceOptions } from "./organization-choice-options";
 import { OrganizationCreateForm } from "./organization-create-form";
 
 /**
- * `organizationOnly`: the account chose "organization" at sign-up, so it goes straight to
- * the organization form and cannot continue as a personal account.
+ * `organizationOnly`: the account already chose "organization" during onboarding (for example
+ * it deleted its organization), so it goes straight to the organization form and cannot
+ * continue as a personal account.
  */
 export function CompanyChoice({ organizationOnly = false }: { organizationOnly?: boolean }) {
   const [view, setView] = useState<"choice" | "create">(organizationOnly ? "create" : "choice");

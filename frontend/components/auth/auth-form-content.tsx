@@ -19,7 +19,6 @@ export function AuthFormContent(props: ResolvedAuthFormProps) {
     password,
     remember,
     confirmPassword,
-    accountType,
     onSubmit,
   } = useAuthForm(props);
   const {
@@ -58,7 +57,6 @@ export function AuthFormContent(props: ResolvedAuthFormProps) {
             accountExists={accountExists}
             password={password}
             confirmPassword={confirmPassword}
-            accountType={accountType}
           />
           {errors.root?.server?.message && (
             <p

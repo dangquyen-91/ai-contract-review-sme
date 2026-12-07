@@ -115,3 +115,84 @@ test('an invalid role is rejected', async () => {
   expect(response.status).toBe(400);
   expect(response.body.error.message).toBe('Vai trò giao kết hợp đồng không hợp lệ.');
 });
+
+// Word files keep their formatting; a file LawScan exported restores the draft it came from.
+const JSZip = require('jszip');
+const { packageDocx } = require('../dist/services/drafting/docx.service');
+const { createStudioDocx } = require('../dist/services/drafting/studioDocx.service');
+const { buildStudioTemplate } = require('../dist/services/drafting/studioTemplate');
+const { accountTemplate } = require('../dist/services/drafting/templatePolicy');
+const run = (text, properties = '') => `<w:r><w:rPr>${properties}</w:rPr><w:t xml:space="preserve">${text}</w:t></w:r>`;
+const para = (runs, properties = '') => `<w:p><w:pPr>${properties}</w:pPr>${runs}</w:p>`;
+const cell = (text) => `<w:tc>${para(run(text), '<w:jc w:val="center"/>')}</w:tc>`;
+const SIGNATURE = '<w:tbl><w:tblPr><w:tblBorders><w:top w:val="nil"/><w:left w:val="nil"/><w:bottom w:val="nil"/><w:right w:val="nil"/><w:insideH w:val="nil"/><w:insideV w:val="nil"/></w:tblBorders></w:tblPr>'
+  + `<w:tr>${cell('ĐẠI DIỆN BÊN A')}${cell('ĐẠI DIỆN BÊN B')}</w:tr><w:tr>${cell('(Ký, ghi rõ họ tên)')}${cell('(Ký, ghi rõ họ tên)')}</w:tr></w:tbl>`;
+const NUMBERING = '<w:numbering xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:abstractNum w:abstractNumId="0"><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="bullet"/></w:lvl></w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num></w:numbering>';
+const bullet = (text) => para(run(text), '<w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr>');
+const formattedDocx = () => packageDocx([
+  para(run('CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM', '<w:b/>'), '<w:jc w:val="center"/>'),
+  para(run('Độc lập – Tự do – Hạnh phúc', '<w:b/><w:u w:val="single"/>'), '<w:jc w:val="center"/>'),
+  para(''),
+  para(run('HỢP ĐỒNG DỊCH VỤ QUẢNG CÁO', '<w:b/><w:sz w:val="32"/>'), '<w:jc w:val="center"/><w:keepNext/>'),
+  para(run('Số: 12/2026/HĐDV', '<w:i/>'), '<w:jc w:val="right"/>'),
+  para(run('Điều 1. Phạm vi công việc', '<w:b/>'), '<w:jc w:val="both"/><w:keepNext/>'),
+  para(run('Bên B thực hiện ') + run('chiến dịch quảng cáo', '<w:b/>') + run(' cho Bên A.'), '<w:jc w:val="both"/>'),
+  bullet('Thiết kế nội dung'),
+  bullet('Đặt quảng cáo'),
+  SIGNATURE,
+].join(''), NUMBERING);
+const texts = (node) => node.type === 'text' ? node.text : (node.content ?? []).map(texts).join('');
+const studio = () => {
+  const template = accountTemplate('service', false);
+  const values = { reference: '07/2026/HĐDV', partnerName: 'Công ty Đối Tác Quảng Cáo', partnerAddress: 'Đà Nẵng', scope: 'Chạy quảng cáo trên mạng xã hội' };
+  return { template, values, document: buildStudioTemplate(template, values, 'Công ty Nhập Mẫu', 'provider') };
+};
+
+test('a Word contract keeps its alignment, character formatting, headings, lists and signature table', async () => {
+  const response = await upload(staff, await formattedDocx(), 'quang-cao.docx');
+  expect(response.status).toBe(201);
+  const [nation, motto, title, number, article, body, list, signature] = response.body.data.document.content;
+  expect(nation).toMatchObject({ type: 'paragraph', attrs: { textAlign: 'center' }, content: [{ text: 'CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM', marks: [{ type: 'bold' }] }] });
+  expect(motto).toMatchObject({ type: 'paragraph', attrs: { textAlign: 'center' }, content: [{ text: 'Độc lập – Tự do – Hạnh phúc', marks: [{ type: 'bold' }, { type: 'underline' }] }] });
+  expect(title).toMatchObject({ type: 'heading', attrs: { level: 1, textAlign: 'center' } });
+  expect(number).toMatchObject({ type: 'paragraph', attrs: { textAlign: 'right' }, content: [{ text: 'Số: 12/2026/HĐDV', marks: [{ type: 'italic' }] }] });
+  expect(article).toMatchObject({ type: 'heading', attrs: { level: 2, textAlign: 'justify' } });
+  expect(body.content).toEqual([{ type: 'text', text: 'Bên B thực hiện ' }, { type: 'text', text: 'chiến dịch quảng cáo', marks: [{ type: 'bold' }] }, { type: 'text', text: ' cho Bên A.' }]);
+  expect(list.type).toBe('bulletList');
+  expect(list.content.map(texts)).toEqual(['Thiết kế nội dung', 'Đặt quảng cáo']);
+  expect(signature).toMatchObject({ type: 'table', attrs: { layout: 'signature' } });
+  expect(signature.content.map((row) => row.content.map(texts))).toEqual([['ĐẠI DIỆN BÊN A', 'ĐẠI DIỆN BÊN B'], ['(Ký, ghi rõ họ tên)', '(Ký, ghi rõ họ tên)']]);
+});
+
+test('a Word file downloaded from LawScan restores the draft and the filled information exactly', async () => {
+  const { template, values, document } = studio();
+  const docx = await createStudioDocx(document, template, { templateCode: 'service', document, input: values });
+  const response = await upload(staff, docx, 'tai-ve.docx');
+  expect(response.status).toBe(201);
+  const draft = response.body.data;
+  expect(draft.input).toMatchObject(values);
+  expect(draft.document.content.map(texts)).toEqual(document.content.map(texts));
+  expect(draft.document.content.map((node) => [node.type, node.attrs?.textAlign ?? null])).toEqual(document.content.map((node) => [node.type, node.attrs?.textAlign ?? null]));
+});
+
+test('a downloaded file changed in Word is read again with its formatting, without the packed draft', async () => {
+  const { template, values, document } = studio();
+  const zip = await JSZip.loadAsync(await createStudioDocx(document, template, { templateCode: 'service', document, input: values }));
+  const xml = await zip.file('word/document.xml').async('string');
+  zip.file('word/document.xml', xml.replace('<w:sectPr>', `${para(run('Phụ lục bổ sung trong Word'))}<w:sectPr>`));
+  const response = await upload(staff, await zip.generateAsync({ type: 'nodebuffer' }), 'da-sua.docx');
+  expect(response.status).toBe(201);
+  const draft = response.body.data;
+  expect(draft.input.partnerName).toBeUndefined();
+  expect(draft.content).toContain('Phụ lục bổ sung trong Word');
+  expect(draft.document.content.find((node) => texts(node).startsWith('HỢP ĐỒNG'))).toMatchObject({ type: 'heading', attrs: { level: 1, textAlign: 'center' } });
+});
+
+test('a packed draft of another contract type is not restored', async () => {
+  const { template, values, document } = studio();
+  const docx = await createStudioDocx(document, template, { templateCode: 'service', document, input: values });
+  const response = await upload(staff, docx, 'khac-loai.docx', { templateCode: 'sales', ourParty: 'seller' });
+  expect(response.status).toBe(201);
+  expect(response.body.data.input.partnerName).toBeUndefined();
+  expect(response.body.data.content).toContain('Công ty Đối Tác Quảng Cáo');
+});
