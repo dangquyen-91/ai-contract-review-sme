@@ -4,7 +4,7 @@ import { env } from '../config/env';
 import { AppError } from '../errors/AppError';
 import { RoleCode } from '../models/role.model';
 import { UserModel } from '../models/user.model';
-import { loadAccess, PERSONAL_ROLES } from '../services/identity/account.service';
+import { loadAccess } from '../services/identity/account.service';
 
 export type UserRole = RoleCode;
 
@@ -13,7 +13,6 @@ export interface AccessTokenPayload {
   role: UserRole;
   orgId?: string;
   permissionsVersion?: number;
-  workspace?: 'personal' | 'organization';
 }
 
 export type OrganizationAccessTokenPayload = AccessTokenPayload & { orgId: string };
@@ -69,15 +68,7 @@ export async function requireAuth(req: Request, _res: Response, next: NextFuncti
     ) {
       return next(AppError.unauthorized('Quyền của tài khoản vừa thay đổi. Vui lòng tải lại trang.'));
     }
-    if (payload.workspace === 'personal') {
-      // A personal-workspace token issued before organization accounts lost that workspace:
-      // a refresh drops it and returns to the organization.
-      if (!PERSONAL_ROLES.includes(role))
-        return next(AppError.unauthorized('Quyền của tài khoản vừa thay đổi. Vui lòng tải lại trang.'));
-      req.user = { sub: user.id, role: 'user', workspace: 'personal' };
-    } else {
-      req.user = { sub: user.id, role, orgId, workspace: payload.workspace };
-    }
+    req.user = { sub: user.id, role, orgId };
     return next();
   } catch (error) {
     return next(error);

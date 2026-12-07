@@ -11,16 +11,15 @@ import styles from "@/styles/review/review-design.module.css";
 import { Icon } from "@/components/ui/icon";
 import { OriginalContractPreview } from "@/components/review/document/original-contract-preview";
 import { RedactedDocument } from "@/components/review/document/redacted-document";
-import { DocumentDisclosureDialog } from "@/components/review/document/document-disclosure-dialog";
 import type { ContractQuote, ContractReviewResult } from "@/types/contracts";
 
 export function ReviewWorkbench({ result, showSummary = true, initialSource }: { result: ContractReviewResult; showSummary?: boolean; initialSource?: ContractQuote }) {
-  const [activeClause, setActiveClause] = useState<number | null>(null);
-  const [activeSource, setActiveSource] = useState<ContractQuote | undefined>(undefined);
+  const initialOriginal = Boolean(initialSource && result.contract.currentVersion?.mimeType === "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
+  const [activeClause, setActiveClause] = useState<number | null>(initialSource?.clauseIndex ?? null);
+  const [activeSource, setActiveSource] = useState<ContractQuote | undefined>(initialSource);
   const [navigationRequest, setNavigationRequest] = useState(0);
-  const [originalTarget, setOriginalTarget] = useState<{ index: number; requestId: number; quote?: string } | null>(null);
-  const [viewMode, setViewMode] = useState<"original" | "text" | "redacted">("redacted");
-  const [disclosure, setDisclosure] = useState<{ mode: "text" | "original"; clauseIndex?: number; source?: ContractQuote } | null>(initialSource ? { mode: result.contract.currentVersion?.mimeType === "application/vnd.openxmlformats-officedocument.wordprocessingml.document" ? "original" : "text", clauseIndex: initialSource.clauseIndex, source: initialSource } : null);
+  const [originalTarget, setOriginalTarget] = useState<{ index: number; requestId: number; quote?: string } | null>(initialOriginal && initialSource?.clauseIndex !== undefined ? { index: initialSource.clauseIndex, requestId: 1, quote: initialSource.quote } : null);
+  const [viewMode, setViewMode] = useState<"original" | "text" | "redacted">(initialSource ? (initialOriginal ? "original" : "text") : "redacted");
   const [docxTextFallback, setDocxTextFallback] = useState(false);
   const sectionId = useId();
   const contractBodyRef = useRef<HTMLDivElement>(null);
@@ -70,8 +69,7 @@ export function ReviewWorkbench({ result, showSummary = true, initialSource }: {
 
   function selectDocumentMode(mode: typeof viewMode) {
     if (mode === viewMode) return;
-    if (mode === "redacted") applyDocumentMode(mode);
-    else setDisclosure({ mode });
+    applyDocumentMode(mode);
   }
 
   useLayoutEffect(() => {
@@ -96,15 +94,11 @@ export function ReviewWorkbench({ result, showSummary = true, initialSource }: {
   }, [activeClause, activeSource, viewMode, text, navigationRequest]);
 
   function jumpToClause(index: number) {
-    const mode = isDocx && canShowOriginal ? "original" : "text";
-    if (viewMode !== mode) setDisclosure({ mode, clauseIndex: index });
-    else applyDocumentMode(mode, index);
+    applyDocumentMode(isDocx && canShowOriginal ? "original" : "text", index);
   }
 
   function jumpToSource(source: ContractQuote) {
-    const mode = isDocx && canShowOriginal ? "original" : "text";
-    if (viewMode !== mode) setDisclosure({ mode, clauseIndex: source.clauseIndex, source });
-    else applyDocumentMode(mode, source.clauseIndex, source);
+    applyDocumentMode(isDocx && canShowOriginal ? "original" : "text", source.clauseIndex, source);
   }
 
   return (
@@ -139,7 +133,6 @@ export function ReviewWorkbench({ result, showSummary = true, initialSource }: {
           </div>
         </section>
       </div>
-      {disclosure && <DocumentDisclosureDialog mode={disclosure.mode} onCancel={() => setDisclosure(null)} onConfirm={() => { applyDocumentMode(disclosure.mode, disclosure.clauseIndex, disclosure.source); setDisclosure(null); }} />}
     </>
   );
 }

@@ -11,7 +11,7 @@ const failure = (message: string, status: number) => NextResponse.json({ success
 export async function proxyAdminOperation(request: Request, path: string, forwarded: readonly string[] = []) {
   const session = await getApiSession();
   if (session.error) return session.error;
-  if (session.user.role !== "administrator") return failure("Chỉ Quản trị viên được dùng chức năng này.", 403);
+  if (session.user.role !== "administrator") return failure("Chỉ Quản trị hệ thống được dùng chức năng này.", 403);
   const params = new URL(request.url).searchParams;
   const query = new URLSearchParams();
   for (const name of forwarded) {

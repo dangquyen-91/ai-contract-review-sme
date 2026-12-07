@@ -13,7 +13,6 @@ const { OrganizationModel } = require('../dist/models/organization.model');
 const { ContractModel } = require('../dist/models/contract.model');
 const { ContractVersionModel } = require('../dist/models/contractVersion.model');
 const { seedDefaultRoles } = require('../dist/services/identity/role.service');
-const { refresh } = require('../dist/services/identity/auth.service');
 const { MembershipModel } = require('../dist/models/membership.model');
 const { createAccount, organizationOf } = require('./helpers/accounts');
 const { logger } = require('../dist/config/logger');
@@ -81,17 +80,6 @@ test('staff summary covers the whole organization beyond the ten recent document
   expect(res.body.data.distribution).toEqual({ statuses: { uploaded: 12, processing: 0, reviewed: 1, archived: 1 }, issues: { withViolations: 1, withIssues: 0, noIssues: 1 } });
   const ownerRes = await request(app).get('/api/v1/dashboard').set('Authorization', bearer(owner));
   expect(ownerRes.body.data.totalContracts).toBe(14);
-});
-
-test('switching a member to personal workspace excludes organization contracts', async () => {
-  const org = await OrganizationModel.create({ name: 'Team' });
-  const staff = await account('staff', org._id);
-  await contract(org._id, staff, 'reviewed', ['violation']);
-  await contract(staff._id, staff, 'uploaded', ['issue']);
-  const personal = await refresh(staff.testSession.refreshToken, undefined, 'personal');
-  const res = await request(app).get('/api/v1/dashboard').set('Authorization', `Bearer ${personal.accessToken}`);
-  expect(res.status).toBe(200);
-  expect(res.body.data).toMatchObject({ role: 'user', contractScopeId: staff.id, organization: { id: '' }, totalContracts: 1, stats: { withViolations: 0 } });
 });
 
 test('empty dashboard returns zero totals', async () => {

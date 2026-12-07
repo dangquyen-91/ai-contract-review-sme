@@ -14,7 +14,7 @@ const { UserModel } = require('../dist/models/user.model');
 const { OrganizationModel } = require('../dist/models/organization.model');
 const { MembershipModel } = require('../dist/models/membership.model');
 const { seedDefaultRoles } = require('../dist/services/identity/role.service');
-const { createAccount, sessionOf } = require('./helpers/accounts');
+const { createAccount } = require('./helpers/accounts');
 
 let repl, app, sequence = 0, company, otherCompany, owner, staff;
 const account = (role = 'user', orgId) =>
@@ -81,13 +81,6 @@ test('UTCID04: a personal user without an organization is rejected', async () =>
 test('UTCID05: a system account (Manager) is rejected', async () => {
   const manager = await account('manager');
   const response = await get(company.id, manager.testSession.accessToken);
-  expect(response.status).toBe(403);
-  expect(errorOf(response)).toBe('Vui lòng tạo hoặc tham gia tổ chức trước.');
-});
-
-test('UTCID06: the Owner working in the personal workspace is rejected', async () => {
-  const personalSession = await sessionOf(owner, true, 'personal');
-  const response = await get(company.id, personalSession.accessToken);
   expect(response.status).toBe(403);
   expect(errorOf(response)).toBe('Vui lòng tạo hoặc tham gia tổ chức trước.');
 });

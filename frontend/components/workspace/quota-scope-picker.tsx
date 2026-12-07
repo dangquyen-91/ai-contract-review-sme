@@ -1,7 +1,7 @@
 "use client";
 
-import { WorkspaceIcon } from "@/components/layouts/dashboard/workspace-switcher";
-import { useWorkspaceSwitcher } from "@/hooks/dashboard/use-workspace-switcher";
+import { WorkspaceIcon } from "@/components/layouts/dashboard/workspace-icon";
+import { useWorkspaceAllowance } from "@/hooks/dashboard/use-workspace-allowance";
 import { quotaUnitName, workspaceQuotaLabel, type QuotaKind } from "@/lib/workspace/quota-label";
 import type { Workspace, WorkspaceSummary } from "@/types/auth";
 
@@ -10,7 +10,7 @@ import type { Workspace, WorkspaceSummary } from "@/types/auth";
  * itself for a personal account. An account never switches between the two.
  */
 export function QuotaScopePicker({ kind }: { kind: QuotaKind; disabled?: boolean }) {
-  const { user, workspaces } = useWorkspaceSwitcher();
+  const { user, workspaces } = useWorkspaceAllowance();
   if (!user) return null;
   const key: Workspace = user.organizationMembership ? "organization" : "personal";
   return <QuotaAllowance workspace={workspaces.find((item) => item.key === key)} kind={kind} scope={key} />;

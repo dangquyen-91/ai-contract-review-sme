@@ -1,10 +1,10 @@
 import type { ManagedUserRole } from "@/types/user-management";
 
 const userRoleLabels: Record<ManagedUserRole, string> = {
-  administrator: "Quản trị viên",
+  administrator: "Quản trị hệ thống",
   user: "Người dùng cá nhân",
   owner: "Chủ tổ chức",
-  manager: "Quản lý hệ thống",
+  manager: "Quản trị viên",
   staff: "Nhân viên",
   expert: "Chuyên gia",
 };

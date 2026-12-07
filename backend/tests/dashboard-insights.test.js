@@ -87,7 +87,7 @@ test('staff sees the organization, personal workspace sees only the actor, and p
   expect(staff.period.startDate).toBe('2026-11-01');
   expect(staff.period.toExclusive).toBe(now.toISOString());
   const personal = await getDashboardInsights(
-    { sub: String(user), role: 'user', workspace: 'personal' },
+    { sub: String(user), role: 'user' },
     query,
     now,
   );
@@ -250,6 +250,9 @@ test('manager reports stored legal status and sources whose latest update is in 
   });
   expect(result.trend.reduce((sum, row) => sum + row.updated, 0)).toBe(2);
   expect(result.metrics.receivedAmount).toBeUndefined();
+  expect(Object.fromEntries(result.breakdowns.ingestion.map((row) => [row.key, row.value]))).toEqual({
+    completed: 1, queued: 0, running: 0, paused: 1, failed: 1, none: 0,
+  });
 });
 
 test('manager sees receipts paid in the period and orders still waiting for activation', async () => {
@@ -269,6 +272,13 @@ test('manager sees receipts paid in the period and orders still waiting for acti
   ].map(row));
   const result = await getDashboardInsights({ sub: String(id()), role: 'manager' }, query, now);
   expect(result.metrics).toMatchObject({ paidAmount: 598000, paidOrders: 2, unfulfilled: 1 });
+  expect(result.trend.reduce((sum, row) => sum + row.paidAmount, 0)).toBe(598000);
+  expect(result.trend.reduce((sum, row) => sum + row.paidOrders, 0)).toBe(2);
+  expect(result.breakdowns.payments).toEqual([
+    { key: 'subscription', value: 598000, count: 2 },
+    { key: 'top_up', value: 0, count: 0 },
+    { key: 'contract_review', value: 0, count: 0 },
+  ]);
   const admin = await getDashboardInsights({ sub: String(id()), role: 'administrator' }, query, now);
   expect(admin.metrics).toMatchObject({ receivedAmount: 598000, paidOrders: 2, unfulfilled: 1, stuck: 0 });
 });

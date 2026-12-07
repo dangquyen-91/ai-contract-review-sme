@@ -4,7 +4,7 @@ import { useState } from "react";
 import { FileText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { contractTypeLabels, formatContractDate } from "@/config/contract-display";
+import { contractFileFormat, contractTypeLabels, formatContractDate } from "@/config/contract-display";
 import { ContractCardMenu } from "./contract-card-menu";
 import { ContractVerificationDetails } from "./contract-verification-details";
 import { AiResultFact, ExpertFact } from "./contract-tracking-facts";
@@ -24,6 +24,7 @@ type RowProps = {
   highlighted: boolean;
   canReview: boolean;
   canDelete: boolean;
+  showUploader?: boolean;
   isReviewing: boolean;
   onReview: (contract: DashboardContract, rerun?: boolean) => void;
 };
@@ -34,10 +35,29 @@ function rowTone(highlighted: boolean, returned: boolean) {
   return "";
 }
 
-function ContractTitle({ contract, canOpen, onOpen }: { contract: DashboardContract; canOpen: boolean; onOpen: () => void }) {
+function uploaderName(contract: DashboardContract) {
+  return contract.uploader?.name ?? "Không rõ";
+}
+
+function fileFormat(contract: DashboardContract) {
+  const version = contract.currentVersion;
+  return contractFileFormat(version?.mimeType, version?.fileName ?? contract.fileName);
+}
+
+function ContractTitle({ contract, canOpen, showUploader, onOpen }: {
+  contract: DashboardContract;
+  canOpen: boolean;
+  showUploader: boolean;
+  onOpen: () => void;
+}) {
   const versions = contractVersionNumber(contract);
   const type = contractTypeLabels[contract.type ?? ""] ?? "Chưa xác định loại";
-  const mobileMeta = [type, `Cập nhật ${formatContractDate(contract.updatedAt)}`].join(" · ");
+  const mobileMeta = [
+    type,
+    fileFormat(contract),
+    showUploader ? `Tải bởi ${uploaderName(contract)}` : null,
+    `Cập nhật ${formatContractDate(contract.updatedAt)}`,
+  ].filter(Boolean).join(" · ");
   return (
     <div className="flex min-w-0 items-start gap-3">
       <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-blue-50 text-blue-600">
@@ -63,7 +83,7 @@ function ContractTitle({ contract, canOpen, onOpen }: { contract: DashboardContr
   );
 }
 
-function ContractTrackingRow({ contract, highlighted, canReview, canDelete, isReviewing, onReview }: RowProps) {
+function ContractTrackingRow({ contract, highlighted, canReview, canDelete, showUploader = false, isReviewing, onReview }: RowProps) {
   const [tracking, setTracking] = useState(false);
   const verification = contract.expertVerification;
   const canOpen = canReview && !isReviewing && contract.status !== "archived";
@@ -75,11 +95,19 @@ function ContractTrackingRow({ contract, highlighted, canReview, canDelete, isRe
       className={`align-top outline-none max-lg:grid max-lg:grid-cols-2 max-lg:gap-x-4 max-lg:gap-y-3 max-lg:rounded-xl max-lg:border max-lg:border-border max-lg:bg-card max-lg:p-4 max-lg:hover:bg-card lg:focus-visible:bg-blue-50/40 ${rowTone(highlighted, verification?.status === "returned")}`}
     >
       <TableCell className="whitespace-normal max-lg:col-span-2 max-lg:p-0 lg:min-w-56 lg:max-w-96 lg:align-top">
-        <ContractTitle contract={contract} canOpen={canOpen} onOpen={open} />
+        <ContractTitle contract={contract} canOpen={canOpen} showUploader={showUploader} onOpen={open} />
       </TableCell>
       <TableCell className="hidden text-ui-meta text-muted-foreground lg:table-cell lg:align-top">
         {contractTypeLabels[contract.type ?? ""] ?? "Chưa xác định loại"}
       </TableCell>
+      <TableCell className="hidden whitespace-nowrap text-ui-meta text-muted-foreground lg:table-cell lg:align-top">
+        {fileFormat(contract)}
+      </TableCell>
+      {showUploader && (
+        <TableCell className="hidden whitespace-normal text-ui-meta text-muted-foreground lg:table-cell lg:max-w-40 lg:align-top [overflow-wrap:anywhere]">
+          {uploaderName(contract)}
+        </TableCell>
+      )}
       <TableCell className="hidden whitespace-nowrap text-ui-meta tabular-nums text-muted-foreground lg:table-cell lg:align-top">
         {formatContractDate(contract.updatedAt)}
       </TableCell>
@@ -116,6 +144,8 @@ export function ContractTrackingTable({ contracts, highlightId, ...rowProps }: O
         <TableRow className="hover:bg-transparent">
           <TableHead className="text-ui-caption uppercase tracking-wide">Hợp đồng</TableHead>
           <TableHead className="text-ui-caption uppercase tracking-wide">Loại</TableHead>
+          <TableHead className="text-ui-caption uppercase tracking-wide">Định dạng</TableHead>
+          {rowProps.showUploader && <TableHead className="text-ui-caption uppercase tracking-wide">Người tải lên</TableHead>}
           <TableHead className="text-ui-caption uppercase tracking-wide">Cập nhật</TableHead>
           <TableHead className="text-ui-caption uppercase tracking-wide">Kết quả AI</TableHead>
           <TableHead className="text-ui-caption uppercase tracking-wide">Chuyên gia</TableHead>

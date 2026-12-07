@@ -19,7 +19,6 @@ const { studioBlocks } = require('../../backend/dist/services/drafting/studioCha
 const { createStudioDocx } = require('../../backend/dist/services/drafting/studioDocx.service');
 const root = fileURLToPath(new URL('../', import.meta.url));
 const organization = { name: 'Fixture Company', taxCode: '0101234567', address: 'Ha Noi' };
-const workspaceSwitch = process.argv.includes('--workspace-switch');
 const reportsMode = process.argv.includes('--reports');
 const organizationValidation = process.argv.includes('--organization-validation');
 const managedTemplatesMode = process.argv.includes('--managed-templates');
@@ -34,7 +33,6 @@ const personalHousing = process.argv.includes('--housing') || process.argv.inclu
 let allowanceFailures = personalAllowance ? 1 : 0;
 const subscriptionRequests = [];
 const user = { id: 'a'.repeat(24), role: personalHousing ? 'user' : 'staff', name: 'Fixture Staff', email: 'staff@example.com', orgId: personalHousing ? null : 'b'.repeat(24), hasCompletedOnboarding: true };
-if (workspaceSwitch) Object.assign(user, { workspace: 'organization', organizationMembership: { orgId: 'b'.repeat(24), role: 'staff' } });
 if (reportsMode) Object.assign(user, { role: 'administrator', orgId: null });
 if (organizationValidation) Object.assign(user, { role: 'owner' });
 if (managedTemplatesMode) Object.assign(user, { role: 'manager', orgId: null });
@@ -95,16 +93,15 @@ const backend = http.createServer(async (req, res) => {
     return send(result);
   }
   if (url.pathname === '/api/v1/auth/refresh') {
-    if (workspaceSwitch && body.workspace) Object.assign(user, { workspace: body.workspace, role: body.workspace === 'personal' ? 'user' : 'staff', orgId: body.workspace === 'personal' ? null : 'b'.repeat(24) });
     return send({ user, accessToken: token, refreshToken: token });
   }
-  if ((workspaceSwitch || reportsMode || organizationValidation) && url.pathname === '/api/v1/contracts') {
+  if ((reportsMode || organizationValidation) && url.pathname === '/api/v1/contracts') {
     res.writeHead(200, { 'Content-Type': 'application/json' });
     return res.end(JSON.stringify({ success: true, data: [], meta: { total: 0 } }));
   }
   if (organizationValidation && url.pathname === '/api/v1/organizations/address-options') return send(require('../../backend/dist/services/organization/vietnamAddress').vietnamAddressDirectory);
   if (organizationValidation && url.pathname === '/api/v1/contract-profiles') return send([{ code: 'labor', name: 'Labor', industries: [{ code: 'other', name: 'Khác' }] }]);
-  if ((workspaceSwitch || reportsMode || organizationValidation) && url.pathname === `/api/v1/organizations/${'b'.repeat(24)}`) {
+  if ((reportsMode || organizationValidation) && url.pathname === `/api/v1/organizations/${'b'.repeat(24)}`) {
     if (organizationValidation && req.method === 'PATCH') {
       const parsed = require('../../backend/dist/validations/organization.validation').updateOrganizationSchema.safeParse(body);
       if (!parsed.success) return error(parsed.error.issues[0].message, 400);
@@ -112,7 +109,6 @@ const backend = http.createServer(async (req, res) => {
     }
     return send({ ...organization, id: 'b'.repeat(24) });
   }
-  if (workspaceSwitch && url.pathname === '/api/v1/contract-profiles') return send([]);
   if (url.pathname === '/api/v1/invitations/received') return send([]);
   if (url.pathname === '/api/v1/profile') return send({ user: { ...user, phone: '', emailVerified: true, hasPassword: true, googleLinked: false, createdAt: '2026-10-01T00:00:00Z' }, organization: { ...organization, id: user.orgId } });
   if (url.pathname.endsWith('/subscription')) {
@@ -427,26 +423,6 @@ try {
       }
     }
     console.log(`PASS reports: six role-specific reports, scoped APIs and export permissions, filters/comparisons, CSV/Excel, errors/retry, desktop/mobile. Screenshots: ${artifacts}`);
-  } else if (workspaceSwitch) {
-    await call('Page.navigate', { url: `${origin}/contract-drafts` });
-    const selector = 'select[aria-label="Chuyển không gian làm việc"]';
-    await waitFor(`document.querySelector('${selector}')?.value === 'organization'`);
-    for (const width of [1440, 390, 320]) {
-      await call('Emulation.setDeviceMetricsOverride', { width, height: 1000, deviceScaleFactor: 1, mobile: width < 821 });
-      await evaluate('document.fonts.ready');
-      const bounds = await evaluate(`(() => { const r=document.querySelector('${selector}').getBoundingClientRect(); return { left:r.left, right:r.right, width:innerWidth, overflow:document.documentElement.scrollWidth > innerWidth }; })()`);
-      assert.ok(bounds.left >= 0 && bounds.right <= width, JSON.stringify(bounds));
-      assert.equal(bounds.overflow, false, JSON.stringify(bounds));
-      await shot(`workspace-${width}.png`);
-    }
-    await fillSelector(selector, 'personal');
-    await waitFor(`location.pathname === '/review' && document.querySelector('${selector}')?.value === 'personal'`);
-    await waitFor('document.body.innerText.includes("Đang xem dữ liệu cá nhân") || innerWidth < 640');
-    await call('Page.reload');
-    await waitFor(`document.querySelector('${selector}')?.value === 'personal'`);
-    await fillSelector(selector, 'organization');
-    await waitFor(`location.pathname === '/dashboard' && document.querySelector('${selector}')?.value === 'organization'`);
-    console.log(`PASS workspace switch: Staff organization/personal contexts, reload persistence, real HttpOnly cookie proxy and layout at 1440/390/320. Screenshots: ${artifacts}`);
   } else if (personalAllowance) {
     await call('Page.navigate', { url: `${origin}/contract-drafts` });
     await waitFor('!!document.querySelector("article[data-template-code=labor] button")');

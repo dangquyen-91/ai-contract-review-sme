@@ -138,9 +138,6 @@ function setup(mimeType = 'application/pdf', findings) {
     '@/components/review/results/review-result-header': { ReviewResultHeader },
     '@/components/review/results/key-terms': { KeyTerms: () => null },
     '@/components/review/document/original-contract-preview': { OriginalContractPreview: (props) => props.redacted ? jsx.jsx('div', { 'data-redacted-docx': true, ...props }) : jsx.jsx('iframe', { title: 'Original', ...props }) },
-    '@/components/review/document/document-disclosure-dialog': { DocumentDisclosureDialog: ({ mode, onConfirm, onCancel }) => jsx.jsxs('dialog', { children: [
-      jsx.jsx('button', { onClick: onConfirm, children: `Confirm ${mode}` }), jsx.jsx('button', { onClick: onCancel, children: 'Cancel' }),
-    ] }) },
   });
   const result = {
     contract: { _id: id, title: 'Test', updatedAt: 'version-1', currentVersion: { mimeType } },

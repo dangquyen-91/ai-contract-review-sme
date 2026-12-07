@@ -1,19 +1,10 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
-import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import { isApiClientError } from "@/lib/api/client";
-import { useRemoveProposedRevisionMutation, useUpdateProposedRevisionMutation } from "@/hooks/contracts/use-contracts";
 import type { ContractQuote, ContractReviewResult, RiskFinding } from "@/types/contracts";
 import { clauseLabel } from "@/lib/review/clause-label";
 import { legalBasisLinks, legalSourceLink } from "@/lib/review/legal-source-links";
 import { LegalSourceLink } from "./legal-source-link";
 import styles from "@/styles/review/review-design.module.css";
-
-function errorMessage(error: unknown) {
-  return isApiClientError(error) ? error.message : "Vui lòng thử lại sau.";
-}
 
 function DetailList({ title, points, recommendation = false }: { title: string; points?: string[]; recommendation?: boolean }) {
   if (!points?.length) return null;
@@ -41,45 +32,11 @@ function CitationLink({ citation }: { citation: RiskFinding["citations"][number]
   return <> · <LegalSourceLink link={link} className="text-xs" /></>;
 }
 
-export function RiskDetails({ contractId, finding, clauses, allowProposalEditing = false, onSource }: {
-  contractId?: string;
+export function RiskDetails({ finding, clauses, onSource }: {
   finding: RiskFinding;
   clauses?: ContractReviewResult["clauses"];
-  allowProposalEditing?: boolean;
   onSource?: (source: ContractQuote) => void;
 }) {
-  const findingId = finding.id ?? finding._id;
-  const [editing, setEditing] = useState(false);
-  const [revisedText, setRevisedText] = useState(finding.proposedRevision?.revisedText ?? "");
-  const [reason, setReason] = useState(finding.proposedRevision?.reason ?? "");
-  const update = useUpdateProposedRevisionMutation();
-  const remove = useRemoveProposedRevisionMutation();
-  const busy = update.isPending || remove.isPending;
-  const fieldClass = "w-full min-w-0 resize-y rounded-md border border-[#d8ddd1] bg-white p-3 text-ui-meta font-normal leading-7 text-[#292c28] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#315eac]";
-
-  async function save(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!contractId || !findingId || !revisedText.trim()) return;
-    try {
-      await update.mutateAsync({ contractId, findingId, update: { revisedText: revisedText.trim(), ...(reason.trim() ? { reason: reason.trim() } : {}) } });
-      setEditing(false);
-      toast.success("Đã lưu đề xuất chỉnh sửa");
-    } catch (error) {
-      toast.error("Chưa thể lưu đề xuất", { description: errorMessage(error) });
-    }
-  }
-
-  async function discard() {
-    if (!contractId || !findingId) return;
-    try {
-      await remove.mutateAsync({ contractId, findingId });
-      setEditing(false);
-      toast.success("Đã bỏ đề xuất chỉnh sửa");
-    } catch (error) {
-      toast.error("Chưa thể bỏ đề xuất", { description: errorMessage(error) });
-    }
-  }
-
   return (
     <div className={styles.details}>
       {!!finding.evidence?.length && (
@@ -149,40 +106,21 @@ export function RiskDetails({ contractId, finding, clauses, allowProposalEditing
           </ul>
         </section>
       )}
-      {editing && allowProposalEditing ? (
-        <form onSubmit={save} className="grid gap-3">
-          <label className="grid gap-1.5 text-xs font-medium text-[#484d45]">Đoạn đề xuất<textarea className={fieldClass} value={revisedText} onChange={(event) => setRevisedText(event.target.value)} rows={5} required /></label>
-          <label className="grid gap-1.5 text-xs font-medium text-[#484d45]">Lý do chỉnh sửa<textarea className={fieldClass} value={reason} onChange={(event) => setReason(event.target.value)} rows={2} /></label>
-          <div className="flex flex-wrap gap-2">
-            <Button size="sm" type="submit" disabled={busy || !revisedText.trim()}>Lưu đề xuất</Button>
-            <Button variant="outline" size="sm" type="button" onClick={() => setEditing(false)} disabled={busy}>Hủy</Button>
-          </div>
-        </form>
-      ) : (
-        <>
-          {finding.proposedRevision?.revisedText && (
-            <section className={styles.revision}>
-              <h4>Đề xuất chỉnh sửa</h4>
-              {finding.proposedRevision.originalText && (
-                <div>
-                  <p className="m-0 text-[11px] font-medium text-[#73766f]">Nội dung gốc</p>
-                  <blockquote className={`${styles.revisionOriginal} whitespace-pre-wrap break-words [overflow-wrap:anywhere]`}>{finding.proposedRevision.originalText}</blockquote>
-                </div>
-              )}
-              <div>
-                <p className="m-0 text-[11px] font-medium text-[#346538]">Nội dung đề xuất</p>
-                <p className={`${styles.revisionNew} whitespace-pre-wrap break-words [overflow-wrap:anywhere]`}>{finding.proposedRevision.revisedText}</p>
-              </div>
-              {finding.proposedRevision.reason && <p className="m-0 text-xs text-[#73766f]">{finding.proposedRevision.reason}</p>}
-            </section>
-          )}
-          {allowProposalEditing && contractId && findingId && finding.proposedRevision && (
-            <div className="flex flex-wrap gap-3">
-              <button type="button" className={styles.textAction} onClick={() => { setRevisedText(finding.proposedRevision?.revisedText ?? ""); setReason(finding.proposedRevision?.reason ?? ""); setEditing(true); }}>Chỉnh sửa đề xuất</button>
-              <button type="button" className={`${styles.textAction} disabled:cursor-default disabled:opacity-50`} onClick={discard} disabled={busy}>Bỏ đề xuất</button>
+      {finding.proposedRevision?.revisedText && (
+        <section className={styles.revision}>
+          <h4>Đề xuất chỉnh sửa</h4>
+          {finding.proposedRevision.originalText && (
+            <div>
+              <p className="m-0 text-[11px] font-medium text-[#73766f]">Nội dung gốc</p>
+              <blockquote className={`${styles.revisionOriginal} whitespace-pre-wrap break-words [overflow-wrap:anywhere]`}>{finding.proposedRevision.originalText}</blockquote>
             </div>
           )}
-        </>
+          <div>
+            <p className="m-0 text-[11px] font-medium text-[#346538]">Nội dung đề xuất</p>
+            <p className={`${styles.revisionNew} whitespace-pre-wrap break-words [overflow-wrap:anywhere]`}>{finding.proposedRevision.revisedText}</p>
+          </div>
+          {finding.proposedRevision.reason && <p className="m-0 text-xs text-[#73766f]">{finding.proposedRevision.reason}</p>}
+        </section>
       )}
     </div>
   );
