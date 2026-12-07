@@ -6,6 +6,8 @@ import { ArrowLeft, ArrowRight, Building2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useIndustryOptionsQuery } from "@/hooks/organizations/use-industry-options";
+import { IndustryInput } from "@/components/organizations/industry-input";
+import { industryValue } from "@/lib/organizations/industry";
 import {
   organizationCreateFormSchema,
   type OrganizationCreateFormValues,
@@ -32,8 +34,8 @@ export function OrganizationCreateForm({
   /** A dialog shows its own title. */
   showHeader?: boolean;
 }) {
-  const industryQuery = useIndustryOptionsQuery();
-  const { industries } = industryQuery;
+  // Typed text that matches a catalog industry is still saved as its code.
+  const { industries } = useIndustryOptionsQuery();
   const form = useForm<OrganizationCreateFormValues>({
     resolver: zodResolver(organizationCreateFormSchema),
     defaultValues: {
@@ -83,7 +85,9 @@ export function OrganizationCreateForm({
       <FormProvider {...form}>
         <form
           className={`${showHeader ? "mt-7" : ""} grid gap-5`}
-          onSubmit={form.handleSubmit(onSubmit)}
+          onSubmit={form.handleSubmit((values) =>
+            onSubmit({ ...values, industry: industryValue(values.industry, industries) }),
+          )}
           onChange={onChange}
           noValidate
         >
@@ -157,40 +161,14 @@ export function OrganizationCreateForm({
               >
                 Ngành kinh doanh <span className="text-red-500">*</span>
               </label>
-              <select
+              <IndustryInput
                 id="organization-industry"
                 required
-                disabled={industryQuery.isPending || industries.length === 0}
-                className="h-12 min-w-0 w-full rounded-[10px] border border-input bg-card px-3 text-sm text-slate-700 outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50"
+                disabled={disabled}
+                className="h-12 min-w-0 w-full rounded-[10px] border border-input bg-card px-3 text-sm text-slate-700 outline-none placeholder:text-slate-400 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50"
                 aria-invalid={Boolean(errors.industry)}
                 {...form.register("industry")}
-              >
-                <option value="">
-                  {industryQuery.isPending
-                    ? "Đang tải danh sách…"
-                    : "Chưa chọn ngành"}
-                </option>
-                {industries.map((industry) => (
-                  <option key={industry.code} value={industry.code}>
-                    {industry.name}
-                  </option>
-                ))}
-              </select>
-              {!industryQuery.isPending && industries.length === 0 && (
-                <div role="alert" className="text-xs text-destructive">
-                  Chưa tải được danh sách ngành kinh doanh.
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    className="ml-2"
-                    disabled={industryQuery.isFetching}
-                    onClick={() => void industryQuery.refetch()}
-                  >
-                    Thử lại
-                  </Button>
-                </div>
-              )}
+              />
               {errors.industry && (
                 <p role="alert" className="text-xs text-destructive">
                   {errors.industry.message}

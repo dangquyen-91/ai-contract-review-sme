@@ -7,7 +7,7 @@ import type {
   OrganizationWorkflow,
   DashboardTab,
 } from "@/hooks/organizations/use-organization-workflow";
-import { DashboardShell } from "@/components/layouts/dashboard/dashboard-shell";
+import { DashboardShell, workspaceLabelFor } from "@/components/layouts/dashboard/dashboard-shell";
 import { DashboardError } from "@/components/layouts/dashboard/dashboard-error";
 import { DashboardSkeleton } from "@/components/layouts/dashboard/dashboard-skeleton";
 import { getDashboardNavigation } from "@/config/dashboard-navigation";
@@ -101,7 +101,7 @@ export function OrganizationWorkspace({
             : activeTab)
       }
       workspaceName={data.organization.name}
-      workspaceLabel="Không gian làm việc"
+      workspaceLabel={workspaceLabelFor(role)}
       name={data.user?.name ?? "Tài khoản LawScan"}
       roleLabel={roleLabel}
       onNavigate={(key) => selectTab(key as DashboardTab)}

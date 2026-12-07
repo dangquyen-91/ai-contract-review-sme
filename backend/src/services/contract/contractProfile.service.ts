@@ -104,6 +104,8 @@ export async function buildReviewContext(contract: {
       ? (await OrganizationModel.findById(contract.orgId.toString()).select('industry'))?.industry
       : undefined);
   const industry = industryCode ? await IndustryModel.findOne({ code: industryCode }) : null;
+  // An organization may describe its industry in its own words instead of a catalog code.
+  const industryName = industry?.name ?? (industryCode && !contract.industry ? industryCode : undefined);
 
   return {
     profileCode: profile.code,
@@ -112,7 +114,7 @@ export async function buildReviewContext(contract: {
     legalSourceCodes: profile.legalSourceCodes,
     partyCode: contract.ourParty ?? undefined,
     partyName: profile.parties.find((p) => p.code === contract.ourParty)?.name,
-    industryName: industry?.name,
+    industryName,
     clauseCategories: profile.clauseCategories as ClauseCategory[],
     redactionPolicy: profile.redactionPolicy as SensitiveDataType[],
   };

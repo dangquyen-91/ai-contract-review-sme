@@ -27,7 +27,7 @@ export function DraftWorkspace({ user }: { user: AuthUser }) {
       organizationName={catalog.data?.organization.name}
       blockNavigation={create.isPending}
     >
-      <div className="flex min-h-[calc(100dvh-10rem)] flex-col">
+      <div className="flex min-h-[calc(100dvh-11rem)] flex-col">
         <div className="flex items-center justify-end gap-2">
           <HelpButton />
           <button

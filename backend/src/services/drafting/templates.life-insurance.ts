@@ -9,7 +9,7 @@ export const LIFE_INSURANCE_TEMPLATE = withGroups({
   identityKind: 'individual',
   counterpartyLabel: 'Doanh nghiệp bảo hiểm',
   legalBasis:
-    'Luật Kinh doanh bảo hiểm số 08/2022/QH15 đã được sửa đổi, bổ sung bởi Luật số 139/2025/QH15 có hiệu lực từ 01/01/2026 (tham khảo văn bản hợp nhất số 31/VBHN-VPQH ngày 13/3/2026); Bộ luật Dân sự và quy định hướng dẫn áp dụng cho sản phẩm thực tế.',
+    'Luật Kinh doanh bảo hiểm số 08/2022/QH15 (văn bản hợp nhất số 31/VBHN-VPQH ngày 13/3/2026); Bộ luật Dân sự số 91/2015/QH13.',
   parties: [{ code: 'policyholder', name: 'Bên mua bảo hiểm' }],
   fields: [
     ...individualFields,
@@ -83,6 +83,6 @@ export const LIFE_INSURANCE_TEMPLATE = withGroups({
   ],
   reviewNotes: [
     'Đối chiếu bản dự thảo với quy tắc và điều khoản chính thức của sản phẩm bảo hiểm. Không tự suy đoán quyền lợi, mức phí, loại trừ hoặc giá trị hoàn lại.',
-    'Quyền cân nhắc 21 ngày áp dụng khi thời hạn hợp đồng trên 01 năm và tính từ lúc nhận hợp đồng, không phải từ ngày ký. Nguồn: https://datafiles.chinhphu.vn/cpp/files/vbpq/2026/3/31-vbhn-vpqh.pdf.',
+    'Quyền cân nhắc 21 ngày áp dụng khi thời hạn hợp đồng trên 01 năm và tính từ lúc nhận hợp đồng, không phải từ ngày ký.',
   ],
 });

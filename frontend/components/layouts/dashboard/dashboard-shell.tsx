@@ -50,6 +50,15 @@ type DataProps = {
 
 export type DashboardShellProps = WorkspaceProps | DataProps;
 
+/** Label under the workspace name in the sidebar, shared by every dashboard page. */
+export function workspaceLabelFor(role: DashboardRole) {
+  return role === "user"
+    ? "Không gian cá nhân"
+    : role === "administrator"
+      ? "Không gian quản trị"
+      : "Không gian tổ chức";
+}
+
 export function DashboardShell(props: DashboardShellProps) {
   if ("view" in props) return <DashboardDataView {...props} />;
   return <DashboardFrame {...props} />;
@@ -90,13 +99,7 @@ function DashboardDataView({ view, children }: DataProps) {
             : "Hợp đồng"
       }
       workspaceName={data.organization.name}
-      workspaceLabel={
-        role === "user"
-          ? "Không gian cá nhân"
-          : role === "administrator"
-            ? "Không gian quản trị"
-            : "Không gian tổ chức"
-      }
+      workspaceLabel={workspaceLabelFor(role)}
       name={data.user?.name ?? "Tài khoản LawScan"}
       roleLabel={roleLabel}
       contractCount={data.totalContracts}
@@ -181,7 +184,6 @@ function DashboardFrame({
             roleLabel={roleLabel}
             onLogout={onLogout}
             loggingOut={loggingOut}
-            blockNavigation={blockNavigation}
           />
         </div>
         <DashboardNavigation

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { workspacePath } from "@/lib/routing/workspace-path";
 import { billingAccountId } from "@/lib/subscription/billing-account";
+import { PaymentFailedStatus } from "./payment-failed-status";
 import { PaymentOrderStatus } from "./payment-order-status";
 import type { AuthUser } from "@/types/auth";
 
@@ -11,10 +12,12 @@ export function PaymentResult({
   user,
   orderCode,
   cancelled,
+  failed = false,
 }: {
   user: AuthUser | null;
   orderCode: number | null;
   cancelled: boolean;
+  failed?: boolean;
 }) {
   if (!orderCode)
     return (
@@ -35,7 +38,7 @@ export function PaymentResult({
     );
   const accountId = user && billingAccountId(user);
   if (!user || !accountId) {
-    const returnTo = `/payment/${cancelled ? "cancel" : "result"}?orderCode=${orderCode}`;
+    const returnTo = `/payment/${failed ? "failed" : cancelled ? "cancel" : "result"}?orderCode=${orderCode}`;
     return (
       <section className="rounded-2xl border border-[#dce4ef] bg-white p-7">
         <h1 className="text-2xl font-semibold">
@@ -53,6 +56,15 @@ export function PaymentResult({
       </section>
     );
   }
+  if (failed)
+    return (
+      <PaymentFailedStatus
+        key={`${accountId}:${orderCode}`}
+        user={user}
+        orgId={accountId}
+        orderCode={orderCode}
+      />
+    );
   return (
     <PaymentOrderStatus
       key={`${accountId}:${orderCode}`}

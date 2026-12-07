@@ -6,7 +6,7 @@ export function buildServiceTemplate(base: ContractTemplate): ContractTemplate {
     ...base,
     version: 3,
     legalBasis:
-      'Bộ luật Dân sự số 91/2015/QH13, các quy định về hợp đồng dịch vụ; Luật Thương mại số 36/2005/QH11 đã được sửa đổi, bổ sung khi dịch vụ thuộc phạm vi áp dụng; pháp luật sở hữu trí tuệ, bảo vệ dữ liệu cá nhân và pháp luật chuyên ngành liên quan đến dịch vụ thực tế.',
+      'Bộ luật Dân sự số 91/2015/QH13, các quy định về hợp đồng dịch vụ; Luật Thương mại số 36/2005/QH11 đã được sửa đổi, bổ sung khi dịch vụ thuộc phạm vi áp dụng.',
     fields: [
       ...base.fields,
       field(
@@ -87,7 +87,6 @@ export function buildServiceTemplate(base: ContractTemplate): ContractTemplate {
     reviewNotes: [
       'Chỉ dùng cho dịch vụ thông thường; dịch vụ có điều kiện hoặc quy định chuyên ngành cần bổ sung giấy phép, điều kiện và điều khoản tương ứng.',
       'Đối chiếu phạm vi, nghiệm thu, quyền đối với sản phẩm, dữ liệu và giới hạn trách nhiệm với thỏa thuận thực tế; không tự mặc định thuế suất hoặc chuyển giao quyền của bên thứ ba.',
-      'Căn cứ tham khảo: https://vanban.chinhphu.vn/?docid=215232&pageid=27160 và https://vanban.chinhphu.vn/?classid=1&docid=183188&pageid=27160.',
     ],
   });
 }

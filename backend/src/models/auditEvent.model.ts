@@ -31,6 +31,8 @@ export const AUDIT_ACTIONS = [
   'invitation.create',
   'invitation.revoke',
   'member.remove',
+  'member.create_internal',
+  'member.reset_password',
   'organization.delete',
   'subscription.schedule_downgrade',
   'subscription.cancel_downgrade',

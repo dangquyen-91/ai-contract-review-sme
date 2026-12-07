@@ -1,9 +1,12 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { usePaymentResult } from "@/hooks/subscription/use-payment-result";
 import {
+  isFailedPayment,
   paymentMessage,
   safeCheckoutUrl,
 } from "@/lib/subscription/payment-state";
@@ -26,6 +29,12 @@ export function PaymentOrderStatus({
     orgId,
     orderCode,
   );
+  const router = useRouter();
+  const failed = order ? isFailedPayment(order) : false;
+  // A failed or expired order has its own page with the next steps.
+  useEffect(() => {
+    if (failed) router.replace(`/payment/failed?orderCode=${orderCode}`);
+  }, [failed, orderCode, router]);
   const message = order && paymentMessage(order);
   const checkoutUrl =
     order &&
@@ -40,7 +49,7 @@ export function PaymentOrderStatus({
       <p className="text-xs font-semibold uppercase tracking-wider text-[#0066ff]">
         Thanh toán LawScan
       </p>
-      {query.isPending ? (
+      {query.isPending || failed ? (
         <h1 role="status" className="mt-4 text-2xl font-semibold">
           Đang kiểm tra giao dịch…
         </h1>
