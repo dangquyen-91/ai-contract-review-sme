@@ -2,10 +2,14 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import { FileSearch, MessageSquare, Package, PenLine, Pencil, RefreshCw, ShieldCheck, Users, type LucideIcon } from "lucide-react";
+import { Ban, FileSearch, MessageSquare, Package, PenLine, Pencil, Plus, RefreshCw, RotateCcw, ShieldCheck, Users, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { ConfirmDialogProvider, useConfirm } from "@/components/ui/confirm-dialog";
+import { CreatePlanDialog } from "@/components/management/create-plan-dialog";
+import { BusinessTrialSection } from "@/components/management/business-trial-section";
+import { Limit, SectionTitle } from "@/components/management/plan-catalog-parts";
 import { usePlanCatalog, usePlanCatalogActions } from "@/hooks/subscription/use-plan-catalog";
 import { formatMoney, formatPlanNumber } from "@/lib/subscription/subscription-plans";
 import type { CatalogPlan, CatalogTopUpPack } from "@/types/plan-catalog";
@@ -26,7 +30,7 @@ function planFields(plan: CatalogPlan): Field[] {
     { key: "name", label: "Tên gói", min: 0, text: true },
     {
       key: "price", label: "Giá mỗi tháng (đồng)", min: plan.code === "personal_free" ? 0 : MIN_PAID_PRICE,
-      hint: plan.code === "personal_free" ? "Gói miễn phí luôn giữ giá 0 đồng." : "Gói cao hơn phải đắt hơn gói thấp hơn cùng loại tài khoản.",
+      hint: plan.code === "personal_free" ? "Gói miễn phí luôn giữ giá 0 đồng." : "Mỗi gói cùng loại tài khoản có giá khác nhau; giá quyết định nâng hay hạ gói.",
     },
     { key: "analysisLimit", label: "Lượt rà soát mỗi tháng", min: 0 },
     { key: "draftingLimit", label: "Lượt soạn AI mỗi tháng", min: personal ? 1 : 0 },
@@ -59,31 +63,68 @@ function AudienceBadge({ audience }: { audience: keyof typeof audienceLabel }) {
 
 const kindIcon: Record<keyof typeof kindLabel, LucideIcon> = { analysis: FileSearch, drafting: PenLine, chat: MessageSquare };
 
-function SectionTitle({ title, description }: { title: string; description: string }) {
+function OffSaleBadge() {
   return (
-    <div className="mb-3">
-      <h3 className="text-[15px] font-semibold tracking-[-0.2px] text-slate-900">{title}</h3>
-      <p className="mt-0.5 text-xs text-slate-500">{description}</p>
-    </div>
+    <span className="inline-flex whitespace-nowrap rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600 ring-1 ring-inset ring-slate-300">
+      Ngừng bán
+    </span>
   );
 }
 
-function Limit({ icon: Icon, label, value }: { icon: LucideIcon; label: string; value: React.ReactNode }) {
+/** Takes a plan off sale or puts it back, after the Manager confirms. */
+function PlanStatusButton({ plan }: { plan: CatalogPlan }) {
+  const confirm = useConfirm();
+  const { setPlanStatus } = usePlanCatalogActions();
+  const onSale = plan.isActive !== false;
+  // The free personal plan is what every personal account falls back to.
+  if (plan.code === "personal_free") return null;
+
+  const toggle = async () => {
+    const accepted = await confirm(
+      onSale
+        ? {
+          title: `Ngừng bán ${plan.name}?`,
+          description: "Gói bị ẩn khỏi trang giá và không thể mua, gia hạn hay chọn để hạ gói. Tài khoản đang dùng giữ gói đến hết kỳ đã thanh toán.",
+          confirmLabel: "Ngừng bán",
+          destructive: true,
+        }
+        : {
+          title: `Mở bán lại ${plan.name}?`,
+          description: "Gói hiện lại trên trang giá với giá và hạn mức hiện tại.",
+          confirmLabel: "Mở bán lại",
+        },
+    );
+    if (!accepted) return;
+    try {
+      await setPlanStatus.mutateAsync({ plan, isActive: !onSale });
+      toast.success(onSale ? `Đã ngừng bán ${plan.name}.` : `Đã mở bán lại ${plan.name}.`);
+    } catch (failure) {
+      toast.error(failure instanceof Error ? failure.message : "Không thể đổi trạng thái gói. Vui lòng thử lại.");
+    }
+  };
+
   return (
-    <li className="flex items-center justify-between gap-3 py-2">
-      <span className="flex items-center gap-2 text-slate-500"><Icon className="size-4 text-slate-400" aria-hidden="true" />{label}</span>
-      <span className="font-medium tabular-nums text-slate-900">{value}</span>
-    </li>
+    <Button variant="ghost" size="sm" className="w-full" disabled={setPlanStatus.isPending} onClick={() => void toggle()}>
+      {onSale ? <Ban aria-hidden="true" /> : <RotateCcw aria-hidden="true" />}
+      {onSale ? "Ngừng bán" : "Mở bán lại"}
+    </Button>
   );
 }
 
 function PlanCard({ plan, onEdit }: { plan: CatalogPlan; onEdit: () => void }) {
+  const offSale = plan.isActive === false;
   return (
-    <article className="flex flex-col rounded-2xl border border-[#e1e7f0] bg-white p-5 shadow-[0_3px_14px_-9px_#23416b20] transition-colors hover:border-[#c9d6ea]">
+    <article
+      className={`flex flex-col rounded-2xl border border-[#e1e7f0] bg-white p-5 shadow-[0_3px_14px_-9px_#23416b20] transition-colors hover:border-[#c9d6ea] ${offSale ? "opacity-75" : ""}`}
+    >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <AudienceBadge audience={plan.audience} />
+          <div className="flex flex-wrap items-center gap-1.5">
+            <AudienceBadge audience={plan.audience} />
+            {offSale && <OffSaleBadge />}
+          </div>
           <h4 className="mt-2 truncate text-base font-semibold text-slate-900">{plan.name}</h4>
+          <p className="truncate text-xs text-slate-400">{plan.code}</p>
         </div>
         <LockNote count={plan.openOrders} />
       </div>
@@ -102,9 +143,12 @@ function PlanCard({ plan, onEdit }: { plan: CatalogPlan; onEdit: () => void }) {
           value={plan.expertSupport ? <span className="text-emerald-700">Có</span> : <span className="font-normal text-slate-400">Không</span>}
         />
       </ul>
-      <Button variant="outline" size="sm" className="mt-4 w-full" onClick={onEdit}>
-        <Pencil aria-hidden="true" />Sửa gói
-      </Button>
+      <div className="mt-4 grid gap-1.5">
+        <Button variant="outline" size="sm" className="w-full" onClick={onEdit}>
+          <Pencil aria-hidden="true" />Sửa gói
+        </Button>
+        <PlanStatusButton plan={plan} />
+      </div>
     </article>
   );
 }
@@ -236,8 +280,17 @@ function EditDialog({ editing, onClose }: { editing: Editing | null; onClose: ()
 }
 
 export function PlanCatalogManagement() {
+  return (
+    <ConfirmDialogProvider>
+      <PlanCatalogWorkspace />
+    </ConfirmDialogProvider>
+  );
+}
+
+function PlanCatalogWorkspace() {
   const catalog = usePlanCatalog();
   const [editing, setEditing] = useState<Editing | null>(null);
+  const [creating, setCreating] = useState(false);
   const edit = (next: Editing) => setEditing(next);
 
   return (
@@ -250,17 +303,22 @@ export function PlanCatalogManagement() {
             <p>Giá và hạn mức hiển thị cho khách hàng khi mua, gia hạn hoặc nâng cấp. Mọi thay đổi được ghi vào nhật ký quản trị.</p>
           </div>
         </div>
-        <Button
-          type="button"
-          size="icon-sm"
-          variant="ghost"
-          aria-label="Tải lại"
-          title="Tải lại"
-          disabled={catalog.isFetching}
-          onClick={() => void catalog.refetch()}
-        >
-          <RefreshCw className={catalog.isFetching ? "animate-spin motion-reduce:animate-none" : ""} aria-hidden="true" />
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button type="button" size="sm" onClick={() => setCreating(true)}>
+            <Plus aria-hidden="true" />Thêm gói
+          </Button>
+          <Button
+            type="button"
+            size="icon-sm"
+            variant="ghost"
+            aria-label="Tải lại"
+            title="Tải lại"
+            disabled={catalog.isFetching}
+            onClick={() => void catalog.refetch()}
+          >
+            <RefreshCw className={catalog.isFetching ? "animate-spin motion-reduce:animate-none" : ""} aria-hidden="true" />
+          </Button>
+        </div>
       </header>
       {catalog.isPending ? (
         <p role="status" className="px-6 py-12 text-center text-sm text-slate-500">Đang tải danh sách gói…</p>
@@ -272,13 +330,17 @@ export function PlanCatalogManagement() {
       ) : (
         <div className="grid gap-8" aria-busy={catalog.isFetching}>
           <section aria-label="Gói dịch vụ theo tháng">
-            <SectionTitle title="Gói dịch vụ theo tháng" description="Hạn mức được cấp lại mỗi kỳ tháng. Kỳ đã thanh toán giữ nguyên quyền lợi lúc mua." />
+            <SectionTitle
+              title="Gói dịch vụ theo tháng"
+              description="Hạn mức được cấp lại mỗi kỳ tháng. Kỳ đã thanh toán giữ nguyên quyền lợi lúc mua. Gói ngừng bán bị ẩn khỏi trang giá."
+            />
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
               {[...catalog.data.plans].sort(byTier).map((plan) => (
                 <PlanCard key={plan.code} plan={plan} onEdit={() => edit({ type: "plan", item: plan })} />
               ))}
             </div>
           </section>
+          {catalog.data.trial && <BusinessTrialSection trial={catalog.data.trial} />}
           <section aria-label="Gói mua thêm lượt">
             <SectionTitle title="Gói mua thêm lượt" description="Chỉ gói trả phí được mua thêm; lượt cộng vào kỳ hiện tại." />
             <div className="grid gap-4 lg:grid-cols-2">
@@ -295,6 +357,7 @@ export function PlanCatalogManagement() {
         </div>
       )}
       <EditDialog key={editing ? `${editing.type}:${editing.item.code}` : "closed"} editing={editing} onClose={() => setEditing(null)} />
+      <CreatePlanDialog open={creating} plans={catalog.data?.plans ?? []} onClose={() => setCreating(false)} />
     </section>
   );
 }

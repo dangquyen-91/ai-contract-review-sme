@@ -1,5 +1,6 @@
 import { Schema, model, InferSchemaType } from 'mongoose';
 
+/** Plans seeded on every boot; Managers can add more plans with codes of their own. */
 export const PLAN_CODES = [
   'personal_free',
   'personal_pro',
@@ -8,10 +9,13 @@ export const PLAN_CODES = [
   // Granted once per organization owner; never sold or listed in the catalog.
   'business_trial',
 ] as const;
-export type PlanCode = (typeof PLAN_CODES)[number];
+export type DefaultPlanCode = (typeof PLAN_CODES)[number];
+export type PlanCode = string;
+// Lower-case letters, digits and underscores, starting with a letter.
+export const PLAN_CODE_PATTERN = /^[a-z][a-z0-9_]{2,39}$/;
 
 export const planFields = {
-  code: { type: String, enum: PLAN_CODES, required: true },
+  code: { type: String, match: PLAN_CODE_PATTERN, required: true },
   name: { type: String, required: true },
   audience: { type: String, enum: ['personal', 'business'], required: true },
   price: { type: Number, required: true, min: 0 },
@@ -23,10 +27,32 @@ export const planFields = {
   // A legal expert can verify the AI review results of accounts on this plan.
   expertSupport: { type: Boolean, default: false },
 } as const;
-const planSchema = new Schema(planFields, { timestamps: true });
+const planSchema = new Schema(
+  {
+    ...planFields,
+    // A plan taken off sale is hidden from the price list and cannot be bought or chosen
+    // for a downgrade; periods already paid keep it until they end.
+    isActive: { type: Boolean, default: true, required: true },
+  },
+  { timestamps: true },
+);
 planSchema.index({ code: 1 }, { unique: true });
 export const PlanModel = model('Plan', planSchema);
 export type Plan = InferSchemaType<typeof planSchema>;
+
+// The one-time business trial: granted to a new organization, never sold or listed, so it
+// lives apart from the plans that can be bought. Managers tune its length and limits; a
+// trial already granted keeps the snapshot it started with.
+export const TRIAL_MAX_DAYS = 30;
+const trialPlanSchema = new Schema(
+  {
+    ...planFields,
+    durationDays: { type: Number, required: true, min: 1, max: TRIAL_MAX_DAYS },
+  },
+  { timestamps: true },
+);
+trialPlanSchema.index({ code: 1 }, { unique: true });
+export const TrialPlanModel = model('TrialPlan', trialPlanSchema);
 
 export const SUBSCRIPTION_ACCOUNT_TYPES = ['organization', 'personal'] as const;
 
@@ -44,7 +70,7 @@ const subscriptionSchema = new Schema(
     scheduledDowngrade: {
       type: new Schema(
         {
-          planCode: { type: String, enum: PLAN_CODES, required: true },
+          planCode: { type: String, required: true },
           effectiveAt: { type: Date, required: true },
         },
         { _id: false },
@@ -159,6 +185,7 @@ export const UsageRunModel = model('UsageRun', usageRunSchema);
 export async function initializeSubscriptionModels() {
   await Promise.all([
     PlanModel.init(),
+    TrialPlanModel.init(),
     SubscriptionModel.init(),
     SubscriptionPeriodModel.init(),
     UsageRunModel.init(),

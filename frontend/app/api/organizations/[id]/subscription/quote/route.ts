@@ -1,13 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getApiSession } from "@/lib/auth/api-session";
-import { planCodes } from "@/types/subscription";
+import { PLAN_CODE_PATTERN } from "@/types/subscription";
 import { backendApiUrl } from "@/lib/api/backend";
 
 // Server-side plan checkout quote: action and price (with upgrade credit) for one plan.
 export async function GET(request: NextRequest, context: RouteContext<"/api/organizations/[id]/subscription/quote">) {
   const { id } = await context.params;
   const planCode = request.nextUrl.searchParams.get("planCode") ?? "";
-  if (!/^[a-f\d]{24}$/i.test(id) || !(planCodes as readonly string[]).includes(planCode))
+  if (!/^[a-f\d]{24}$/i.test(id) || !PLAN_CODE_PATTERN.test(planCode))
     return NextResponse.json({ success: false, error: { message: "Đường dẫn không hợp lệ." } }, { status: 400 });
   const session = await getApiSession();
   if (session.error) return session.error;

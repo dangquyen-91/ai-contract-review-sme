@@ -21,6 +21,12 @@ export function RenewalAction({
 }) {
   if (!renewal || renewal.status === "none" || !renewal.planCode) return null;
   const next = planName(renewal.planCode);
+  if (renewal.offSale)
+    return (
+      <p className="text-muted-foreground">
+        {next} đã ngừng bán nên không gia hạn được. Gói hiện tại dùng đến hết ngày {date(renewal.dueAt!)}; hãy chọn gói khác để tiếp tục.
+      </p>
+    );
   if (!renewal.payable)
     return (
       <p className="text-muted-foreground">
