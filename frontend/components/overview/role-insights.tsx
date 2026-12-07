@@ -267,7 +267,7 @@ export function RoleInsights({
               <p>Chỉ số hoạt động & tình trạng công việc</p>
             </div>
           )}
-          <InsightMetrics data={data} reportPage={reportPage} />
+          <InsightMetrics data={data} />
           {(role === "staff" || role === "user") && (
             <section
               className={

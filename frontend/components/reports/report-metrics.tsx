@@ -1,4 +1,3 @@
-import type { CSSProperties } from "react";
 import type { OperationalReport } from "@/types/reports";
 import { ReportChange } from "./report-change";
 import { operationalReportFeatures } from "@/config/report-profiles";
@@ -10,19 +9,29 @@ import {
   Sparkles,
   Wallet,
 } from "lucide-react";
-import styles from "./reports.module.css";
+import { StatCard, StatGrid, type StatTone } from "@/components/ui/stat-card";
 import {
   formatReportDuration,
   formatReportPercent,
 } from "@/lib/reports/report-format";
 
+type ReportMetric = {
+  id: string;
+  icon: typeof FileText;
+  tone: StatTone;
+  label: string;
+  value: string;
+  detail: string;
+  formula: string;
+};
+
 export function ReportMetrics({ report }: { report: OperationalReport }) {
   const features = operationalReportFeatures(report.role);
-  const metrics = [
+  const metrics: ReportMetric[] = [
     {
       id: "uploads",
       icon: FileText,
-      color: "#4479ce",
+      tone: "blue",
       label: "Hợp đồng tải lên",
       value: report.uploadedContracts.toLocaleString("vi-VN"),
       detail: "Hợp đồng mới được tạo trong kỳ",
@@ -31,7 +40,7 @@ export function ReportMetrics({ report }: { report: OperationalReport }) {
     {
       id: "success",
       icon: CircleCheck,
-      color: "#268473",
+      tone: "emerald",
       label: "Rà soát thành công",
       value: formatReportPercent(report.reviews.successRate),
       detail: `${report.reviews.completed} thành công / ${report.reviews.finished} lượt đã kết thúc`,
@@ -41,7 +50,7 @@ export function ReportMetrics({ report }: { report: OperationalReport }) {
     {
       id: "violations",
       icon: ShieldAlert,
-      color: "#c16b53",
+      tone: "red",
       label: "Tỷ lệ hợp đồng có vi phạm",
       value: formatReportPercent(report.issues.violationRate),
       detail: `${report.issues.withViolations} / ${report.issues.checkedContracts} hợp đồng có kết quả`,
@@ -51,7 +60,7 @@ export function ReportMetrics({ report }: { report: OperationalReport }) {
     {
       id: "duration",
       icon: Timer,
-      color: "#6783b3",
+      tone: "slate",
       label: "Xử lý trung bình",
       value: formatReportDuration(report.reviews.averageDurationMs),
       detail: `${report.reviews.timedReviews} lượt có mốc thời gian hợp lệ`,
@@ -61,7 +70,7 @@ export function ReportMetrics({ report }: { report: OperationalReport }) {
     {
       id: "units",
       icon: Sparkles,
-      color: "#8b70bc",
+      tone: "blue",
       label: "Lượt rà soát đã dùng",
       value: report.consumedUnits.analysis.toLocaleString("vi-VN"),
       detail: "1 lượt / 5 trang; làm tròn lên mỗi yêu cầu",
@@ -73,7 +82,7 @@ export function ReportMetrics({ report }: { report: OperationalReport }) {
           {
             id: "payments",
             icon: Wallet,
-            color: "#268473",
+            tone: "violet" as const,
             label: "Thanh toán đã nhận",
             value: report.payments.amount.toLocaleString("vi-VN") + " đ",
             detail: `${report.payments.count} giao dịch · ${report.payments.unfulfilled} chờ kích hoạt`,
@@ -83,39 +92,33 @@ export function ReportMetrics({ report }: { report: OperationalReport }) {
         ]
       : []),
   ];
+  const showComparison = report.comparison?.mode !== "none";
+
   return (
-    <section aria-label="Chỉ số báo cáo" className={styles.metrics}>
+    <StatGrid label="Chỉ số báo cáo">
       {metrics
         .filter((metric) => features.issues || metric.id !== "violations")
-        .map((metric) => {
-          const Icon = metric.icon;
-          return (
-            <article
-              key={metric.id}
-              data-report-metric={metric.id}
-              className={styles.metric}
-              style={{ "--metric-color": metric.color } as CSSProperties}
-            >
-              <div className={styles.metricTop}>
-                <h3 className={styles.metricLabel}>{metric.label}</h3>
-                <span className={styles.metricIcon}>
-                  <Icon aria-hidden="true" size={16} />
-                </span>
-              </div>
-              <p className={styles.metricValue}>{metric.value}</p>
-              <p className={styles.metricDetail}>{metric.detail}</p>
-              {report.comparison?.mode !== "none" && (
-                <ReportChange change={report.comparison?.changes[metric.id]} />
-              )}
-              <details className={styles.metricFoot}>
-                <summary className="w-fit cursor-pointer hover:text-blue-600">
-                  Cách tính
-                </summary>
-                <p className="mt-2 leading-5">{metric.formula}</p>
-              </details>
-            </article>
-          );
-        })}
-    </section>
+        .map((metric) => (
+          <StatCard
+            key={metric.id}
+            dataAttributes={{ "data-report-metric": metric.id }}
+            label={metric.label}
+            value={metric.value}
+            hint={metric.detail}
+            icon={metric.icon}
+            tone={metric.tone}
+          >
+            {showComparison && (
+              <ReportChange change={report.comparison?.changes[metric.id]} />
+            )}
+            <details className="mt-3 border-t border-border pt-3">
+              <summary className="w-fit cursor-pointer hover:text-primary">
+                Cách tính
+              </summary>
+              <p className="mt-2 leading-5">{metric.formula}</p>
+            </details>
+          </StatCard>
+        ))}
+    </StatGrid>
   );
 }
