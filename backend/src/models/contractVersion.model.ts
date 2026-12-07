@@ -13,6 +13,16 @@ export const EXTRACTION_METHODS = ['text_layer', 'ocr', 'mixed', 'docx'] as cons
 
 export const SEGMENTATION_STATUSES = ['pending', 'processing', 'completed', 'failed'] as const;
 
+export const MAX_STORED_LLM_RESPONSES = 100;
+
+const llmResponseSchema = new Schema(
+  {
+    key: { type: String, required: true },
+    response: { type: String, required: true },
+  },
+  { _id: false },
+);
+
 const extractionQualitySchema = new Schema(
   {
     method: { type: String, enum: EXTRACTION_METHODS, required: true },
@@ -136,6 +146,7 @@ const contractVersionSchema = new Schema(
     extractedText: { type: String, select: false, ...encryptedString },
     textSignature: { type: [Number], default: undefined, select: false },
     textSignatureVersion: { type: Number, select: false },
+    llmResponses: { type: [llmResponseSchema], default: undefined, select: false },
     extractionStatus: { type: String, enum: EXTRACTION_STATUSES, default: 'pending', index: true },
     extractionError: { type: String },
     extractionErrorCode: { type: String },

@@ -26,7 +26,7 @@ export async function generateJson(
   if (stored !== undefined && accept(stored)) return stored;
 
   const parsed = await requestJson(client, prompt, responseSchema, signal);
-  return slot && accept(parsed) ? keepResponse(slot, env.GEMINI_MODEL, parsed, stored !== undefined) : parsed;
+  return slot && accept(parsed) ? keepResponse(slot, parsed, stored !== undefined) : parsed;
 }
 
 async function requestJson(

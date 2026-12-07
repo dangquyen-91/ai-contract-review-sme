@@ -7,7 +7,6 @@ import { ClauseModel } from '../../models/clause.model';
 import { RiskFindingModel } from '../../models/riskFinding.model';
 import { RiskCitationModel } from '../../models/riskCitation.model';
 import { ChatMessageModel } from '../../models/chatMessage.model';
-import { LlmResponseModel } from '../../models/llmResponse.model';
 import { ReviewModel } from '../../models/review.model';
 import { ExpertReviewModel } from '../../models/expertReview.model';
 import { ExpertChatMessageModel } from '../../models/expertChatMessage.model';
@@ -464,7 +463,6 @@ export async function deleteContract(orgId: string, id: string) {
     await ReviewModel.deleteMany({ contractId: id }).session(session);
     await ClauseModel.deleteMany({ contractVersionId: { $in: versionIds } }).session(session);
     await ChatMessageModel.deleteMany({ contractVersionId: { $in: versionIds } }).session(session);
-    await LlmResponseModel.deleteMany({ versionId: { $in: versionIds } }).session(session);
     await ContractVersionModel.deleteMany({ contractId: id }).session(session);
     await ContractModel.deleteOne({ _id: id, orgId }).session(session);
 
