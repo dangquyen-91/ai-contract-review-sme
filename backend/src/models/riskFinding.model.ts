@@ -1,5 +1,6 @@
 import { Schema, model, Types, InferSchemaType } from 'mongoose';
 import { decryptOnSerialize, encryptedString } from '../utils/fieldEncryption';
+import { legalSourceOriginSchema } from './legalSource.model';
 
 export const RISK_FINDING_TYPES = ['clause_risk', 'missing_clause', 'referral'] as const;
 
@@ -71,6 +72,21 @@ const findingBasisSchema = new Schema(
   { _id: false },
 );
 
+const riskCitationSchema = new Schema(
+  {
+    legalKnowledgeChunkId: { type: Types.ObjectId, ref: 'LegalKnowledgeChunk', required: true },
+    relevanceScore: { type: Number, required: true },
+    citationLabel: { type: String },
+    sourceTitle: { type: String },
+    articleRef: { type: String },
+    chunkText: { type: String },
+    legalSourceId: { type: Types.ObjectId, ref: 'LegalSource' },
+    documentNumber: { type: String },
+    origin: { type: legalSourceOriginSchema },
+  },
+  { _id: false },
+);
+
 const riskFindingSchema = new Schema(
   {
     contractVersionId: {
@@ -108,12 +124,14 @@ const riskFindingSchema = new Schema(
     status: { type: String, enum: RISK_FINDING_STATUSES, default: 'open', index: true },
     detectedBy: { type: String, enum: RISK_DETECTED_BY, required: true },
     verification: { type: findingVerificationSchema, default: undefined },
+    citations: { type: [riskCitationSchema], default: undefined },
   },
   { timestamps: true, ...decryptOnSerialize },
 );
 
 riskFindingSchema.index({ contractVersionId: 1, status: 1 });
 riskFindingSchema.index({ orgId: 1, checkGroup: 1 });
+riskFindingSchema.index({ 'citations.legalKnowledgeChunkId': 1 }, { sparse: true });
 
 export type RiskFinding = InferSchemaType<typeof riskFindingSchema>;
 export const RiskFindingModel = model('RiskFinding', riskFindingSchema);

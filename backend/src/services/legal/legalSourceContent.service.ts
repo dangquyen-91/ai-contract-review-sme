@@ -2,7 +2,7 @@ import mongoose, { HydratedDocument, Types } from 'mongoose';
 import { AppError } from '../../errors/AppError';
 import { LegalSource, LegalSourceModel } from '../../models/legalSource.model';
 import { LegalKnowledgeChunkModel } from '../../models/legalKnowledgeChunk.model';
-import { RiskCitationModel } from '../../models/riskCitation.model';
+import { RiskFindingModel } from '../../models/riskFinding.model';
 import {
   CONSOLIDATED_ONLY_MESSAGE,
   ReplaceLegalSourceContentInput,
@@ -153,11 +153,19 @@ export async function reconcileWithStored(legalSourceId: Types.ObjectId, drafts:
   return reconcileLegalChunks(existing, drafts);
 }
 
+async function countCitations(chunkIds: Types.ObjectId[]) {
+  const [result] = await RiskFindingModel.aggregate<{ count: number }>([
+    { $match: { 'citations.legalKnowledgeChunkId': { $in: chunkIds } } },
+    { $unwind: '$citations' },
+    { $match: { 'citations.legalKnowledgeChunkId': { $in: chunkIds } } },
+    { $count: 'count' },
+  ]);
+  return result?.count ?? 0;
+}
+
 async function changesOf(plan: ChunkReconciliation) {
   const removedIds = plan.removed.map((chunk) => new Types.ObjectId(chunk.id));
-  const removedCitations = removedIds.length
-    ? await RiskCitationModel.countDocuments({ legalKnowledgeChunkId: { $in: removedIds } })
-    : 0;
+  const removedCitations = removedIds.length ? await countCitations(removedIds) : 0;
   return { ...summarizeReconciliation(plan), removedCitations };
 }
 

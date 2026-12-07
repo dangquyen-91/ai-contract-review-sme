@@ -6756,7 +6756,7 @@ paths:
       tags: [LegalKB]
       summary: List who changed a legal source, when and what (newest first)
       description: |
-        Manager only. Every create, append, metadata or status change, ingestion resume, reparse, content replacement and delete is recorded with the user and their role. A metadata update that changes nothing is not recorded. Reparse and content replacement events are written in the same transaction as the change. The history of a deleted source can still be read with its id.
+        Manager only. Every create, append, metadata or status change, ingestion resume, reparse, content replacement and delete is recorded with the user and their role. A metadata update that changes nothing is not recorded. Reparse and content replacement events are written in the same transaction as the change. The history of a deleted source can still be read with its id. The events are stored in the audit log (actions legal_source.create, part_append, update, status_change, ingestion_resume, reparse, replace, delete), so the administrator's audit list shows the same records.
       parameters:
         - in: query
           name: page

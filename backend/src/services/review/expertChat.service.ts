@@ -1,11 +1,11 @@
-import mongoose, { ClientSession, HydratedDocument } from 'mongoose';
+import mongoose, { ClientSession, Types } from 'mongoose';
 import { AccessTokenPayload } from '../../middlewares/auth.middleware';
 import { AppError } from '../../errors/AppError';
 import { ContractModel } from '../../models/contract.model';
-import { ExpertReviewModel } from '../../models/expertReview.model';
+import { EXPERT_CHAT_SENDERS, ExpertReviewModel } from '../../models/expertReview.model';
 import { ExpertWorkRecordModel } from '../../models/expertWorkRecord.model';
-import { ExpertChatMessage, ExpertChatMessageModel } from '../../models/expertChatMessage.model';
 import { UserModel } from '../../models/user.model';
+import { decryptField, encryptField } from '../../utils/fieldEncryption';
 import { ExpertChatQuery, SendExpertMessage } from '../../validations/expertChat.validation';
 
 async function conversation(
@@ -58,17 +58,35 @@ async function conversation(
   };
 }
 
-function messageView(message: HydratedDocument<ExpertChatMessage>, senderName?: string) {
+interface StoredMessage {
+  _id: Types.ObjectId;
+  attempt: number;
+  sequence: number;
+  senderId: Types.ObjectId;
+  senderType: (typeof EXPERT_CHAT_SENDERS)[number];
+  clientMessageId: string;
+  content: string;
+  createdAt: Date;
+}
+
+function messageView(message: StoredMessage, senderName?: string) {
   return {
-    id: message.id,
+    id: String(message._id),
     attempt: message.attempt,
     senderId: String(message.senderId),
     senderType: message.senderType,
     senderName: senderName ?? null,
     clientMessageId: message.clientMessageId,
-    content: message.content,
+    content: String(decryptField(message.content)),
     createdAt: message.createdAt,
   };
+}
+
+async function storedMessages(expertReviewId: Types.ObjectId, attempt: number) {
+  const stored = await ExpertReviewModel.findById(expertReviewId).select('+messages').lean();
+  return ((stored?.messages ?? []) as StoredMessage[])
+    .filter((message) => message.attempt === attempt)
+    .sort((a, b) => a.sequence - b.sequence);
 }
 
 export async function listExpertMessages(
@@ -77,23 +95,19 @@ export async function listExpertMessages(
   query: ExpertChatQuery,
 ) {
   const access = await conversation(actor, reviewId, query.attempt);
-  const scope = { expertReviewId: access.current._id, attempt: access.attempt };
+  const conversationMessages = await storedMessages(access.current._id, access.attempt);
   const cursorId = query.before ?? query.after;
-  const cursor = cursorId
-    ? await ExpertChatMessageModel.findOne({ ...scope, _id: cursorId }).select('sequence')
-    : null;
+  const cursor = cursorId ? conversationMessages.find((message) => String(message._id) === cursorId) : null;
   if (cursorId && !cursor)
     throw AppError.badRequest('Con trỏ tin nhắn không thuộc cuộc trò chuyện này.');
-  const messages = await ExpertChatMessageModel.find({
-    ...scope,
-    ...(cursor && query.before
-      ? { sequence: { $lt: cursor.sequence } }
+  const scoped = conversationMessages.filter((message) =>
+    cursor && query.before
+      ? message.sequence < cursor.sequence
       : cursor && query.after
-        ? { sequence: { $gt: cursor.sequence } }
-        : {}),
-  })
-    .sort({ sequence: query.after ? 1 : -1 })
-    .limit(query.limit + 1);
+        ? message.sequence > cursor.sequence
+        : true,
+  );
+  const messages = (query.after ? scoped : [...scoped].reverse()).slice(0, query.limit + 1);
   const hasMore = messages.length > query.limit;
   const page = messages.slice(0, query.limit);
   if (!query.after) page.reverse();
@@ -105,8 +119,8 @@ export async function listExpertMessages(
     canSend: access.canSend,
     items: page.map((message) => messageView(message, names.get(String(message.senderId)))),
     hasMore,
-    nextBefore: page[0]?.id ?? null,
-    nextAfter: page[page.length - 1]?.id ?? null,
+    nextBefore: page[0] ? String(page[0]._id) : null,
+    nextAfter: page.length ? String(page[page.length - 1]._id) : null,
   };
 }
 
@@ -115,19 +129,19 @@ export async function sendExpertMessage(
   reviewId: string,
   input: SendExpertMessage,
 ) {
-  await ExpertChatMessageModel.init();
   return mongoose.connection.transaction(async (db) => {
     const access = await conversation(actor, reviewId, input.attempt, db);
     const sender = await UserModel.findById(actor.sub).select('name').session(db);
-    const key = {
-      expertReviewId: access.current._id,
-      attempt: input.attempt,
-      senderId: actor.sub,
-      clientMessageId: input.clientMessageId,
-    };
-    const previous = await ExpertChatMessageModel.findOne(key).session(db);
+    const senderId = new Types.ObjectId(actor.sub);
+    const stored = await ExpertReviewModel.findById(access.current._id)
+      .select({
+        messages: { $elemMatch: { attempt: input.attempt, senderId, clientMessageId: input.clientMessageId } },
+      })
+      .session(db)
+      .lean();
+    const previous = stored?.messages?.[0] as StoredMessage | undefined;
     if (previous) {
-      if (previous.content !== input.content)
+      if (decryptField(previous.content) !== input.content)
         throw AppError.conflict(
           'Mã tin nhắn đã được dùng cho nội dung khác.',
           'MESSAGE_ID_CONFLICT',
@@ -156,18 +170,17 @@ export async function sendExpertMessage(
         'Yêu cầu xác minh đã thay đổi. Vui lòng tải lại.',
         'EXPERT_CHAT_CLOSED',
       );
-    const [message] = await ExpertChatMessageModel.create(
-      [
-        {
-          ...key,
-          sequence: locked.chatSequence,
-          contractId: access.current.contractId,
-          senderType: access.senderType,
-          content: input.content,
-        },
-      ],
-      { session: db },
-    );
+    const message: StoredMessage = {
+      _id: new Types.ObjectId(),
+      attempt: input.attempt,
+      sequence: locked.chatSequence,
+      senderId,
+      senderType: access.senderType,
+      clientMessageId: input.clientMessageId,
+      content: String(encryptField(input.content)),
+      createdAt: new Date(),
+    };
+    await ExpertReviewModel.updateOne({ _id: access.current._id }, { $push: { messages: message } }, { session: db });
     return { message: messageView(message, sender?.name), replayed: false };
   });
 }

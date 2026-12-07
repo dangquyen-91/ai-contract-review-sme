@@ -3,7 +3,6 @@ import { ClauseModel } from '../../models/clause.model';
 import { ContractModel } from '../../models/contract.model';
 import { ContractVersionModel } from '../../models/contractVersion.model';
 import { RiskFindingModel } from '../../models/riskFinding.model';
-import { RiskCitationModel } from '../../models/riskCitation.model';
 import { segmentContractClauses } from './clauseSegmentation.service';
 import {
   claimStage,
@@ -84,7 +83,6 @@ export async function segmentClauses(
       contractVersionId: versionId,
       reviewId,
     }).distinct('_id');
-    await RiskCitationModel.deleteMany({ riskFindingId: { $in: oldFindingIds } });
     await RiskFindingModel.deleteMany({ _id: { $in: oldFindingIds } });
     await ClauseModel.deleteMany({ _id: { $in: oldClauseIds } });
 

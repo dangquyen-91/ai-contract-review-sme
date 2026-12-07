@@ -7,7 +7,6 @@ import { ClauseModel } from '../../models/clause.model';
 import type { ClauseCategory } from '../../models/clauseTypeTaxonomy.model';
 import { ContractModel } from '../../models/contract.model';
 import { ContractVersionModel } from '../../models/contractVersion.model';
-import { RiskCitationModel } from '../../models/riskCitation.model';
 import { RiskFindingModel } from '../../models/riskFinding.model';
 import { createRedactor, placeholderInstruction, Redactor } from '../ai/redaction.service';
 import { loadChunkSnapshots } from '../analysis/risk.service';
@@ -743,17 +742,20 @@ export async function runPlaybookReview(
 
     const oldFindingIds = await RiskFindingModel.find({ contractVersionId: version._id, reviewId }).distinct('_id');
     const snapshots = await loadChunkSnapshots(pending.flatMap((item) => item.chunkIds));
-    const inserted = pending.length ? await RiskFindingModel.insertMany(pending.map((item) => item.doc)) : [];
-    const citations = inserted.flatMap((finding, i) =>
-      pending[i].chunkIds.map((chunkId) => ({
-        riskFindingId: finding._id,
+    const citationsOf = (item: (typeof pending)[number]) =>
+      item.chunkIds.map((chunkId) => ({
         legalKnowledgeChunkId: chunkId,
-        relevanceScore: pending[i].scores.get(chunkId) ?? 1,
+        relevanceScore: item.scores.get(chunkId) ?? 1,
         ...snapshots.get(chunkId),
-      })),
-    );
-    if (citations.length) await RiskCitationModel.insertMany(citations);
-    await RiskCitationModel.deleteMany({ riskFindingId: { $in: oldFindingIds } });
+      }));
+    if (pending.length) {
+      await RiskFindingModel.insertMany(
+        pending.map((item) => {
+          const citations = citationsOf(item);
+          return citations.length ? { ...item.doc, citations } : item.doc;
+        }),
+      );
+    }
     await RiskFindingModel.deleteMany({ _id: { $in: oldFindingIds } });
 
     const issueCounts = countIssues(pending.map((item) => item.doc as IssueCountInput));

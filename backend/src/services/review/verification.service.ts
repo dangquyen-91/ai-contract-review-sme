@@ -3,14 +3,13 @@ import { AppError } from '../../errors/AppError';
 import { ClauseModel } from '../../models/clause.model';
 import { ContractModel } from '../../models/contract.model';
 import { ContractVersionModel } from '../../models/contractVersion.model';
-import { EXPERT_ACTIONS, ExpertActionModel } from '../../models/expertAction.model';
 import {
+  ExpertActionType,
   ExpertReview,
   ExpertReviewModel,
   OPEN_EXPERT_REVIEW_STATUSES,
 } from '../../models/expertReview.model';
 import { ReviewModel } from '../../models/review.model';
-import { RiskCitationModel } from '../../models/riskCitation.model';
 import { RiskFinding, RiskFindingModel } from '../../models/riskFinding.model';
 import { UserModel } from '../../models/user.model';
 import { normalizeUploadFileName } from '../../utils/uploadFileName';
@@ -25,7 +24,6 @@ import { FAILED_CHECK_LABELS } from '../playbook/playbookSchema';
 import { countIssues } from '../playbook/playbook.service';
 import { hasExpertSupport } from '../billing/subscription.service';
 
-type ExpertActionType = (typeof EXPERT_ACTIONS)[number];
 type FindingDoc = HydratedDocument<RiskFinding>;
 
 const CONTENT_FIELDS = ['checkGroup', 'title', 'problem', 'consequences', 'recommendations'] as const;
@@ -189,21 +187,38 @@ async function recordAction(
   reason: string | undefined,
   dbSession: ClientSession,
 ) {
-  await ExpertActionModel.create(
-    [
-      {
-        expertReviewId: session._id,
-        orgId: session.orgId,
-        riskFindingId: finding._id,
-        expertId,
-        attempt: session.attempt,
-        action,
-        reason,
-        ...snapshots,
+  await ExpertReviewModel.updateOne(
+    { _id: session._id },
+    {
+      $push: {
+        actions: {
+          riskFindingId: finding._id,
+          expertId,
+          attempt: session.attempt,
+          action,
+          reason,
+          ...snapshots,
+          createdAt: new Date(),
+        },
       },
-    ],
+    },
     { session: dbSession },
   );
+}
+
+async function listActions(sessionId: Types.ObjectId) {
+  const stored = await ExpertReviewModel.findById(sessionId).select('+actions orgId').lean();
+  const actions = [...(stored?.actions ?? [])].sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+  const experts = await UserModel.find({ _id: { $in: actions.map((item) => item.expertId) } })
+    .select('name')
+    .lean();
+  const expertById = new Map(experts.map((expert) => [String(expert._id), { _id: expert._id, name: expert.name }]));
+  return actions.map((item) => ({
+    ...item,
+    expertReviewId: sessionId,
+    orgId: stored?.orgId,
+    expertId: expertById.get(String(item.expertId)) ?? null,
+  }));
 }
 
 export async function decideFinding(
@@ -288,7 +303,6 @@ export async function removeFinding(expertId: string, reviewId: string, findingI
   }
   const before = await snapshotOf(finding);
   await mongoose.connection.transaction(async (dbSession) => {
-    await RiskCitationModel.deleteMany({ riskFindingId: finding._id }).session(dbSession);
     await RiskFindingModel.deleteOne({ _id: finding._id }).session(dbSession);
     await recordAction(session, expertId, finding, 'remove', { before }, undefined, dbSession);
   });
@@ -338,10 +352,7 @@ export async function getVerification(orgId: string, reviewId: string) {
     .populate('requestedBy', 'name')
     .populate('expertId', 'name');
   if (!session) return { verification: null, actions: [] };
-  const actions = await ExpertActionModel.find({ expertReviewId: session._id })
-    .sort({ createdAt: 1 })
-    .populate('expertId', 'name');
-  return { verification: session, actions };
+  return { verification: session, actions: await listActions(session._id) };
 }
 
 export async function listVerificationQueue(
@@ -413,7 +424,7 @@ export async function getExpertWorkspace(expertId: string, reviewId: string, att
       .sort({ index: 1 })
       .populate('clauseTypeId'),
     listReviewFindings(session.reviewId.toString()),
-    ExpertActionModel.find({ expertReviewId: session._id }).sort({ createdAt: 1 }).populate('expertId', 'name'),
+    listActions(session._id),
     redactionPolicyFor(contract.type),
   ]);
   if (!version) throw AppError.notFound('Không tìm thấy phiên bản hợp đồng đã rà soát.');
@@ -457,8 +468,7 @@ export async function getExpertWorkspace(expertId: string, reviewId: string, att
           : {}),
       };
     }),
-    actions: actions.map((action) => {
-      const item = action.toObject();
+    actions: actions.map((item) => {
       return {
         ...item,
         ...(item.before ? { before: maskTextFields(item.before, mask) } : {}),
