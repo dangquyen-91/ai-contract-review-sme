@@ -1,0 +1,66 @@
+Test Case ID	Function Code	Test Case Description	Test Case Procedure	Expected Results	Pre-conditions	Round 1	Test date	Tester	Note
+LEG-01-01	LEG-01	Xem trước văn bản pháp luật trước khi lưu	1. Đăng nhập manager@demo.lawscan.test; 2. Mở /management/legal-sources; 3. Thêm văn bản, chọn tệp DOCX "Luật Bảo vệ quyền lợi người tiêu dùng 2023" tải từ vbpl.vn	Hiện bản xem trước: số điều đọc được, tên, số hiệu, cơ quan ban hành; chưa lưu vào hệ thống	Tài khoản Manager demo
+LEG-01-02	LEG-01	Tệp sai định dạng	1. Chọn tệp "luat.txt"	Báo "Định dạng tệp không được hỗ trợ: text/plain"	Manager demo			Chấp nhận PDF, DOCX, DOC
+LEG-01-03	LEG-01	PDF dạng ảnh quá nhiều trang	1. Chọn PDF scan không có lớp chữ, nhiều trang	Báo số trang không có lớp chữ cần OCR và yêu cầu tải PDF có chữ hoặc DOCX từ Công báo hoặc vbpl.vn	Manager demo
+LEG-01-04	LEG-01	Tệp đã từng tải lên	1. Chọn đúng tệp của Bộ luật Lao động 2019 đang có	Báo "Tệp này đã được tải lên cho văn bản "Bộ luật Lao động 2019"."	Dữ liệu demo có 9 văn bản
+LEG-02-01	LEG-02	Lưu văn bản và bắt đầu xử lý	1. Sau LEG-01-01 điền mã, trạng thái Đang hiệu lực, ngày hiệu lực; 2. Lưu	Văn bản xuất hiện trong danh sách với trạng thái xử lý Đang chờ rồi Đang xử lý, đến khi Hoàn tất; nhật ký có "Thêm văn bản pháp luật"	Đã làm LEG-01-01			Xóa văn bản sau khi test (LEG-07-01)
+LEG-02-02	LEG-02	Ngày hết hiệu lực trước ngày có hiệu lực	1. Ngày có hiệu lực 01/07/2024, ngày hết hiệu lực 01/01/2024; 2. Lưu	Báo "Ngày hết hiệu lực phải sau ngày có hiệu lực."	Đã làm LEG-01-01
+LEG-02-03	LEG-02	Trùng mã văn bản	1. Lưu với mã đã có của Bộ luật Dân sự 2015	Báo văn bản có mã đó đã tồn tại	Dữ liệu demo
+LEG-03-01	LEG-03	Danh sách văn bản pháp luật	1. Manager mở /management/legal-sources	Hiện 9 văn bản đang hiệu lực, gồm Bộ luật Dân sự 2015 (91/2015/QH13), Bộ luật Lao động 2019 (45/2019/QH14), Luật Thương mại 2005 (36/2005/QH11), Nghị định 145/2020/NĐ-CP, Luật Nhà ở 2023, Luật Kinh doanh bất động sản 2023, Luật Đất đai 2024, Luật Kinh doanh bảo hiểm 2022, Pháp lệnh Ngoại hối 2005	Dữ liệu demo
+LEG-03-02	LEG-03	Tìm văn bản	1. Nhập "Lao động"	Còn Bộ luật Lao động 2019 (và văn bản có từ khóa liên quan)	Như LEG-03-01
+LEG-04-01	LEG-04	Xem chi tiết văn bản	1. Mở Luật Thương mại 2005	Hiện số hiệu 36/2005/QH11, trạng thái Đang hiệu lực, số điều, các phần tài liệu và tiến độ xử lý	Dữ liệu demo
+LEG-05-01	LEG-05	Thêm một phần tài liệu	1. Mở văn bản tạo ở LEG-02-01; 2. Thêm phần với tệp chứa các điều còn thiếu	Phần mới được thêm, chỉ các điều mới được xử lý	Văn bản kiểm thử
+LEG-05-02	LEG-05	Thêm phần trùng nội dung	1. Thêm lại tệp có mọi điều đã có	Báo "Mọi điều trong tệp này đã có trong văn bản pháp luật."	Văn bản kiểm thử
+LEG-06-01	LEG-06	Tiếp tục xử lý bị tạm dừng	1. Với văn bản có xử lý Tạm dừng hoặc Thất bại, nhấn Tiếp tục	Xử lý chạy tiếp từ phần còn thiếu đến khi Hoàn tất	Có văn bản xử lý dở			Tạo bằng cách tạm ngắt dịch vụ AI khi đang xử lý
+LEG-06-02	LEG-06	Tiếp tục khi đã xử lý xong	1. Nhấn Tiếp tục cho Bộ luật Dân sự 2015 (đã xử lý xong)	Báo "Văn bản pháp luật này đã được xử lý xong."	Dữ liệu demo
+LEG-07-01	LEG-07	Xóa văn bản pháp luật	1. Xóa văn bản tạo ở LEG-02-01; 2. Xác nhận	Văn bản và dữ liệu tra cứu của nó bị xóa; nhật ký có "Xóa văn bản pháp luật"	Văn bản kiểm thử			Không xóa 9 văn bản demo
+LEG-08-01	LEG-08	Cập nhật trạng thái hiệu lực	1. Mở văn bản kiểm thử; 2. Đổi trạng thái sang Đã sửa đổi; 3. Lưu	Trạng thái đổi; lịch sử ghi lại thay đổi; nhật ký có "Sửa thông tin văn bản pháp luật" kèm trường đã sửa	Văn bản kiểm thử
+LEG-09-01	LEG-09	Xem lịch sử thay đổi	1. Sau LEG-08-01 mở tab Lịch sử	Hiện các lần tạo, cập nhật kèm người thực hiện và thời gian	Đã làm LEG-08-01
+LEG-10-01	LEG-10	Xem trước phân tích lại	1. Mở văn bản kiểm thử; 2. Chọn Phân tích lại	Hiện số điều trước và sau khi đọc lại, chưa thay đổi dữ liệu	Văn bản có tệp gốc đã lưu
+LEG-11-01	LEG-11	Áp dụng phân tích lại	1. Sau LEG-10-01 nhấn Áp dụng	Điều luật và dữ liệu tra cứu được thay mới; nhật ký có "Phân tích lại văn bản pháp luật"	Đã làm LEG-10-01
+LEG-12-01	LEG-12	Thay nội dung bằng tệp mới	1. Sau LEG-15-01 nhấn Áp dụng	Nội dung văn bản được thay và xử lý lại; nhật ký có "Thay tệp văn bản pháp luật" kèm tên tệp	Đã làm LEG-15-01
+LEG-13-01	LEG-13	Danh mục văn bản để chọn	1. Trong trình soạn thảo mở chọn luật áp dụng (người dùng thường)	Danh sách chỉ gồm văn bản đang hoạt động, có tên và số hiệu	Đăng nhập owner@demo.lawscan.test
+LEG-14-01	LEG-14	Tải tệp gốc của một phần	1. Manager mở chi tiết Bộ luật Lao động 2019; 2. Tải tệp của phần 1	Tải đúng tệp gốc đã dùng khi tạo	Phần có tệp gốc đã lưu
+LEG-15-01	LEG-15	Xem trước tệp thay thế	1. Mở văn bản kiểm thử; 2. Chọn Thay nội dung, tải tệp bản mới	Hiện số điều trước và sau, các điều thay đổi; chưa áp dụng	Văn bản kiểm thử
+LEG-15-02	LEG-15	Tệp thay thế giống hệt tệp cũ	1. Chọn đúng tệp đang lưu	Báo "Tệp này giống hệt tệp đã lưu. Vui lòng dùng chức năng Phân tích lại."	Văn bản kiểm thử
+LEGAL-01-01	LEGAL-01	Chỉ tra cứu văn bản đang hoạt động	1. Đổi văn bản kiểm thử sang Hết hiệu lực; 2. Rà soát một hợp đồng liên quan	Kết quả không trích dẫn văn bản đã hết hiệu lực	Văn bản kiểm thử			Kiểm thử ở môi trường test
+LEGAL-02-01	LEGAL-02	Căn cứ pháp lý đúng với điều khoản	1. Mở vấn đề Vi phạm của Hop_dong_cung_cap_dich_vu	Căn cứ dẫn đến điều luật cụ thể (ví dụ Bộ luật Dân sự 2015 hoặc Luật Thương mại 2005) có nội dung liên quan tới điều khoản bị nêu	Dữ liệu demo
+LEGAL-03-01	LEGAL-03	Căn cứ của bộ tiêu chí tồn tại	1. Chạy test tự động kiểm tra bộ tiêu chí (backend)	Mọi điều luật mà bộ tiêu chí dẫn chiếu đều có trong văn bản đang hoạt động; nếu thiếu thì báo đúng điều bị thiếu	Đã có 9 văn bản xử lý xong
+RPT-01-01	RPT-01	Tổng quan của Owner	1. Đăng nhập owner@demo.lawscan.test; 2. Mở /dashboard	Hiện số hợp đồng, trạng thái rà soát, hạn mức Business Starter (đã dùng 13/200 rà soát) và hoạt động gần đây của LawScan Demo	Dữ liệu demo			Số liệu thay đổi nếu nhóm vừa test
+RPT-01-02	RPT-01	Tổng quan của Staff	1. Đăng nhập staff@demo.lawscan.test; 2. Mở /dashboard ở không gian LawScan Demo	Hiện số liệu của tổ chức trong phạm vi Staff được xem	Dữ liệu demo
+RPT-01-03	RPT-01	Manager không có tổng quan khách hàng	1. Manager gọi tổng quan /dashboard (qua API)	Trả 403 "Bạn không có quyền thực hiện thao tác này."	Manager demo
+RPT-02-01	RPT-02	Thống kê theo kỳ	1. Owner ở tổng quan chọn kỳ Tháng này	Biểu đồ xu hướng và số liệu đổi theo kỳ đã chọn	Dữ liệu demo
+RPT-02-02	RPT-02	Staff xem công việc của mình	1. Staff mở Báo cáo công việc, chọn Của tôi	Chỉ tính hợp đồng và rà soát do Staff thực hiện	Dữ liệu demo
+RPT-03-01	RPT-03	Admin xem báo cáo toàn hệ thống	1. Đăng nhập admin@demo.lawscan.test; 2. Mở /admin/reports, chọn 30 ngày	Hiện số liệu toàn hệ thống: hợp đồng tải lên, kết quả rà soát, thanh toán đã nhận, hạn mức AI đã dùng, thời gian xử lý; bảng xếp hạng gộp các tài khoản cá nhân thành một dòng "Tài khoản cá nhân (N tài khoản)"	Tài khoản Admin demo
+RPT-03-02	RPT-03	Owner chỉ xem báo cáo tổ chức mình	1. Owner gọi báo cáo với organizationId của tổ chức khác (qua API)	Trả 403 "Bạn chỉ được xem báo cáo của tổ chức mình."	Owner demo
+RPT-03-03	RPT-03	Vai trò không được xem báo cáo	1. Staff gọi /reports (qua API)	Trả 403 "Bạn không có quyền thực hiện thao tác này." hoặc "Chỉ Admin hoặc Owner được xem báo cáo."	Staff demo
+RPT-04-01	RPT-04	So sánh với kỳ trước	1. Admin chọn kỳ Tháng, so sánh Kỳ trước	Mỗi biểu đồ có thêm đường hoặc cột kỳ so sánh; kỳ trước không có số liệu thì hiện "Kỳ so sánh chưa có số liệu"	Tài khoản Admin demo
+RPT-04-02	RPT-04	Kỳ tùy chọn thiếu ngày	1. Gọi báo cáo period=custom mà không có start, end (qua API)	Trả 400	Tài khoản Admin demo
+RPT-04-03	RPT-04	Xuất báo cáo Excel	1. Admin nhấn Xuất Excel	Tải về tệp .xlsx có số liệu tổng, xu hướng theo nhóm và bảng xếp hạng	Tài khoản Admin demo
+ADM-01-01	ADM-01	Danh sách tài khoản	1. Admin mở /admin/users	Hiện danh sách 22 tài khoản đang có, có phân trang 10 tài khoản mỗi trang	Dữ liệu demo
+ADM-01-02	ADM-01	Lọc theo vai trò	1. Chọn vai trò Chuyên gia	Còn 3 tài khoản, trong đó có Demo Expert và Demo Expert 2	Dữ liệu demo
+ADM-01-03	ADM-01	Tìm theo email	1. Nhập "manager@demo"	Còn Demo Manager	Dữ liệu demo
+ADM-02-01	ADM-02	Tạo tài khoản Chuyên gia	1. Nhấn Tạo tài khoản; 2. Họ tên "Chuyên Gia Kiểm Thử", email "expert.test@demo.lawscan.test", mật khẩu "KiemThu#2026Expert", vai trò Chuyên gia; 3. Lưu	Tài khoản mới xuất hiện, đăng nhập được và vào trang chuyên gia; nhật ký có "Tạo tài khoản" do Admin, không lộ mật khẩu	Tài khoản Admin demo			Xóa tài khoản sau khi test (ADM-04-01)
+ADM-02-02	ADM-02	Tạo trùng email	1. Tạo tài khoản với email "manager@demo.lawscan.test"	Báo "Dữ liệu đã tồn tại trong hệ thống. Vui lòng kiểm tra lại."	Tài khoản Admin demo
+ADM-02-03	ADM-02	Mật khẩu ngắn	1. Tạo tài khoản với mật khẩu "Abc#123"	Báo "Mật khẩu cần ít nhất 12 ký tự."	Tài khoản Admin demo
+ADM-03-01	ADM-03	Khóa tài khoản	1. Khóa tài khoản ở ADM-02-01; 2. Xác nhận	Trạng thái Tạm khóa; tài khoản đó không đăng nhập được; nhật ký có "Cập nhật tài khoản" với Trạng thái: Đang hoạt động → Đã khóa	Đã làm ADM-02-01
+ADM-03-02	ADM-03	Tự khóa chính mình	1. Admin thử khóa tài khoản admin@demo.lawscan.test đang đăng nhập	Báo "Bạn không thể tự khóa hoặc thay đổi vai trò của mình."	Đăng nhập admin@demo.lawscan.test
+ADM-03-03	ADM-03	Đổi vai trò của Owner	1. Đổi vai trò owner@demo.lawscan.test sang Chuyên gia	Báo "Cần chuyển quyền sở hữu tổ chức trước khi thay đổi tài khoản owner."	Dữ liệu demo
+ADM-04-01	ADM-04	Xóa tài khoản	1. Xóa tài khoản ở ADM-02-01; 2. Xác nhận	Tài khoản biến mất khỏi danh sách; nhật ký có "Xóa tài khoản"	Đã làm ADM-02-01
+ADM-04-02	ADM-04	Xóa tài khoản Owner	1. Xóa owner@demo.lawscan.test	Báo "Cần chuyển quyền sở hữu tổ chức trước khi xóa tài khoản owner."	Dữ liệu demo			Không xác nhận xóa tài khoản demo
+ADM-04-03	ADM-04	Tự xóa chính mình	1. Admin xóa chính tài khoản đang đăng nhập	Báo "Bạn không thể xóa tài khoản của mình."	Đăng nhập admin@demo.lawscan.test
+ADM-05-01	ADM-05	Xem chi tiết một tài khoản	1. Mở chi tiết Demo Staff	Hiện họ tên, email, vai trò Nhân viên, tổ chức LawScan Demo, trạng thái Hoạt động	Dữ liệu demo
+ADM-05-02	ADM-05	Tài khoản không tồn tại	1. Mở chi tiết với id không tồn tại (qua API)	Báo "Không tìm thấy người dùng."	Tài khoản Admin demo
+ADM-06-01	ADM-06	Tổng quan Giám sát AI	1. Admin mở /admin/ai-jobs	Hiện 4 thẻ: Đang chờ / đang xử lý, Có thể bị treo, Tỷ lệ thành công 24 giờ, Thời gian rà soát trung bình; khung Nguyên nhân thất bại và Lượt AI đã dùng theo loại; tự cập nhật mỗi 30 giây	Tài khoản Admin demo
+ADM-06-02	ADM-06	Thẻ tác vụ treo trên tổng quan Admin	1. Admin mở /admin; 2. Nhấn "Tác vụ AI có thể bị treo"	Mở /admin/ai-jobs đã lọc sẵn trạng thái Có thể bị treo	Tài khoản Admin demo
+ADM-07-01	ADM-07	Danh sách tác vụ rà soát	1. Ở /admin/ai-jobs xem bảng tác vụ	Mỗi dòng có tên hợp đồng, tài khoản, trạng thái, giai đoạn, thời gian, giờ bắt đầu; không hiện nội dung hợp đồng	Có tác vụ rà soát trên hệ thống
+ADM-07-02	ADM-07	Lọc và tìm tác vụ	1. Chọn trạng thái Đã hủy; 2. Tìm "LawScan Demo"	Chỉ còn tác vụ đã hủy của LawScan Demo	Có tác vụ đã hủy
+ADM-07-03	ADM-07	Xem chi tiết tác vụ	1. Nhấn Chi tiết một tác vụ đã hủy	Dialog hiện trạng thái, thời gian xử lý, tiến trình từng bước (bước bị ngắt hiện Đã dừng), tài khoản, người yêu cầu và lý do hủy	Có tác vụ đã hủy
+ADM-08-01	ADM-08	Hủy tác vụ đang chạy	1. Owner bắt đầu rà soát; 2. Admin nhấn Hủy ở tác vụ đó, xác nhận	Tác vụ chuyển Đã hủy; lượt của tổ chức được hoàn; nhật ký có "Hủy tác vụ AI" kèm Trạng thái tác vụ: Đang xử lý → Đã hủy và Hoàn lượt	Có tác vụ đang chạy
+ADM-08-02	ADM-08	Không hủy được tác vụ đã xong	1. Gọi hủy một tác vụ đã hoàn tất (qua API)	Trả 409 "Yêu cầu rà soát đã kết thúc."; không có nút Hủy trên giao diện	Có tác vụ đã hoàn tất
+ADM-08-03	ADM-08	Owner không hủy được qua trang Admin	1. Owner gọi /api/admin/ai-jobs/<id>/cancel	Trả 403 "Chỉ Quản trị viên được dùng chức năng này."	Owner demo
+ADM-09-01	ADM-09	Ghi nhật ký thao tác nhạy cảm	1. Thực hiện lần lượt ADM-02-01, ADM-03-01, MEM-03-01, TPL-04-01, ACC-03-01	Mỗi thao tác tạo đúng một bản ghi với người thực hiện, đối tượng, thời gian và nội dung thay đổi; không bản ghi nào chứa mật khẩu	Tài khoản các vai trò demo
+ADM-10-01	ADM-10	Xem nhật ký quản trị	1. Admin mở /admin/audit-log	Hiện các sự kiện mới nhất trước, có thời gian, người thực hiện, thao tác, đối tượng; sự kiện payOS hiện người thực hiện là Hệ thống	Đã có sự kiện (ADM-09-01)
+ADM-10-02	ADM-10	Lọc theo nhóm và ngày	1. Chọn nhóm Tài khoản người dùng; 2. Chọn Từ ngày và Đến ngày là hôm nay	Chỉ còn sự kiện tài khoản trong ngày; chọn khoảng năm 2020 thì danh sách trống	Như ADM-10-01
+ADM-10-03	ADM-10	Xem chi tiết thay đổi	1. Nhấn Xem ở sự kiện "Cập nhật tài khoản" của ADM-03-01	Dialog hiện Người thực hiện, Đối tượng (Tài khoản), và dòng Trạng thái: Đang hoạt động gạch ngang → Đã khóa	Đã làm ADM-03-01
+ADM-10-04	ADM-10	Manager không xem được nhật ký	1. Manager mở /admin/audit-log	Không vào được; API trả 403	Manager demo

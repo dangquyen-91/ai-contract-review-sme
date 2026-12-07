@@ -1,0 +1,59 @@
+Test Case ID	Function Code	Test Case Description	Test Case Procedure	Expected Results	Pre-conditions	Round 1	Test date	Tester	Note
+DRF-01-01	DRF-01	Kho mẫu của tổ chức	1. Đăng nhập owner@demo.lawscan.test; 2. Mở /contract-drafts; 3. Nhấn Kho hợp đồng, văn bản mẫu	Hiện 4 mẫu: Hợp đồng lao động (Lao động), Hợp đồng mua bán hàng hóa (Thương mại), Hợp đồng dịch vụ (Dịch vụ), Hợp đồng thuê văn phòng / mặt bằng (Bất động sản)	Owner LawScan Demo; các mẫu đã phát hành
+DRF-01-02	DRF-01	Kho mẫu của tài khoản cá nhân	1. Đăng nhập user@demo.lawscan.test; 2. Mở kho mẫu	Hiện 3 mẫu: Hợp đồng lao động (chỉ vai trò Người lao động), Hợp đồng đặt cọc và mua bán nhà / căn hộ, Hợp đồng bảo hiểm nhân thọ	Personal Free
+DRF-01-03	DRF-01	Lọc kho mẫu theo nhóm	1. Ở kho mẫu chọn nhóm Bất động sản	Tổ chức chỉ còn Hợp đồng thuê văn phòng / mặt bằng	Như DRF-01-01
+DRF-02-01	DRF-02	Xem lịch sử bản nháp của tổ chức	1. Owner mở /contract-drafts; 2. Nhấn Lịch sử, tab Bản nháp trong tổ chức	Hiện 3 bản nháp: 2 bản "Hợp đồng lao động - 23/11/2026" (của Owner và Staff) và "Hợp đồng dịch vụ - 15/11/2026"; bản đã ghim nằm trên cùng	Dữ liệu demo
+DRF-02-02	DRF-02	Staff chỉ thấy bản nháp của mình	1. Đăng nhập staff@demo.lawscan.test; 2. Mở Lịch sử, tab Bản nháp của tôi	Chỉ hiện "Hợp đồng lao động - 23/11/2026" do Staff tạo	Dữ liệu demo
+DRF-03-01	DRF-03	Tạo bản nháp từ mẫu	1. Owner mở kho mẫu; 2. Chọn Hợp đồng dịch vụ, vai trò Bên cung ứng dịch vụ; 3. Mở mẫu	Mở trình soạn thảo với bản nháp mới dùng mẫu dịch vụ phiên bản 3; bản nháp có trong Lịch sử	Owner LawScan Demo			Xóa bản nháp sau khi test (DRF-06-01)
+DRF-03-02	DRF-03	Vai trò không thuộc mẫu	1. Gọi tạo bản nháp mẫu "labor" với vai trò "client" (qua API)	Báo "Vai trò giao kết hợp đồng không hợp lệ."	Owner LawScan Demo
+DRF-03-03	DRF-03	Mẫu ngoài phạm vi tài khoản	1. user@demo.lawscan.test gọi tạo bản nháp mẫu "sales" (qua API)	Báo "Loại mẫu hợp đồng không thuộc phạm vi của không gian hiện tại."	Personal Free
+DRF-03-04	DRF-03	Vai trò không được soạn hợp đồng	1. manager@demo.lawscan.test gọi tạo bản nháp (qua API)	Báo "Bạn không có quyền soạn hợp đồng."	Tài khoản Manager demo
+DRF-04-01	DRF-04	Mở bản nháp của mình	1. Staff mở bản nháp "Hợp đồng lao động - 23/11/2026" của mình	Mở được trình soạn thảo với nội dung đã lưu	Dữ liệu demo
+DRF-04-02	DRF-04	Mở bản nháp của người khác	1. Staff mở đường dẫn bản nháp "Hợp đồng dịch vụ - 15/11/2026" của Owner	Báo "Không tìm thấy bản nháp hợp đồng."	Dữ liệu demo			Owner thì mở được mọi bản nháp của tổ chức
+DRF-05-01	DRF-05	Lưu nội dung bản nháp	1. Mở bản nháp DRF-03-01; 2. Sửa tên bên thuê dịch vụ; 3. Chờ tự lưu	Hiện đã lưu; tải lại trang vẫn thấy nội dung mới	Đã làm DRF-03-01
+DRF-05-02	DRF-05	Sửa cùng lúc ở hai tab	1. Mở cùng bản nháp ở 2 tab; 2. Lưu ở tab A; 3. Lưu ở tab B	Tab B báo "Bản nháp đã thay đổi. Nội dung mới chưa được lưu." và yêu cầu tải lại	Đã làm DRF-03-01
+DRF-06-01	DRF-06	Xóa bản nháp chưa gửi duyệt	1. Ở Lịch sử, xóa bản nháp tạo ở DRF-03-01; 2. Xác nhận	Bản nháp biến mất khỏi danh sách	Bản nháp chưa gửi duyệt
+DRF-06-02	DRF-06	Xóa bản nháp đang chờ duyệt	1. Gửi duyệt một bản nháp (DRF-11-01); 2. Thử xóa bản nháp đó	Báo "Chỉ xóa bản nháp chưa gửi duyệt, không đang xử lý AI và chưa thay đổi. Hãy làm mới danh sách rồi thử lại."	Bản nháp đã gửi duyệt
+DRF-07-01	DRF-07	Mở trình soạn thảo trực tiếp	1. Mở bản nháp; 2. Chọn chỉnh trực tiếp trên văn bản	Bản nháp chuyển sang trình soạn văn bản; định dạng và nội dung giữ nguyên	Bản nháp tồn tại
+DRF-08-01	DRF-08	Tạo nội dung bằng AI	1. Mở bản nháp mới; 2. Điền thông tin các bên, giá trị, thời hạn; 3. Nhấn Tạo bằng AI	AI tạo nội dung hợp đồng; lượt soạn AI của LawScan Demo tăng 1 (0/50 → 1/50)	Owner LawScan Demo, còn lượt soạn AI
+DRF-08-02	DRF-08	Hết lượt soạn AI	1. Tài khoản Personal Free đã dùng hết 3 lượt soạn AI; 2. Nhấn Tạo bằng AI	Báo "Không đủ lượt soạn hợp đồng AI. Cần 1 lượt, còn 0 lượt trong kỳ. Vui lòng mua thêm lượt, nâng cấp gói hoặc chờ kỳ tiếp theo."	Personal Free hết lượt soạn AI
+DRF-09-01	DRF-09	Trợ lý AI đề xuất sửa điều khoản	1. Bôi đen Điều 4 của bản nháp; 2. Chọn luật áp dụng Bộ luật Dân sự 2015; 3. Yêu cầu trợ lý "Bổ sung phạt chậm thanh toán"	Trợ lý trả về đề xuất chỉ thay đổi trong vùng đã chọn; trừ 1 lượt soạn AI	Bản nháp đang chỉnh, còn lượt
+DRF-09-02	DRF-09	Yêu cầu trợ lý khi chưa chọn đoạn	1. Không bôi đen gì; 2. Yêu cầu kiểm tra điều khoản	Báo "Bôi đen điều khoản cần kiểm tra trước khi tiếp tục."	Bản nháp đang chỉnh
+DRF-09-03	DRF-09	Kiểm tra điều khoản khi chưa chọn luật	1. Bôi đen một điều; 2. Không chọn luật áp dụng; 3. Yêu cầu kiểm tra	Báo "Chọn luật áp dụng trước khi kiểm tra điều khoản."	Bản nháp đang chỉnh
+DRF-10-01	DRF-10	Áp dụng đề xuất	1. Sau DRF-09-01 nhấn Áp dụng	Nội dung Điều 4 được thay bằng đề xuất; đề xuất chuyển trạng thái đã áp dụng	Có đề xuất đang chờ
+DRF-10-02	DRF-10	Bỏ qua đề xuất	1. Với đề xuất khác nhấn Bỏ qua	Văn bản không thay đổi; đề xuất chuyển đã bỏ qua	Có đề xuất đang chờ
+DRF-10-03	DRF-10	Áp dụng đề xuất sau khi văn bản đã đổi	1. Nhận đề xuất; 2. Sửa tay chính đoạn đó; 3. Nhấn Áp dụng	Báo "Văn bản đã thay đổi. Vui lòng yêu cầu đề xuất mới."	Có đề xuất đang chờ
+DRF-11-01	DRF-11	Staff gửi bản nháp để Owner duyệt	1. Staff mở bản nháp của mình; 2. Nhấn Gửi duyệt	Bản nháp chuyển trạng thái chờ duyệt; Owner thấy trong danh sách cần duyệt	Bản nháp của Staff đã có nội dung
+DRF-11-02	DRF-11	Owner trả lại không nêu lý do	1. Owner mở bản nháp chờ duyệt; 2. Nhấn Yêu cầu chỉnh sửa mà để trống lý do	Báo "Vui lòng nhập lý do yêu cầu chỉnh sửa."	Có bản nháp chờ duyệt
+DRF-11-03	DRF-11	Owner duyệt bản nháp	1. Owner nhấn Duyệt	Bản nháp chuyển trạng thái đã duyệt; Staff thấy kết quả	Có bản nháp chờ duyệt
+DRF-11-04	DRF-11	Staff tự duyệt bản nháp tổ chức	1. Staff gọi duyệt bản nháp của mình (qua API)	Báo "Chỉ chủ tổ chức hoặc chủ bản nháp cá nhân được thực hiện thao tác này."	Bản nháp chờ duyệt
+DRF-12-01	DRF-12	Xuất Word	1. Mở bản nháp đã duyệt; 2. Chọn Tải Word	Tải về tệp .docx đúng nội dung và định dạng	Bản nháp đã duyệt
+DRF-12-02	DRF-12	Xuất bản nháp cá nhân chưa tự duyệt	1. user@demo.lawscan.test chọn Tải Word cho bản nháp chưa duyệt	Báo "Hãy tự duyệt bản nháp cá nhân trước khi xuất hợp đồng."	Bản nháp cá nhân chưa duyệt
+DRF-12-03	DRF-12	In hợp đồng	1. Mở bản nháp đã duyệt; 2. Chọn In	Mở trang /contract-drafts/<id>/print với bố cục khổ A4	Bản nháp đã duyệt
+DRF-13-01	DRF-13	Chuyển bản nháp sang rà soát	1. Mở bản nháp đã duyệt; 2. Chọn Chuyển sang rà soát	Tạo hợp đồng mới trong /contract từ bản nháp; bản nháp ghi đã chuyển	Bản nháp đã duyệt
+DRF-13-02	DRF-13	Chuyển bản nháp chưa hoàn tất	1. Gọi chuyển sang rà soát cho bản nháp chưa duyệt	Báo "Vui lòng hoàn tất và tải lại bản nháp trước khi chuyển sang rà soát."	Bản nháp chưa duyệt
+DRF-14-01	DRF-14	Nhập hợp đồng Word để chỉnh sửa	1. Ở /contract-drafts nhấn Chỉnh sửa; 2. Chọn mẫu Hợp đồng dịch vụ; 3. Tải tệp hop-dong-dich-vu.docx 3 trang	Tạo bản nháp mới chứa nội dung tệp, mở trong trình soạn thảo	Owner LawScan Demo
+DRF-14-02	DRF-14	Nhập PDF dạng ảnh	1. Tải lên PDF chỉ có ảnh scan	Báo "Tệp chưa có nội dung chữ đọc được. PDF dạng ảnh cần chuyển thành văn bản trước."	Owner LawScan Demo
+DRF-14-03	DRF-14	Nhập tệp lớn hơn 10 MB	1. Tải lên tệp .docx 12 MB	Báo "Vui lòng chọn tệp hợp đồng tối đa 10 MB."	Owner LawScan Demo
+DRF-14-04	DRF-14	Nhập tài liệu quá 60 trang	1. Tải lên PDF có chữ 70 trang	Báo "Tài liệu tối đa 60 trang. Vui lòng chọn phần cần dùng."	Owner LawScan Demo
+DRF-15-01	DRF-15	Chép bản nháp sang mẫu mới nhất	1. Mở bản nháp tạo từ mẫu cũ hơn phiên bản đang phát hành (sau TPL-04-01); 2. Chọn Dùng mẫu mới nhất	Tạo bản nháp mới dùng phiên bản mẫu mới, giữ thông tin đã điền	Có phiên bản mẫu mới hơn
+DRF-16-01	DRF-16	Ghim bản nháp	1. Ở Lịch sử ghim "Hợp đồng dịch vụ - 15/11/2026"	Bản nháp lên đầu danh sách, có biểu tượng ghim; bỏ ghim thì về vị trí cũ	Dữ liệu demo
+DRF-17-01	DRF-17	Xem lịch sử đề xuất của trợ lý	1. Sau DRF-10, mở khung trợ lý	Hiện các đề xuất trước kèm trạng thái đã áp dụng hoặc đã bỏ qua	Đã làm DRF-09 và DRF-10
+DRF-18-01	DRF-18	Đính kèm tài liệu tham khảo	1. Trong trợ lý chọn đính kèm tệp tham khảo .docx 1 MB	Tệp được đọc và dùng cho câu hỏi tiếp theo	Bản nháp đang chỉnh
+DRF-18-02	DRF-18	Tài liệu tham khảo quá 2 MB	1. Đính kèm tệp 3 MB	Báo "Vui lòng chọn tệp tham khảo tối đa 2 MB."	Bản nháp đang chỉnh
+DRF-18-03	DRF-18	Tài liệu tham khảo quá dài	1. Đính kèm tệp có hơn 12.000 ký tự	Báo "Tài liệu tham khảo tối đa 12.000 ký tự. Vui lòng tách phần cần dùng."	Bản nháp đang chỉnh
+DRF-19-01	DRF-19	Tìm luật áp dụng	1. Trong trợ lý mở chọn luật áp dụng; 2. Tìm "Lao động"	Hiện Bộ luật Lao động 2019 và Nghị định 145/2020/NĐ-CP	Có 9 văn bản pháp luật đang hiệu lực
+DRF-20-01	DRF-20	Xem trước điều luật	1. Chọn Bộ luật Lao động 2019; 2. Xem trước	Hiện danh sách điều của bộ luật để chọn dẫn chiếu	Như DRF-19-01
+TPL-01-01	TPL-01	Manager xem danh sách mẫu	1. Đăng nhập manager@demo.lawscan.test; 2. Mở /management/contract-templates	Hiện 6 mẫu đã phát hành: Lao động v5, Mua bán hàng hóa v4, Dịch vụ v3, Thuê văn phòng / mặt bằng v2, Đặt cọc và mua bán nhà / căn hộ v2, Bảo hiểm nhân thọ v2	Dữ liệu demo
+TPL-01-02	TPL-01	Tìm mẫu	1. Nhập "dịch vụ" vào ô tìm kiếm	Chỉ còn Hợp đồng dịch vụ	Như TPL-01-01
+TPL-02-01	TPL-02	Tạo mẫu mới	1. Nhấn Tạo mẫu; 2. Chọn loại Hợp đồng dịch vụ; 3. Đặt tên "Hợp đồng dịch vụ kiểm thử"	Mẫu mới ở trạng thái bản nháp, chưa có trong kho mẫu của người dùng; nhật ký có "Tạo mẫu hợp đồng"	Manager demo			Xóa mẫu sau khi test (TPL-06-01)
+TPL-03-01	TPL-03	Lưu chỉnh sửa và nhóm thư viện	1. Mở mẫu ở TPL-02-01; 2. Sửa nội dung một điều, chọn nhóm "Dịch vụ"; 3. Lưu	Lưu thành công; mẫu ghi có thay đổi chưa phát hành	Đã làm TPL-02-01
+TPL-03-02	TPL-03	Lưu khi người khác vừa sửa	1. Mở mẫu ở 2 tab; 2. Lưu ở tab A; 3. Lưu ở tab B	Tab B báo "Mẫu đã thay đổi. Hãy tải lại trước khi lưu."	Đã làm TPL-02-01
+TPL-04-01	TPL-04	Phát hành mẫu	1. Nhấn Phát hành mẫu ở TPL-03-01	Mẫu có phiên bản 1; xuất hiện trong kho mẫu nhóm Dịch vụ của Owner; nhật ký có "Xuất bản mẫu hợp đồng"	Mẫu có thay đổi
+TPL-04-02	TPL-04	Phát hành khi không có thay đổi	1. Nhấn Phát hành lần nữa ngay sau TPL-04-01	Báo "Mẫu không có thay đổi để phát hành."	Đã làm TPL-04-01
+TPL-05-01	TPL-05	Ngừng sử dụng mẫu	1. Nhấn Ngừng sử dụng mẫu ở TPL-04-01; 2. Xác nhận	Mẫu biến mất khỏi kho mẫu người dùng; bản nháp đã tạo từ mẫu vẫn mở được; nhật ký có "Ngừng dùng mẫu hợp đồng"	Mẫu đã phát hành
+TPL-06-01	TPL-06	Xóa mẫu chưa từng phát hành	1. Tạo mẫu nháp mới; 2. Xóa	Mẫu bị xóa; nhật ký có "Xóa mẫu hợp đồng"	Mẫu chưa phát hành
+TPL-06-02	TPL-06	Xóa mẫu đã phát hành	1. Thử xóa Hợp đồng lao động (v5)	Báo "Chỉ xóa mẫu chưa từng phát hành. Mẫu đã dùng phải ngừng sử dụng."	Dữ liệu demo
+TPL-07-01	TPL-07	Xem chi tiết mẫu	1. Mở Hợp đồng lao động	Hiện nội dung bản nháp, bản đang phát hành v5 và lịch sử phiên bản	Dữ liệu demo
+TPL-08-01	TPL-08	Xem trước thay đổi chưa lưu	1. Mở mẫu Hợp đồng dịch vụ; 2. Sửa một điều nhưng chưa lưu; 3. Nhấn Xem trước	Hiện hợp đồng đúng như người dùng sẽ mở, đã có thay đổi vừa sửa; mẫu chưa được lưu	Manager demo
+TPL-08-02	TPL-08	Người không phải Manager xem trước	1. Owner gọi xem trước mẫu (qua API)	Trả 403 "Bạn không có quyền thực hiện thao tác này."	Owner demo

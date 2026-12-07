@@ -1,0 +1,50 @@
+Test Case ID	Function Code	Test Case Description	Test Case Procedure	Expected Results	Pre-conditions	Round 1	Test date	Tester	Note
+CHAT-01-01	CHAT-01	Hỏi về hợp đồng đã rà soát	1. Đăng nhập owner@demo.lawscan.test; 2. Mở Hop_dong_cung_cap_dich_vu, tab Hỏi đáp; 3. Hỏi "Thời hạn thanh toán là bao lâu?"	Có câu trả lời dựa trên nội dung hợp đồng, dẫn về điều khoản liên quan; lượt chat đã dùng của LawScan Demo tăng 1 (2/500 → 3/500)	Hợp đồng đã rà soát; còn lượt chat
+CHAT-01-02	CHAT-01	Câu hỏi để trống	1. Không nhập gì và nhấn Gửi	Không gửi được (nút Gửi bị khóa); API trả 400 nếu gọi trực tiếp	Như CHAT-01-01
+CHAT-01-03	CHAT-01	Câu hỏi quá dài	1. Gọi gửi câu hỏi dài hơn 5.000 ký tự qua API	Trả 400; không trừ lượt chat	Như CHAT-01-01
+CHAT-01-04	CHAT-01	Hết lượt chat	1. Tài khoản Personal Free đã dùng hết 10 lượt chat đặt câu hỏi	Báo "Không đủ lượt trò chuyện với AI. Cần 1 lượt, còn 0 lượt trong kỳ. Vui lòng mua thêm lượt, nâng cấp gói hoặc chờ kỳ tiếp theo."	Personal Free hết lượt chat
+CHAT-01-05	CHAT-01	Hỏi hợp đồng chưa rà soát	1. Mở bản Hop-dong-lao-dong chưa rà soát (tạo 23/11/2026); 2. Mở tab Hỏi đáp	Không cho hỏi; API trả "Hợp đồng chưa được tách điều khoản."	Hợp đồng chưa rà soát
+CHAT-02-01	CHAT-02	Câu trả lời hiện dần	1. Đặt câu hỏi ở CHAT-01-01	Câu trả lời hiện từng phần trong lúc AI trả lời, không phải chờ hết mới hiện	Như CHAT-01-01
+CHAT-02-02	CHAT-02	AI lỗi giữa chừng	1. Tạm ngắt kết nối dịch vụ AI; 2. Đặt câu hỏi	Báo lỗi và cho thử lại; lượt chat được hoàn lại	Môi trường test
+CHAT-03-01	CHAT-03	Xem lịch sử hỏi đáp	1. Sau CHAT-01-01, tải lại trang và mở tab Hỏi đáp	Hiện câu hỏi và câu trả lời trước đó theo đúng thứ tự	Đã làm CHAT-01-01
+SHR-01-01	SHR-01	Tạo bản tóm tắt để chia sẻ	1. Owner mở kết quả rà soát Hop_dong_cung_cap_dich_vu; 2. Nhấn Chia sẻ tóm tắt	Dialog "Chia sẻ tóm tắt" hiện số vấn đề theo nhóm (1 Vi phạm, 3 Chưa rõ ràng, 1 Thiếu nội dung, 1 Nên thương lượng) và các ưu tiên cần xử lý; thông tin cá nhân đã được che	Hợp đồng đã rà soát
+SHR-01-02	SHR-01	Chia sẻ khi chưa rà soát xong	1. Gọi tạo tóm tắt chia sẻ cho hợp đồng chưa rà soát (qua API)	Báo "Vui lòng hoàn tất rà soát trước khi tạo bản tóm tắt để chia sẻ."	Hợp đồng chưa rà soát
+SHR-01-03	SHR-01	Hợp đồng thay đổi sau khi mở kết quả	1. Mở kết quả rà soát; 2. Ở tab khác thêm phiên bản mới; 3. Quay lại nhấn Chia sẻ tóm tắt	Báo "Hợp đồng vừa thay đổi. Vui lòng tải lại kết quả rà soát trước khi chia sẻ."	Hợp đồng kiểm thử
+PROF-01-01	PROF-01	Loại hợp đồng cho tài khoản doanh nghiệp	1. Owner LawScan Demo tải hợp đồng mới và mở bước chọn loại	Có 4 loại: Mua bán hàng hoá, Hợp đồng lao động, Cung ứng dịch vụ, Thuê văn phòng mặt bằng	Owner LawScan Demo
+PROF-01-02	PROF-01	Loại hợp đồng cho tài khoản cá nhân	1. user@demo.lawscan.test tải hợp đồng mới và mở bước chọn loại	Có 3 loại: Bảo hiểm nhân thọ; Đặt cọc, mua bán nhà ở; Hợp đồng lao động	Personal Free
+PROF-02-01	PROF-02	Áp đúng bộ tiêu chí theo loại	1. Rà soát hợp đồng loại Cung ứng dịch vụ	Kết quả kiểm tra các nội dung riêng của hợp đồng dịch vụ (phạm vi dịch vụ, nghiệm thu, thanh toán…), không dùng tiêu chí của hợp đồng lao động	Hợp đồng dịch vụ đã xác nhận loại
+PROF-03-01	PROF-03	Bên không thuộc loại hợp đồng	1. Gọi xác nhận loại "service" với bên "employee" qua API	Báo "Bên của bạn phải là một trong: client, provider"	Hợp đồng kiểm thử
+PROF-03-02	PROF-03	Loại hợp đồng không tồn tại	1. Gọi xác nhận loại "rental_car" qua API	Báo "Loại hợp đồng không hợp lệ: rental_car"	Hợp đồng kiểm thử
+EXP-01-01	EXP-01	Gửi yêu cầu chuyên gia xác minh	1. Owner mở kết quả rà soát mới nhất của Hop-dong-lao-dong bản tạo 23/11; 2. Nhấn Gửi chuyên gia xác minh	Trạng thái "Đang chờ chuyên gia tiếp nhận"; yêu cầu xuất hiện trong hàng chờ của Expert	Lần rà soát hoàn tất, chưa gửi xác minh; có Expert đang hoạt động			Dùng hợp đồng kiểm thử nếu muốn giữ nguyên demo
+EXP-01-02	EXP-01	Gửi lại kết quả đã gửi	1. Gửi xác minh cho Hop_dong_cung_cap_dich_vu (đã được duyệt)	Báo "Kết quả rà soát này đã được gửi xác minh."	Dữ liệu demo
+EXP-01-03	EXP-01	Gửi lần rà soát cũ	1. Mở lần rà soát cũ (không phải mới nhất) của Hop_dong_cung_cap_dich_vu; 2. Gửi xác minh	Báo "Chỉ có thể xác minh kết quả rà soát mới nhất của hợp đồng."	Hợp đồng có 4 lần rà soát
+EXP-01-04	EXP-01	Rà soát lại khi đang được xác minh	1. Mở hop-dong-mua-ban-hang-hoa (đang được expert2 xác minh); 2. Bấm rà soát lại	Báo "Kết quả rà soát đang được chuyên gia xác minh. Vui lòng chờ chuyên gia duyệt hoặc trả lại trước khi rà soát lại."	Dữ liệu demo
+EXP-02-01	EXP-02	Xem trạng thái xác minh	1. Owner mở kết quả rà soát Hop_dong_cung_cap_dich_vu	Hiện "Đã được chuyên gia kiểm tra" kèm tên chuyên gia Demo Expert	Dữ liệu demo
+EXP-02-02	EXP-02	Xem trạng thái đang xác minh	1. Owner mở hop-dong-mua-ban-hang-hoa	Hiện "Chuyên gia đang kiểm tra"	Dữ liệu demo
+EXP-03-01	EXP-03	Expert xem hàng chờ	1. Đăng nhập expert@demo.lawscan.test; 2. Mở /expert-verification	Hiện các yêu cầu theo trạng thái; yêu cầu mới ở EXP-01-01 nằm trong mục chờ tiếp nhận	Đã làm EXP-01-01
+EXP-03-02	EXP-03	Người dùng thường không vào hàng chờ	1. Owner mở /expert-verification	Không vào được; API trả 403 "Bạn không có quyền thực hiện thao tác này."	Owner demo
+EXP-04-01	EXP-04	Nhận yêu cầu xác minh	1. expert@demo.lawscan.test nhấn Nhận yêu cầu ở EXP-01-01	Yêu cầu chuyển sang Đang xử lý và được giao cho Demo Expert; người gửi thấy "Chuyên gia đang kiểm tra"	Yêu cầu đang chờ
+EXP-04-02	EXP-04	Nhận yêu cầu chuyên gia khác đang xử lý	1. Đăng nhập expert@demo.lawscan.test; 2. Gọi nhận yêu cầu hop-dong-mua-ban-hang-hoa mà expert2 đang xử lý (qua API)	Báo "Một chuyên gia khác đang xác minh kết quả này."	Dữ liệu demo
+EXP-05-01	EXP-05	Xác nhận một rủi ro AI	1. Ở yêu cầu đã nhận, chọn một rủi ro; 2. Chọn Xác nhận	Rủi ro được đánh dấu đã xác nhận; số rủi ro chưa xử lý giảm 1	Đã làm EXP-04-01
+EXP-05-02	EXP-05	Điều chỉnh rủi ro	1. Chọn Điều chỉnh, sửa mô tả vấn đề và lý do; 2. Lưu	Rủi ro hiện nội dung đã chỉnh, kèm lý do của chuyên gia	Đã làm EXP-04-01
+EXP-05-03	EXP-05	Điều chỉnh mà không thay đổi gì	1. Chọn Điều chỉnh nhưng giữ nguyên nội dung; 2. Lưu	Báo "Nội dung điều chỉnh giống với hiện tại."	Đã làm EXP-04-01
+EXP-05-04	EXP-05	Bác bỏ rủi ro AI	1. Chọn Bác bỏ, nhập lý do "Điều khoản đã rõ ràng"; 2. Lưu	Rủi ro bị bác bỏ, người gửi thấy lý do	Đã làm EXP-04-01
+EXP-05-05	EXP-05	Thao tác khi chưa nhận yêu cầu	1. Gọi quyết định rủi ro cho yêu cầu chưa nhận (qua API)	Báo "Hãy nhận yêu cầu xác minh trước khi thao tác."	Yêu cầu đang chờ
+EXP-06-01	EXP-06	Thêm rủi ro AI bỏ sót	1. Chọn điều khoản, nhấn Thêm rủi ro; 2. Tiêu đề "Thiếu điều khoản phạt chậm thanh toán", nêu vấn đề và đề xuất; 3. Lưu	Rủi ro mới hiện với nhãn do chuyên gia thêm	Đã làm EXP-04-01
+EXP-07-01	EXP-07	Xóa rủi ro do chuyên gia thêm	1. Xóa rủi ro tạo ở EXP-06-01	Rủi ro bị xóa khỏi danh sách	Đã làm EXP-06-01
+EXP-07-02	EXP-07	Xóa rủi ro do AI phát hiện	1. Gọi xóa một rủi ro của AI (qua API)	Báo "Chỉ có thể xóa rủi ro do chuyên gia thêm. Hãy bác bỏ rủi ro do AI phát hiện."	Đã làm EXP-04-01
+EXP-08-01	EXP-08	Duyệt khi còn rủi ro chưa xử lý	1. Nhấn Duyệt khi còn 3 rủi ro chưa quyết định	Báo "Còn 3 rủi ro chưa được xử lý."	Đã làm EXP-04-01
+EXP-08-02	EXP-08	Duyệt xác minh	1. Quyết định hết mọi rủi ro; 2. Nhấn Duyệt, nhập nhận xét	Yêu cầu chuyển Đã hoàn tất; người gửi thấy "Đã được chuyên gia kiểm tra" và kết quả theo quyết định của chuyên gia	Mọi rủi ro đã xử lý
+EXP-09-01	EXP-09	Trả lại yêu cầu	1. Ở yêu cầu đã nhận, nhấn Trả lại, nhập lý do "Cần bản hợp đồng đầy đủ phụ lục"; 2. Xác nhận	Yêu cầu chuyển Đã trả lại; người gửi thấy "Chuyên gia đã trả lại yêu cầu" kèm lý do	Yêu cầu đang xử lý
+EXP-10-01	EXP-10	Expert xem hợp đồng đã che thông tin	1. Expert mở yêu cầu đã nhận	Nội dung hợp đồng và rủi ro hiện với thông tin cá nhân được che ([PERSON_1]…)	Yêu cầu đang xử lý
+EXP-10-02	EXP-10	Expert khác mở yêu cầu	1. Đăng nhập expert@demo.lawscan.test; 2. Mở yêu cầu do expert2 phụ trách	Báo "Yêu cầu xác minh này do chuyên gia khác phụ trách."	Dữ liệu demo
+EXP-11-01	EXP-11	Xem lịch sử công việc của mình	1. expert@demo.lawscan.test mở /expert-verification/my-work	Hiện 3 yêu cầu Đã hoàn tất của LawScan Demo: Hop-dong-lao-dong, Hop_dong_lao_dong_mau, Hop_dong_cung_cap_dich_vu	Dữ liệu demo			Tăng thêm nếu nhóm vừa test duyệt
+EXP-11-02	EXP-11	Expert 2 xem công việc đang xử lý	1. Đăng nhập expert2@demo.lawscan.test; 2. Mở /expert-verification/my-work	Hiện các yêu cầu Đang xử lý, trong đó có 2 hợp đồng hop-dong-mua-ban-hang-hoa của LawScan Demo	Dữ liệu demo
+EXP-12-01	EXP-12	Xem tin nhắn với chuyên gia	1. Người gửi mở yêu cầu đang xác minh, khung trao đổi	Hiện các tin nhắn giữa người gửi và chuyên gia theo thời gian	Yêu cầu đang xử lý
+EXP-13-01	EXP-13	Gửi tin nhắn cho chuyên gia	1. Người gửi nhập "Điều 5 có phụ lục kèm theo, chuyên gia cần không?"; 2. Gửi	Tin nhắn hiện ngay; chuyên gia thấy tin nhắn ở yêu cầu tương ứng	Yêu cầu đang xử lý
+EXP-13-02	EXP-13	Gửi tin nhắn khi đã duyệt xong	1. Gửi tin nhắn ở yêu cầu đã duyệt (Hop_dong_cung_cap_dich_vu)	Không cho gửi; API báo "Chỉ có thể gửi tin nhắn khi chuyên gia đang xác minh."	Dữ liệu demo
+EXP-14-01	EXP-14	Expert xem toàn văn đã được chia sẻ	1. Người gửi chia sẻ toàn văn (EXP-16-01); 2. Expert mở Xem toàn văn	Hiện nội dung hợp đồng gốc không che	Đã làm EXP-16-01
+EXP-14-02	EXP-14	Expert xem toàn văn chưa được chia sẻ	1. Expert gọi xem toàn văn khi chưa được chia sẻ	Báo "Bản đầy đủ chưa được chia sẻ cho lần xác minh này."	Chưa chia sẻ toàn văn
+EXP-15-01	EXP-15	Expert tải tệp gốc đã được chia sẻ	1. Người gửi chia sẻ tệp gốc; 2. Expert nhấn Tải tệp gốc	Tải được đúng tệp của phiên bản đã rà soát	Đã chia sẻ tệp gốc
+EXP-16-01	EXP-16	Người gửi chia sẻ toàn văn	1. Ở yêu cầu đang xác minh, người gửi chọn Chia sẻ bản đầy đủ; 2. Xác nhận	Expert được xem toàn văn; giao diện người gửi ghi đã chia sẻ	Yêu cầu đang xử lý
+EXP-16-02	EXP-16	Người không phải người gửi chia sẻ	1. Tài khoản khác gọi chia sẻ bản đầy đủ của yêu cầu này	Trả 404 hoặc 403; không chia sẻ	Có yêu cầu của tài khoản khác
