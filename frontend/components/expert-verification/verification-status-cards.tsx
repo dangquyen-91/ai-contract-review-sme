@@ -1,13 +1,12 @@
-import { ArrowUpRight, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-type StatusCard<T extends string> = {
+type StatusOption<T extends string> = {
   value: T;
   label: string;
   description: string;
-  icon: LucideIcon;
 };
 
+/** Segmented status filter shared by the request queue and "my work". */
 export function VerificationStatusCards<T extends string>({
   value,
   onChange,
@@ -16,66 +15,43 @@ export function VerificationStatusCards<T extends string>({
 }: {
   value: T;
   onChange: (value: T) => void;
-  items: readonly StatusCard<T>[];
+  items: readonly StatusOption<T>[];
   label: string;
 }) {
+  const active = items.find((item) => item.value === value);
   return (
-    <div
-      role="group"
-      aria-label={label}
-      className={cn(
-        "grid gap-2 md:gap-3",
-        items.length === 4 ? "grid-cols-2 lg:grid-cols-4" : "grid-cols-3",
-      )}
-    >
-      {items.map(({ value: group, label, description, icon: Icon }) => {
-        const active = value === group;
-        return (
-          <button
-            key={group}
-            type="button"
-            aria-pressed={active}
-            onClick={() => onChange(group)}
-            className={cn(
-              "group flex min-w-0 flex-col items-center gap-2 rounded-2xl border bg-white p-3 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315eac] focus-visible:ring-offset-2 motion-reduce:transition-none md:flex-row md:items-start md:gap-3 md:p-4 md:text-left lg:p-5",
-              active
-                ? "border-[#abc3e8] bg-[#f2f6fd] shadow-[0_3px_12px_-8px_#315eac70]"
-                : "border-[#e1e5ec] hover:border-[#abc3e8] hover:bg-[#fafbfe]",
-            )}
-          >
-            <span
+    <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
+      <div
+        role="group"
+        aria-label={label}
+        className="inline-flex max-w-full gap-0.5 overflow-x-auto rounded-lg border border-border bg-muted p-[3px]"
+      >
+        {items.map((item) => {
+          const selected = item.value === value;
+          return (
+            <button
+              key={item.value}
+              type="button"
+              aria-pressed={selected}
+              title={item.description}
+              onClick={() => onChange(item.value)}
               className={cn(
-                "grid size-10 shrink-0 place-items-center rounded-xl",
-                active
-                  ? "bg-[#315eac] text-white"
-                  : "bg-[#f1f4f9] text-[#65738a]",
+                "min-h-8 shrink-0 whitespace-nowrap rounded-md px-3 text-ui-meta font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring motion-reduce:transition-none",
+                selected
+                  ? "bg-card text-primary shadow-[0_1px_3px_rgba(20,33,61,0.1)]"
+                  : "text-muted-foreground hover:text-foreground",
               )}
             >
-              <Icon className="size-5" aria-hidden="true" />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span
-                className={cn(
-                  "block text-xs font-semibold leading-5 md:text-sm",
-                  active ? "text-[#244d8b]" : "text-[#28364c]",
-                )}
-              >
-                {label}
-              </span>
-              <span className="mt-1 hidden text-xs leading-5 text-[#6b778a] md:block">
-                {description}
-              </span>
-            </span>
-            <ArrowUpRight
-              className={cn(
-                "mt-0.5 hidden size-4 shrink-0 md:block",
-                active ? "text-[#315eac]" : "text-[#a2adbc]",
-              )}
-              aria-hidden="true"
-            />
-          </button>
-        );
-      })}
+              {item.label}
+            </button>
+          );
+        })}
+      </div>
+      {active && (
+        <p className="m-0 text-ui-caption text-muted-foreground">
+          {active.description}
+        </p>
+      )}
     </div>
   );
 }

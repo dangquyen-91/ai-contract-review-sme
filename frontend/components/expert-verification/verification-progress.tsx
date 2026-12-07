@@ -11,7 +11,7 @@ export function VerificationProgress({ controller }: { controller: VerificationC
   const complete = total > 0 && pendingCount === 0;
   const StatusIcon = complete ? CircleCheck : ClipboardCheck;
   return (
-    <section aria-label="Tiến độ kiểm tra" className={`sticky top-2 z-20 space-y-3 rounded-xl border bg-card p-4 text-card-foreground shadow-sm ${complete ? "border-emerald-200" : "border-blue-100"}`}>
+    <section aria-label="Tiến độ kiểm tra" className={`sticky top-2 z-20 space-y-3 rounded-xl border bg-card p-4 text-card-foreground shadow-sm ${complete ? "border-emerald-200" : "border-border"}`}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
           <span className={`grid size-10 shrink-0 place-items-center rounded-xl transition-colors duration-200 motion-reduce:transition-none ${complete ? "bg-emerald-50 text-emerald-700" : "bg-blue-50 text-blue-600"}`}>

@@ -2,14 +2,29 @@ import { verificationSummary } from "@/lib/review/verification-summary";
 import type { VerifiedFinding } from "@/types/verification-workspace";
 import { IssueSummary } from "@/components/review/results/issue-summary";
 
+const verdicts = [
+  { key: "confirmed", label: "Xác nhận", dot: "bg-emerald-600" },
+  { key: "adjusted", label: "Điều chỉnh", dot: "bg-primary" },
+  { key: "rejected", label: "Bác bỏ", dot: "bg-destructive" },
+  { key: "added", label: "Bổ sung", dot: "bg-violet-600" },
+] as const;
+
 export function VerificationCompletionSummary({ findings }: { findings: VerifiedFinding[] }) {
   const totals = verificationSummary(findings);
   return (
     <section aria-label="Tổng kết kiểm tra" className="space-y-3 rounded-xl border border-border bg-muted/30 p-3">
       <h3 className="m-0 text-ui font-semibold">Tổng kết trước khi hoàn tất</h3>
-      <dl className="m-0 grid grid-cols-2 gap-2 text-ui-meta">
-        {([{ key: "confirmed", label: "Xác nhận" }, { key: "adjusted", label: "Điều chỉnh" }, { key: "rejected", label: "Bác bỏ" }, { key: "added", label: "Bổ sung" }] as const).map(({ key, label }) => (
-          <div key={key} className="rounded-lg border border-border bg-card p-3"><dt className="text-muted-foreground">{label}</dt><dd className="mb-0 ml-0 mt-1 text-ui-section font-bold tabular-nums">{totals[key]}</dd></div>
+      <dl className="m-0 grid grid-cols-2 overflow-hidden rounded-lg border border-border bg-card text-ui-meta sm:grid-cols-4">
+        {verdicts.map(({ key, label, dot }) => (
+          <div key={key} className="flex flex-col-reverse gap-0.5 border-border px-3 py-2.5 [&:not(:first-child)]:border-l max-sm:[&:nth-child(3)]:border-l-0 max-sm:[&:nth-child(n+3)]:border-t">
+            <dt className="flex items-center gap-1.5 text-muted-foreground">
+              <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${dot}`} />
+              {label}
+            </dt>
+            <dd className="m-0 text-ui-dialog font-semibold tracking-tight tabular-nums text-foreground">
+              {totals[key]}
+            </dd>
+          </div>
         ))}
       </dl>
       <IssueSummary counts={totals.issues} />

@@ -44,15 +44,15 @@ export function FindingEditorDialog({ finding, clauses, pending, error, onClose,
   }
   return (
     <Dialog open onOpenChange={(open) => { if (!open && !busy) onClose(); }}>
-      <DialogContent busy={busy} className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden border-[#e4e6df] bg-white p-0 text-[#292c28] [color-scheme:light] sm:max-w-[800px]">
-        <DialogHeader className="shrink-0 border-b border-[#e4e6df] px-5 py-5 pr-12 text-left sm:px-6">
+      <DialogContent busy={busy} className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden border-border bg-white p-0 text-foreground [color-scheme:light] sm:max-w-[800px]">
+        <DialogHeader className="shrink-0 border-b border-border px-5 py-5 pr-12 text-left sm:px-6">
           <div className="flex items-center gap-3">
-            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#edf1f7] text-[#315eac]">
+            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent text-primary">
               {finding ? <FilePenLine aria-hidden="true" className="size-5" /> : <Plus aria-hidden="true" className="size-5" />}
             </span>
             <div className="min-w-0 space-y-1">
               <DialogTitle className="text-lg font-semibold tracking-tight">{finding ? "Điều chỉnh vấn đề" : "Bổ sung vấn đề"}</DialogTitle>
-              <DialogDescription className="text-sm leading-5 text-[#73766f]">Ghi nhận đánh giá của bạn vào kết quả xác minh hợp đồng.</DialogDescription>
+              <DialogDescription className="text-sm leading-5 text-muted-foreground">Ghi nhận đánh giá của bạn vào kết quả xác minh hợp đồng.</DialogDescription>
             </div>
           </div>
         </DialogHeader>
@@ -60,13 +60,13 @@ export function FindingEditorDialog({ finding, clauses, pending, error, onClose,
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6">
             <FindingEditorFields form={form} clauses={clauses} editing={Boolean(finding)} busy={busy} />
           </div>
-          <div className="shrink-0 border-t border-[#e4e6df] bg-[#fafbf9] px-5 py-3 sm:px-6">
+          <div className="shrink-0 border-t border-border bg-muted/50 px-5 py-3 sm:px-6">
             {(error || form.formState.errors.root) && <p role="alert" className="mb-3 mt-0 text-sm leading-5 text-rose-700">{error || form.formState.errors.root?.message}</p>}
             <DialogFooter className="flex-row items-center gap-3 sm:justify-between">
-              <p className="m-0 mr-auto text-xs text-[#73766f]"><span className="text-rose-600">*</span> Bắt buộc</p>
+              <p className="m-0 mr-auto text-xs text-muted-foreground"><span className="text-rose-600">*</span> Bắt buộc</p>
               <div className="flex gap-2">
                 <Button variant="outline" disabled={busy} onClick={onClose}>Hủy</Button>
-                <Button type="submit" loading={busy} className="bg-[#315eac] text-white hover:bg-[#264d90]">Lưu thay đổi</Button>
+                <Button type="submit" loading={busy}>Lưu thay đổi</Button>
               </div>
             </DialogFooter>
           </div>

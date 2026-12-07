@@ -94,6 +94,15 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname === `/api/contracts/${'d'.repeat(24)}/reviews`) return send([{ _id: reviewId, versionId: '9'.repeat(24), status: 'completed', result: {} }]);
   if (req.method === 'GET' && url.pathname.endsWith('/verification')) return send({ verification: workspace.verification, actions: workspace.actions });
   if (url.pathname === '/app.js') { res.setHeader('Content-Type', 'application/javascript'); res.end(bundle); return; }
+  // Lazily loaded chunks (charts use next/dynamic) are emitted next to app.js.
+  if (/^\/[\w.-]+\.js$/.test(url.pathname)) { try { const chunk = await fs.readFile(path.join(dir, url.pathname.slice(1))); res.setHeader('Content-Type', 'application/javascript'); res.end(chunk); return; } catch { /* fall through */ } }
+  if (url.pathname === '/api/dashboard/insights') {
+    return send({ role: 'expert', scope: { id: expertId }, timezone: 'Asia/Ho_Chi_Minh', computedAt: '2026-10-31T12:00:00Z',
+      period: { kind: url.searchParams.get('period') || 'month', startDate: '2026-10-01', endDate: '2026-10-31', partial: true },
+      metrics: { waiting: 1, inProgress: 1, approved: 6, returned: 2, averageDurationMs: 5400000 },
+      distribution: [{ key: 'approved', value: 6 }, { key: 'returned', value: 2 }],
+      trend: [{ date: '2026-10-29', approved: 2, returned: 1 }, { date: '2026-10-30', approved: 1, returned: 0 }, { date: '2026-10-31', approved: 3, returned: 1 }] });
+  }
   if (url.pathname === '/api/reviews/verification-queue') {
     const rows = [{ ...workspace.verification, contractId: { _id: workspace.contract.id, title: workspace.contract.title, type: 'service' } }];
     if (overviewFixture) rows.push({ ...rows[0], _id: '2'.repeat(24), reviewId: '3'.repeat(24), status: 'requested', requestedAt: '2026-10-30T10:00:00Z', contractId: { ...rows[0].contractId, title: 'Yêu cầu mới đang chờ' } });
@@ -245,13 +254,17 @@ try {
   await wait('!!document.querySelector("[aria-label=\\"Đang tải danh sách\\"]")');
   await wait('document.body.textContent.includes("Tiếp tục kiểm tra") && document.body.textContent.includes("Yêu cầu mới đang chờ")');
   await fetch(origin + '/fixture/queue-state');
-  await wait('!!document.querySelector("[aria-labelledby=verification-distribution-title] ul")');
-  assert.equal(await evaluate('document.querySelectorAll("[aria-label=\\"Tình trạng công việc xác minh\\"]>a").length'), 3);
-  assert.ok(await evaluate('[...document.querySelectorAll("[aria-labelledby=verification-distribution-title] [style]")].some(e=>e.style.background.includes("conic-gradient"))'), 'Expected real distribution chart');
+  const waitChart = '!!document.querySelector("[aria-label=\\"Hàng chờ theo thời gian chờ\\"] .recharts-surface")';
+  await wait(waitChart);
+  await wait('document.querySelectorAll("[aria-label=\\"Tình trạng công việc xác minh\\"]>*").length===5');
+  assert.equal(await evaluate('document.querySelectorAll("[aria-label=\\"Tình trạng công việc xác minh\\"]>a").length'), 2);
+  assert.ok(await evaluate('!!document.querySelector("[aria-label=\\"Tỷ lệ được duyệt\\"] .recharts-surface")'), 'Expected approval rate chart');
+  assert.ok(await evaluate('document.querySelector("[aria-label=\\"Hàng chờ quá hạn\\"]").textContent.includes("1 yêu cầu chờ quá 24 giờ")'), 'Expected overdue warning');
+  assert.ok(await evaluate('document.body.textContent.includes("Đã chờ ")'), 'Expected waiting badge in the oldest-waiting list');
   await fetch(origin + '/fixture/queue-state?failure=requested');
   await click('Làm mới');
   await wait('!!document.querySelector("[role=alert]")');
-  assert.ok(await evaluate('!!document.querySelector("[aria-labelledby=verification-distribution-title] ul")'), 'A failed refetch must keep the previous chart');
+  assert.ok(await evaluate(waitChart), 'A failed refetch must keep the previous chart');
   assert.ok(await evaluate('document.body.textContent.includes("Tiếp tục kiểm tra")'));
   await fetch(origin + '/fixture/queue-state');
   await click('Thử lại');
@@ -259,17 +272,15 @@ try {
   await fetch(origin + '/fixture/queue-state?failure=in_progress');
   await navigate('/expert-verification/overview');
   await wait('!!document.querySelector("[role=alert]") && document.body.textContent.includes("Yêu cầu mới đang chờ")');
-  assert.ok(await evaluate('document.body.textContent.includes("Chưa tải đủ dữ liệu")'));
+  assert.ok(await evaluate('document.body.textContent.includes("Chưa tải được công việc đang xử lý")'));
   await fetch(origin + '/fixture/queue-state');
   await click('Thử lại');
   await wait('!document.querySelector("[role=alert]") && document.body.textContent.includes("Tiếp tục kiểm tra")');
-  await click('Chờ tiếp nhận');
-  await wait('document.querySelector("[aria-label=\\"Nhóm công việc cần xử lý\\"] [aria-pressed=true]")?.textContent==="Chờ tiếp nhận"');
-  await click('Tôi đang xử lý');
   for (const width of [1440, 390]) {
     await call('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: false });
     await call('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }] });
-    assert.ok(await evaluate('document.documentElement.scrollWidth<=innerWidth+1'), `Overview overflows at ${width}`);
+    // Charts resize on the next frame after the viewport changes.
+    await wait('document.documentElement.scrollWidth<=innerWidth+1');
     const shot = await call('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true });
     await fs.writeFile(path.join(dir, `overview-${width}.png`), Buffer.from(shot.data, 'base64'));
   }
@@ -282,7 +293,7 @@ try {
   console.log('PASS overview separate lists, responsive layout and filtered queue navigation');
   await navigate('/expert-verification?status=all');
   await wait('document.querySelectorAll("tbody tr").length===2');
-  await fill('input[placeholder="Tên hợp đồng…"]', 'yeu cau moi');
+  await fill('input[placeholder="Nhập tên hợp đồng…"]', 'yeu cau moi');
   await click('Tìm kiếm');
   await wait('document.querySelectorAll("tbody tr").length===1');
   assert.match(await evaluate('location.search'), /queueSearch=/);
@@ -300,10 +311,12 @@ try {
   console.log('PASS skeletons, independent error recovery, cached chart, local queue filters/sort and mobile actions');
   await navigate('/expert-verification/my-work');
   await wait('document.querySelectorAll("tbody tr").length===1');
-  assert.equal(await evaluate('document.querySelector("[aria-pressed=true]").textContent'), 'Đang xử lý');
+  await wait('document.querySelector("[aria-label=\\"Trạng thái công việc\\"] [aria-pressed=true]")?.textContent==="Đang xử lý"');
   await click('Tất cả');
   await wait('document.querySelectorAll("tbody tr").length===10');
-  await click('Sau');
+  // The shared pagination button reads "Sau ›"; select it by its accessible name.
+  await wait('!!document.querySelector("button[aria-label=\\"Trang sau\\"]:not([disabled])")');
+  await evaluate('document.querySelector("button[aria-label=\\"Trang sau\\"]").click()');
   await wait('document.querySelectorAll("tbody tr").length===2');
   assert.ok(await evaluate('document.body.textContent.includes("Trang 2/2")'));
   const myWorkPosition = await evaluate(`(()=>{window.scrollTo(0,180);return {href:location.pathname+location.search,top:document.querySelector('tbody tr').getBoundingClientRect().top};})()`);

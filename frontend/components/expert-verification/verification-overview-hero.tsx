@@ -1,27 +1,184 @@
 import Link from "next/link";
-import { ArrowRight, ClipboardCheck, ListChecks, ShieldCheck } from "lucide-react";
+import { ArrowRight, ClipboardCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { contractTypeLabels } from "@/config/contract-display";
+import { verificationDate } from "@/lib/review/verification-display";
+import {
+  formatWaitingTime,
+  waitingTime,
+} from "@/lib/review/verification-overview-stats";
+import type { VerificationQueueItem } from "@/types/verification-workspace";
+import { VerificationWorkspaceLink } from "./verification-workspace-link";
 
-export function VerificationOverviewHero() {
+function personName(value: VerificationQueueItem["requestedBy"]) {
+  return typeof value === "object" ? value?.name : undefined;
+}
+
+/** "Pick up where you left off" plus the overdue-queue warning. */
+export function VerificationOverviewHero({
+  current,
+  overdue,
+  now,
+  pending,
+  failed = false,
+}: {
+  /** The in-progress request this expert took first, if any. */
+  current?: VerificationQueueItem;
+  /** Waiting requests older than 24 hours, oldest first. */
+  overdue: VerificationQueueItem[];
+  now: number;
+  pending: boolean;
+  /** The in-progress list could not be loaded, so "nothing in progress" is unknown. */
+  failed?: boolean;
+}) {
   return (
-    <section aria-labelledby="verification-overview-title" className="relative overflow-hidden rounded-[20px] border border-[#cbdcf7] bg-[linear-gradient(112deg,#eaf2ff_0%,#f6f9ff_67%,#e7f5f2_100%)] px-5 py-6 shadow-[0_22px_45px_-40px_#284d80] sm:px-7">
-      <div className="relative z-10 max-w-2xl lg:pr-12">
-        <p className="m-0 text-ui-caption font-bold tracking-wide text-primary">Không gian chuyên gia · LawScan</p>
-        <h1 id="verification-overview-title" className="mb-0 mt-3 text-[clamp(26px,2.4vw,32px)] font-bold leading-tight tracking-tight text-card-foreground">Kiểm tra rủi ro hợp đồng</h1>
-        <p className="mb-0 mt-3 max-w-xl text-ui leading-6 text-muted-foreground">Đối chiếu kết quả AI, xác minh từng rủi ro và gửi kết luận cho người yêu cầu. Ưu tiên hoàn tất các yêu cầu bạn đã nhận.</p>
-        <div className="mt-4 flex flex-wrap gap-2.5">
-          <Button asChild><Link href="/expert-verification?status=in_progress"><ClipboardCheck aria-hidden="true" />Tiếp tục xác minh</Link></Button>
-          <Button asChild variant="outline"><Link href="/expert-verification?status=requested">Xem hàng đợi<ArrowRight aria-hidden="true" /></Link></Button>
-        </div>
+    <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
+      <ContinueCard current={current} pending={pending} failed={failed} />
+      <OverdueCard overdue={overdue} now={now} pending={pending} />
+    </div>
+  );
+}
+
+function ContinueCard({
+  current,
+  pending,
+  failed,
+}: {
+  current?: VerificationQueueItem;
+  pending: boolean;
+  failed: boolean;
+}) {
+  const details = current
+    ? [
+        contractTypeLabels[current.contractId?.type ?? ""] ?? "Chưa xác định loại",
+        personName(current.requestedBy),
+        current.assignedAt ? `nhận ${verificationDate(current.assignedAt)}` : undefined,
+      ].filter(Boolean)
+    : [];
+  return (
+    <section
+      aria-labelledby="verification-continue-title"
+      className="flex min-w-0 flex-col gap-4 rounded-2xl border border-[#dbe5f4] bg-[linear-gradient(115deg,#f9fbff_10%,#edf4ff_70%,#e3edff)] px-5 py-5 sm:flex-row sm:items-center sm:px-6"
+    >
+      <span className="hidden size-12 shrink-0 place-items-center rounded-xl bg-white text-primary shadow-[0_8px_18px_-14px_#284d80] sm:grid">
+        <ClipboardCheck className="size-6" aria-hidden="true" />
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="m-0 text-ui-caption font-bold uppercase tracking-[0.08em] text-primary">
+          Tiếp tục nơi bạn dừng lại
+        </p>
+        {pending ? (
+          <div
+            role="status"
+            aria-label="Đang tải công việc"
+            className="mt-2 h-6 w-2/3 animate-pulse rounded bg-white/80 motion-reduce:animate-none"
+          />
+        ) : current ? (
+          <>
+            <h2
+              id="verification-continue-title"
+              className="mb-0 mt-1.5 break-words text-ui-card font-semibold tracking-tight text-foreground [overflow-wrap:anywhere]"
+            >
+              {current.contractId?.title || "Hợp đồng không còn khả dụng"}
+            </h2>
+            <p className="mb-0 mt-1 text-ui-meta text-muted-foreground">
+              {details.join(" · ")}
+            </p>
+          </>
+        ) : (
+          <>
+            <h2
+              id="verification-continue-title"
+              className="mb-0 mt-1.5 text-ui-card font-semibold tracking-tight text-foreground"
+            >
+              {failed
+                ? "Chưa tải được công việc đang xử lý"
+                : "Bạn chưa có yêu cầu đang xử lý"}
+            </h2>
+            <p className="mb-0 mt-1 text-ui-meta text-muted-foreground">
+              {failed
+                ? "Thử tải lại danh sách “Tiếp tục công việc” bên dưới."
+                : "Chọn một yêu cầu trong hàng chờ để bắt đầu xác minh."}
+            </p>
+          </>
+        )}
       </div>
-      <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-24 size-80 rounded-full border border-[#bad1f2]" />
-      <div aria-hidden="true" className="pointer-events-none absolute bottom-0 right-12 hidden h-56 w-48 items-center justify-center xl:flex">
-        <span className="absolute size-44 rounded-full border-[20px] border-[#d4e5fb] opacity-70" />
-        <div className="relative flex h-40 w-32 rotate-6 flex-col gap-3 rounded-xl border border-[#c7d8f2] bg-white px-4 py-5 shadow-[0_23px_33px_-20px_#5374a6]">
-          <ListChecks className="size-7 text-primary" /><span className="h-1.5 rounded bg-slate-200" /><span className="h-1.5 w-3/4 rounded bg-slate-200" /><span className="h-1.5 rounded bg-slate-200" />
-          <span className="absolute -right-4 bottom-3 grid size-12 place-items-center rounded-full border-4 border-emerald-50 bg-emerald-600 text-white"><ShieldCheck className="size-6" /></span>
-        </div>
+      {!pending &&
+        (current?.contractId ? (
+          <Button asChild className="shrink-0">
+            <VerificationWorkspaceLink href={`/expert-verification/${current.reviewId}`}>
+              Tiếp tục xác minh
+              <ArrowRight aria-hidden="true" />
+            </VerificationWorkspaceLink>
+          </Button>
+        ) : (
+          <Button asChild variant="outline" className="shrink-0">
+            <Link href="/expert-verification?status=requested">
+              Mở hàng chờ
+              <ArrowRight aria-hidden="true" />
+            </Link>
+          </Button>
+        ))}
+    </section>
+  );
+}
+
+function OverdueCard({
+  overdue,
+  now,
+  pending,
+}: {
+  overdue: VerificationQueueItem[];
+  now: number;
+  pending: boolean;
+}) {
+  const oldest = overdue[0];
+  const waited = oldest ? waitingTime(oldest, now) : null;
+  if (pending) {
+    return (
+      <div
+        role="status"
+        aria-label="Đang tải hàng chờ"
+        className="min-h-28 animate-pulse rounded-2xl bg-muted motion-reduce:animate-none"
+      />
+    );
+  }
+  if (!oldest) {
+    return (
+      <section
+        aria-label="Hàng chờ quá hạn"
+        className="flex min-w-0 flex-col justify-center gap-1 rounded-2xl border border-border bg-card px-5 py-5"
+      >
+        <p className="m-0 text-ui font-semibold text-foreground">
+          Không có yêu cầu chờ quá 24 giờ
+        </p>
+        <p className="m-0 text-ui-meta text-muted-foreground">
+          Hàng chờ đang được xử lý đúng hạn.
+        </p>
+      </section>
+    );
+  }
+  return (
+    <section
+      aria-label="Hàng chờ quá hạn"
+      className="flex min-w-0 flex-col justify-center gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-5"
+    >
+      <div className="min-w-0">
+        <p className="m-0 text-ui font-semibold text-amber-900">
+          {overdue.length.toLocaleString("vi-VN")} yêu cầu chờ quá 24 giờ
+        </p>
+        <p className="mb-0 mt-1 break-words text-ui-meta text-amber-800 [overflow-wrap:anywhere]">
+          Lâu nhất: {oldest.contractId?.title || "Hợp đồng không còn khả dụng"}
+          {waited !== null ? ` · đã chờ ${formatWaitingTime(waited)}` : ""}
+        </p>
       </div>
+      {oldest.contractId && (
+        <Button asChild size="sm" className="w-fit">
+          <VerificationWorkspaceLink href={`/expert-verification/${oldest.reviewId}`}>
+            Xem yêu cầu cũ nhất
+          </VerificationWorkspaceLink>
+        </Button>
+      )}
     </section>
   );
 }

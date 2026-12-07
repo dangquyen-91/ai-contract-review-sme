@@ -88,7 +88,7 @@ export function ExpertFullText({
               có thể đối chiếu trực tiếp nội dung bên dưới.
             </p>
           )}
-          <div className="whitespace-pre-wrap break-words font-serif text-ui-document leading-8 [overflow-wrap:anywhere]">
+          <div className="whitespace-pre-wrap break-words font-[family-name:var(--font-lora)] text-ui-document leading-8 [overflow-wrap:anywhere]">
             {range ? (
               <>
                 {text.slice(0, range.start)}

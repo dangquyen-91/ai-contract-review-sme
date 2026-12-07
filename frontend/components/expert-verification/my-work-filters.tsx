@@ -39,7 +39,7 @@ export function MyWorkFilters({
   }
 
   return (
-    <div className="border-b border-[#e9edf3] px-5 py-4 sm:px-6">
+    <div className="border-b border-border px-5 py-4 sm:px-6">
       <form
         onSubmit={submit}
         role="search"
@@ -47,11 +47,11 @@ export function MyWorkFilters({
         className="space-y-3"
       >
         <div className="grid grid-cols-2 gap-3 xl:grid-cols-[1.3fr_1fr_0.85fr_0.85fr]">
-          <label className="col-span-2 min-w-0 space-y-2 text-xs font-medium text-[#65738a] sm:col-span-1">
+          <label className="col-span-2 min-w-0 space-y-2 text-xs font-medium text-muted-foreground sm:col-span-1">
             <span>Tìm hợp đồng</span>
             <span className="relative block">
               <Search
-                className="pointer-events-none absolute left-3 top-1/2 z-10 size-4 -translate-y-1/2 text-[#8a97aa]"
+                className="pointer-events-none absolute left-3 top-1/2 z-10 size-4 -translate-y-1/2 text-muted-foreground"
                 aria-hidden="true"
               />
               <Input
@@ -59,16 +59,16 @@ export function MyWorkFilters({
                 maxLength={100}
                 onChange={(event) => setSearch(event.target.value)}
                 placeholder="Nhập tên hợp đồng…"
-                className="h-11 border-[#dce3ed] bg-white pl-10 text-sm text-[#28364c] focus-visible:border-[#8caad6] focus-visible:ring-[#315eac]/15"
+                className="h-11 border-input bg-card pl-10 text-sm text-foreground focus-visible:border-ring focus-visible:ring-ring/30"
               />
             </span>
           </label>
-          <label className="col-span-2 min-w-0 space-y-2 text-xs font-medium text-[#65738a] sm:col-span-1">
+          <label className="col-span-2 min-w-0 space-y-2 text-xs font-medium text-muted-foreground sm:col-span-1">
             <span>Loại hợp đồng</span>
             <select
               value={type}
               onChange={(event) => setType(event.target.value)}
-              className="h-11 w-full rounded-lg border border-[#dce3ed] bg-white px-3 text-sm text-[#28364c] [color-scheme:light] focus-visible:outline-2 focus-visible:outline-[#315eac]"
+              className="h-11 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground [color-scheme:light] focus-visible:outline-2 focus-visible:outline-ring"
             >
               <option value="">Tất cả loại</option>
               {Object.entries(contractTypeLabels).map(([value, label]) => (
@@ -78,24 +78,24 @@ export function MyWorkFilters({
               ))}
             </select>
           </label>
-          <label className="min-w-0 space-y-2 text-xs font-medium text-[#65738a]">
+          <label className="min-w-0 space-y-2 text-xs font-medium text-muted-foreground">
             <span>Ngày nhận từ</span>
             <Input
               type="date"
               value={from}
               onChange={(event) => setFrom(event.target.value)}
-              className="h-11 border-[#dce3ed] bg-white text-sm text-[#28364c] [color-scheme:light] focus-visible:ring-[#315eac]/15"
+              className="h-11 border-input bg-card text-sm text-foreground [color-scheme:light] focus-visible:ring-ring/30"
               aria-invalid={Boolean(dateError)}
               aria-describedby={dateError ? "work-date-error" : undefined}
             />
           </label>
-          <label className="min-w-0 space-y-2 text-xs font-medium text-[#65738a]">
+          <label className="min-w-0 space-y-2 text-xs font-medium text-muted-foreground">
             <span>Đến ngày</span>
             <Input
               type="date"
               value={to}
               onChange={(event) => setTo(event.target.value)}
-              className="h-11 border-[#dce3ed] bg-white text-sm text-[#28364c] [color-scheme:light] focus-visible:ring-[#315eac]/15"
+              className="h-11 border-input bg-card text-sm text-foreground [color-scheme:light] focus-visible:ring-ring/30"
               aria-invalid={Boolean(dateError)}
               aria-describedby={dateError ? "work-date-error" : undefined}
             />
@@ -111,7 +111,7 @@ export function MyWorkFilters({
           </p>
         )}
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <span className="flex items-center gap-1.5 text-xs leading-5 text-[#7a8698]">
+          <span className="flex items-center gap-1.5 text-xs leading-5 text-muted-foreground">
             <CalendarDays className="size-3.5 shrink-0" aria-hidden="true" />
             Lọc theo ngày nhận việc · Giờ Việt Nam (GMT+7)
           </span>
@@ -121,7 +121,7 @@ export function MyWorkFilters({
               type="button"
               variant="ghost"
               onClick={reset}
-              className="h-10 flex-1 text-xs text-[#315eac] sm:flex-none"
+              className="h-10 flex-1 text-xs text-primary sm:flex-none"
             >
               <X className="size-3.5" aria-hidden="true" />
               Xóa bộ lọc
@@ -129,7 +129,7 @@ export function MyWorkFilters({
             <Button
               size="sm"
               type="submit"
-              className="h-10 flex-1 bg-[#315eac] text-xs text-white hover:bg-[#244d8b] sm:flex-none"
+              className="h-10 flex-1 text-xs sm:flex-none"
             >
               <Search className="size-3.5" aria-hidden="true" />
               Áp dụng bộ lọc

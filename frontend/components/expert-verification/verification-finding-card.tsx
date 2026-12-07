@@ -9,12 +9,26 @@ import type { VerifiedFinding } from "@/types/verification-workspace";
 import { FindingProposedRevision } from "./finding-proposed-revision";
 import styles from "@/styles/review/review-design.module.css";
 
-export function VerificationFindingCard({ finding, editable, readOnly = false, savedAt, selected = false, onSelect, onConfirm, onEdit, onReject, onRemove, onLocate }: {
+function Shortcut({ letter, show, inverse = false }: { letter: string; show: boolean; inverse?: boolean }) {
+  if (!show) return null;
+  return (
+    // The letter is drawn by CSS so it never becomes part of the button's name.
+    <kbd
+      aria-hidden="true"
+      data-key={letter}
+      className={`ml-0.5 hidden rounded border border-b-2 px-1 font-sans text-[10px] font-semibold leading-4 after:content-[attr(data-key)] lg:inline ${inverse ? "border-white/40 bg-white/15 text-white" : "border-border bg-card text-muted-foreground"}`}
+    />
+  );
+}
+
+export function VerificationFindingCard({ finding, editable, readOnly = false, savedAt, selected = false, shortcuts = false, onSelect, onConfirm, onEdit, onReject, onRemove, onLocate }: {
   finding: VerifiedFinding;
   editable: boolean;
   readOnly?: boolean;
   savedAt?: string;
   selected?: boolean;
+  /** Show the keyboard letters on the selected card's actions. */
+  shortcuts?: boolean;
   onSelect: () => void;
   onConfirm: () => void;
   onEdit: () => void;
@@ -42,10 +56,10 @@ export function VerificationFindingCard({ finding, editable, readOnly = false, s
             {finding.verification ? findingVerdictLabels[finding.verification.verdict] : "Chưa xử lý"}
           </span>
           {savedAt && <span className="text-[11px] text-[#346538]">Đã lưu</span>}
-          {selected && <span className="ml-auto text-[11px] font-medium text-[#315eac]">Đang đối chiếu</span>}
+          {selected && <span className="ml-auto text-[11px] font-medium text-primary">Đang đối chiếu</span>}
         </div>
         <h3 className={styles.findingTitle}>
-          <button type="button" aria-pressed={selected} aria-controls="verification-document" onClick={onSelect} className="w-full cursor-pointer rounded-sm text-left hover:text-[#315eac] [overflow-wrap:anywhere]">
+          <button type="button" aria-pressed={selected} aria-controls="verification-document" onClick={onSelect} className="w-full cursor-pointer rounded-sm text-left hover:text-primary [overflow-wrap:anywhere]">
             {finding.title}
           </button>
         </h3>
@@ -90,7 +104,7 @@ export function VerificationFindingCard({ finding, editable, readOnly = false, s
           ))}
           {finding.citations?.map((citation, index) => (
             <details key={index} className="border-t border-[#e4e6df] pt-3">
-              <summary className="cursor-pointer text-xs text-[#315eac]">{citation.citationLabel} {citation.articleRef}</summary>
+              <summary className="cursor-pointer text-xs text-primary">{citation.citationLabel} {citation.articleRef}</summary>
               <p className="mb-0 mt-2 whitespace-pre-wrap break-words">{citation.chunkText}</p>
             </details>
           ))}
@@ -106,15 +120,22 @@ export function VerificationFindingCard({ finding, editable, readOnly = false, s
       {!readOnly && (
         <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-[#e4e6df] pt-4">
           {!expertAdded && (
-            <Button size="sm" variant="secondary" className="rounded-md bg-[#edf3ec] text-xs text-[#355738] shadow-none hover:bg-[#e2ebdf] hover:text-[#355738]" disabled={!editable || finding.verification?.verdict === "confirmed"} onClick={onConfirm}>
+            <Button size="sm" disabled={!editable || finding.verification?.verdict === "confirmed"} onClick={onConfirm}>
               <Icon name="check" />Xác nhận
+              <Shortcut letter="A" show={selected && shortcuts} inverse />
             </Button>
           )}
-          <Button size="sm" variant="outline" className="rounded-md border-[#d8ddd1] text-xs text-[#484d45] shadow-none hover:bg-[#f0f2ec] hover:text-[#292c28]" disabled={!editable} onClick={onEdit}>Điều chỉnh</Button>
+          <Button size="sm" variant="outline" disabled={!editable} onClick={onEdit}>
+            Điều chỉnh
+            <Shortcut letter="E" show={selected && shortcuts} />
+          </Button>
           {expertAdded ? (
-            <Button size="sm" variant="ghost" className="ml-auto text-xs text-[#9f2f2d] hover:bg-[#fdebec] hover:text-[#9f2f2d]" disabled={!editable} onClick={onRemove}>Xóa vấn đề bổ sung</Button>
+            <Button size="sm" variant="outline" className="ml-auto border-destructive/30 text-destructive hover:bg-destructive/5 hover:text-destructive" disabled={!editable} onClick={onRemove}>Xóa vấn đề bổ sung</Button>
           ) : (
-            <Button size="sm" variant="ghost" className="ml-auto text-xs text-[#73766f] hover:bg-[#fdebec] hover:text-[#9f2f2d]" disabled={!editable || rejected} onClick={onReject}>Bác bỏ</Button>
+            <Button size="sm" variant="outline" className="ml-auto border-destructive/30 text-destructive hover:bg-destructive/5 hover:text-destructive" disabled={!editable || rejected} onClick={onReject}>
+              Bác bỏ
+              <Shortcut letter="R" show={selected && shortcuts} />
+            </Button>
           )}
         </div>
       )}
