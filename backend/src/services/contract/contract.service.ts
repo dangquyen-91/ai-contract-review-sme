@@ -9,6 +9,7 @@ import { RiskCitationModel } from '../../models/riskCitation.model';
 import { ChatMessageModel } from '../../models/chatMessage.model';
 import { LlmResponseModel } from '../../models/llmResponse.model';
 import { ReviewModel } from '../../models/review.model';
+import { UserModel } from '../../models/user.model';
 import { ExpertReviewModel } from '../../models/expertReview.model';
 import { ExpertChatMessageModel } from '../../models/expertChatMessage.model';
 import { ExpertActionModel } from '../../models/expertAction.model';
@@ -395,11 +396,57 @@ export async function listContracts(
       ...sortStages,
       { $skip: pagination.skip },
       { $limit: pagination.limit },
+      {
+        $lookup: {
+          from: UserModel.collection.name,
+          localField: 'uploadedBy',
+          foreignField: '_id',
+          pipeline: [{ $project: { _id: 0, id: { $toString: '$_id' }, name: 1 } }],
+          as: '_uploader',
+        },
+      },
+      { $set: { uploader: { $ifNull: [{ $arrayElemAt: ['$_uploader', 0] }, null] } } },
+      { $project: { _uploader: 0 } },
     ]),
     ContractModel.aggregate([...pipeline, { $count: 'total' }]),
   ]);
 
   return { items: items.map((item) => contractDisplayNames(item)), total: totalResult[0]?.total ?? 0 };
+}
+
+export type ContractListStats = { total: number; reviewed: number; processing: number; withViolations: number };
+
+/** Counts over every contract of the account, independent of the list filters. */
+export async function getContractListStats(orgId: string): Promise<ContractListStats> {
+  const [stats] = await ContractModel.aggregate<ContractListStats>([
+    { $match: { orgId: new Types.ObjectId(orgId) } },
+    {
+      $lookup: {
+        from: ContractVersionModel.collection.name,
+        let: { contractId: '$_id' },
+        pipeline: [
+          { $match: { $expr: { $eq: ['$contractId', '$$contractId'] } } },
+          { $sort: { versionNumber: -1 } },
+          { $limit: 1 },
+          { $project: { violations: { $ifNull: ['$issueCounts.violations', 0] } } },
+        ],
+        as: '_version',
+      },
+    },
+    {
+      $group: {
+        _id: null,
+        total: { $sum: 1 },
+        reviewed: { $sum: { $cond: [{ $eq: ['$status', 'reviewed'] }, 1, 0] } },
+        processing: { $sum: { $cond: [{ $eq: ['$status', 'processing'] }, 1, 0] } },
+        withViolations: {
+          $sum: { $cond: [{ $gt: [{ $ifNull: [{ $arrayElemAt: ['$_version.violations', 0] }, 0] }, 0] }, 1, 0] },
+        },
+      },
+    },
+    { $project: { _id: 0 } },
+  ]);
+  return stats ?? { total: 0, reviewed: 0, processing: 0, withViolations: 0 };
 }
 
 export async function getContractById(orgId: string, id: string) {

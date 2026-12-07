@@ -33,8 +33,8 @@ async function createAccount({ role = 'user', orgId, strayMembership = false, ..
 }
 
 /** Fresh tokens reflecting the account's current memberships and permissions. */
-async function sessionOf(account, remember = true, workspace) {
-  return sessionFor(await UserModel.findById(account._id ?? account.id), remember, workspace);
+async function sessionOf(account, remember = true) {
+  return sessionFor(await UserModel.findById(account._id ?? account.id), remember);
 }
 
 /** The organization ID the user belongs to, or undefined for a personal account. */

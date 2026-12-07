@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { useContractTrackingList } from "@/hooks/contracts/use-contract-tracking-list";
 import { ContractTrackingTable } from "./contract-tracking-table";
 import { ContractTrackingFilters } from "./contract-tracking-filters";
+import { ContractTrackingStats } from "./contract-tracking-stats";
 import { ContractTrackingPagination } from "./contract-tracking-pagination";
 import { ContractTrackingSkeleton } from "./contract-tracking-skeleton";
 import { useContractListReturn } from "@/hooks/contracts/use-contract-list-return";
@@ -50,6 +51,7 @@ export function ContractContent({ data, access, onReview, isReviewing = false }:
           {canDraft && <Button asChild size="sm"><Link href="/contract-drafts"><FileText aria-hidden="true" />Tạo từ mẫu</Link></Button>}
         </div>
       </header>
+      {scopeId && <ContractTrackingStats controller={controller} />}
       <section aria-label="Danh sách hợp đồng" className="min-w-0 overflow-hidden rounded-xl border border-border bg-card">
         <ContractTrackingFilters controller={controller} />
         {highlightId && <div role="status" className="m-4 flex items-start justify-between gap-3 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-ui text-emerald-950">
@@ -71,6 +73,7 @@ export function ContractContent({ data, access, onReview, isReviewing = false }:
                   highlightId={highlightId}
                   canReview={access.review}
                   canDelete={canDelete}
+                  showUploader={data.role !== "user"}
                   isReviewing={isReviewing}
                   onReview={openReview}
                 />

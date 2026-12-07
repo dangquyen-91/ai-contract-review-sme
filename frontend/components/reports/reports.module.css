@@ -205,93 +205,6 @@
   color: #7b8799;
   font-size: 0.6875rem;
 }
-.metrics {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 1rem;
-  margin: 0;
-}
-.metric {
-  position: relative;
-  grid-column: span 2;
-  min-width: 0;
-  padding: 1.25rem;
-  overflow: hidden;
-  border: 1px solid #e1e7f0;
-  border-radius: 1rem;
-  background: #fff;
-  box-shadow: 0 3px 12px #233d6508;
-}
-.metric:last-child:nth-child(3n + 1) {
-  grid-column: 1 / -1;
-}
-.metric:nth-last-child(2):nth-child(3n + 1),
-.metric:last-child:nth-child(3n + 2) {
-  grid-column: span 3;
-}
-.metrics:has(> :nth-child(4):last-child) {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-.metrics:has(> :nth-child(4):last-child) > .metric {
-  grid-column: auto;
-}
-.metric::before {
-  position: absolute;
-  inset: 0 1.25rem auto;
-  height: 3px;
-  border-radius: 0 0 3px 3px;
-  background: var(--metric-color, #4b7bc5);
-  content: "";
-  opacity: 0.75;
-}
-.metricTop {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 0.75rem;
-}
-.metricLabel {
-  margin: 0;
-  color: #65748b;
-  font-size: 0.75rem;
-  font-weight: 500;
-  line-height: 1.6;
-}
-.metricIcon {
-  display: grid;
-  flex-shrink: 0;
-  width: 34px;
-  height: 34px;
-  place-items: center;
-  border: 1px solid #e6edf7;
-  border-radius: 10px;
-  background: #f2f6fd;
-  color: var(--metric-color, #4b7bc5);
-}
-.metricValue {
-  margin: 0.875rem 0 0;
-  overflow-wrap: anywhere;
-  color: #213757;
-  font-size: clamp(1.625rem, 2.2vw, 2rem);
-  font-weight: 650;
-  line-height: 1.25;
-  letter-spacing: -0.045em;
-  font-variant-numeric: tabular-nums;
-}
-.metricDetail {
-  min-height: 2.5rem;
-  margin: 0.625rem 0 0;
-  color: #7c889a;
-  font-size: 0.6875rem;
-  line-height: 1.7;
-}
-.metricFoot {
-  margin: 1rem 0 0;
-  padding-top: 0.75rem;
-  border-top: 1px solid #edf1f6;
-  color: #7b8799;
-  font-size: 0.6875rem;
-}
 .chart {
   padding: 1.375rem;
 }
@@ -638,23 +551,6 @@
   .heroGraphic {
     display: none;
   }
-  .metrics {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .metrics > .metric:nth-child(n) {
-    grid-column: auto;
-    padding: 1rem;
-  }
-  .metrics > .metric:last-child:nth-child(odd) {
-    grid-column: 1 / -1;
-  }
-  .metricTop {
-    gap: 0.5rem;
-  }
-  .metricIcon {
-    width: 28px;
-    height: 28px;
-  }
   .chart {
     padding: 1.125rem;
   }
@@ -663,12 +559,6 @@
   }
   .loading {
     grid-template-columns: 1fr;
-  }
-}
-@media (max-width: 359px) {
-  .metrics,
-  .metrics:has(> :nth-child(4):last-child) {
-    grid-template-columns: minmax(0, 1fr);
   }
 }
 @media (prefers-reduced-motion: reduce) {

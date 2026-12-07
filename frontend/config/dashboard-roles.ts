@@ -10,6 +10,6 @@ export const roleAccess: Record<string, { upload: boolean; review: boolean; admi
 };
 
 export const roleLabels: Record<string, string> = {
-  administrator: "Quản trị viên", owner: "Chủ tổ chức", manager: "Quản lý hệ thống",
+  administrator: "Quản trị hệ thống", owner: "Chủ tổ chức", manager: "Quản trị viên",
   staff: "Nhân viên", expert: "Chuyên gia", user: "Người dùng",
 };

@@ -119,11 +119,14 @@ export type DashboardContract = {
     createdAt?: string;
   };
   fileName?: string;
+  uploader?: { id: string; name: string } | null;
   updatedAt: string;
   createdAt: string;
 };
 
-export type ContractListResult = { items: DashboardContract[]; total: number };
+export type ContractListStats = { total: number; reviewed: number; processing: number; withViolations: number };
+
+export type ContractListResult = { items: DashboardContract[]; total: number; stats?: ContractListStats };
 
 export type ContractVersionSummary = {
   id: string;

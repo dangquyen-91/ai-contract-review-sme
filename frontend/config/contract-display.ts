@@ -46,6 +46,23 @@ export const contractStatusTones: Record<ContractStatus, "neutral" | "info" | "s
   uploaded: "neutral", processing: "info", reviewed: "success", archived: "neutral", unsupported: "neutral",
 };
 
+const fileFormatByMime: Record<string, string> = {
+  "application/pdf": "PDF",
+  "application/msword": "DOC",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "DOCX",
+};
+
+const fileFormatByExtension: Record<string, string> = {
+  pdf: "PDF", doc: "DOC", docx: "DOCX", png: "Ảnh", jpg: "Ảnh", jpeg: "Ảnh", webp: "Ảnh",
+};
+
+export function contractFileFormat(mimeType?: string | null, fileName?: string | null) {
+  if (mimeType?.startsWith("image/")) return "Ảnh";
+  if (mimeType && fileFormatByMime[mimeType]) return fileFormatByMime[mimeType];
+  const extension = fileName?.split(".").pop()?.toLowerCase();
+  return (extension && fileFormatByExtension[extension]) || "Khác";
+}
+
 export function formatContractDate(value: string) {
   return new Intl.DateTimeFormat("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date(value));
 }

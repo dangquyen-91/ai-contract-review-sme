@@ -44,7 +44,6 @@ test('UTCID01: a personal user completes onboarding without getting an organizat
     id: user.id,
     role: 'user',
     orgId: null,
-    workspace: 'personal',
     hasCompletedOnboarding: true,
   });
   expect((await UserModel.findById(user.id)).hasCompletedOnboarding).toBe(true);
@@ -59,7 +58,6 @@ test('UTCID02: an organization member keeps the organization and role', async ()
   expect(response.body.data.user).toMatchObject({
     role: 'staff',
     orgId: org.id,
-    workspace: 'organization',
     hasCompletedOnboarding: true,
   });
 });

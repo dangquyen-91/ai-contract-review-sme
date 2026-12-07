@@ -43,7 +43,6 @@ export const loginSchema = z.object({
 export const refreshSchema = z.object({
   refreshToken: z.string().min(1),
   invitationToken: invitationTokenSchema.optional(),
-  workspace: z.enum(['personal', 'organization']).optional(),
 });
 
 export type RegisterInput = z.infer<typeof registerSchema>;

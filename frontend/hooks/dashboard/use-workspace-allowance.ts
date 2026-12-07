@@ -5,10 +5,10 @@ import { authApi } from "@/lib/api/auth";
 import { authQueryKeys } from "@/lib/query-keys/auth";
 
 /**
- * The verified session and the allowance of the account's only workspace. An account is
- * personal or organizational from sign-up, so there is nothing to switch between.
+ * The verified session and the allowance of the account's only workspace: the organization
+ * for its members, the account itself for a personal account.
  */
-export function useWorkspaceSwitcher() {
+export function useWorkspaceAllowance() {
   const session = useQuery({
     queryKey: authQueryKeys.workspaceSession,
     queryFn: authApi.workspaceSession,

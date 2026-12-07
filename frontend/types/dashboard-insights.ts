@@ -19,6 +19,14 @@ export type DashboardInsights = {
     partial: boolean;
   };
   metrics: Record<string, number | null>;
-  distribution: { key: string; label?: string; value: number }[];
+  distribution: InsightSlice[];
   trend: { date: string; [key: string]: string | number | null }[];
+  /** Extra role-specific breakdowns (manager: `ingestion`, `payments`). */
+  breakdowns?: Record<string, InsightSlice[]>;
+};
+export type InsightSlice = {
+  key: string;
+  label?: string;
+  value: number;
+  count?: number;
 };

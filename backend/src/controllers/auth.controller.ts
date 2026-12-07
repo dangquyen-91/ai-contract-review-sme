@@ -10,7 +10,7 @@ import { googleLogin } from '../services/identity/googleAuth.service';
 
 export function sessionResponse(session: Awaited<ReturnType<typeof authService.sessionFor>>) {
   return {
-    user: toPublicUser(session.user, session.access, session.workspace),
+    user: toPublicUser(session.user, session.access),
     accessToken: session.accessToken,
     refreshToken: session.refreshToken,
   };
@@ -53,11 +53,7 @@ export const resendVerificationHandler = asyncHandler(async (req, res) => {
 
 export const refreshHandler = asyncHandler(async (req: Request, res: Response) => {
   res.setHeader('Cache-Control', 'no-store');
-  const session = await authService.refresh(
-    req.body.refreshToken,
-    req.body.invitationToken,
-    req.body.workspace,
-  );
+  const session = await authService.refresh(req.body.refreshToken, req.body.invitationToken);
   ok(res, sessionResponse(session));
 });
 

@@ -21,7 +21,6 @@ export type AuthUser = {
   /** Chosen once at sign-up; null for accounts that have not chosen yet. */
   accountType?: AccountType | null;
   avatarUrl?: string | null;
-  workspace?: Workspace;
   organizationMembership?: { orgId: string; role: "owner" | "staff" } | null;
   /** Internal account created and managed by the organization's Owner. */
   managed?: boolean;

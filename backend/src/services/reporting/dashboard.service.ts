@@ -18,10 +18,13 @@ import { countStuckAiJobs } from './aiJobs.service';
 
 type Count = { _id: string; count: number };
 type TrendRow = { date: string; [key: string]: number | string | null };
+type Slice = { key: string; label?: string; value: number; count?: number };
 type InsightData = {
   metrics: Record<string, number | null>;
-  distribution: { key: string; label?: string; value: number }[];
+  distribution: Slice[];
   trend: TrendRow[];
+  // Extra role-specific breakdowns charted beside the main distribution.
+  breakdowns?: Record<string, Slice[]>;
 };
 const counts = (rows: Count[]) => Object.fromEntries(rows.map((row) => [row._id, row.count]));
 const range = (window: CalendarReportWindow) => ({ $gte: window.from, $lt: window.to });
@@ -269,7 +272,9 @@ async function expert(
 
 async function management(window: CalendarReportWindow): Promise<InsightData> {
   const monthly = window.days > 31;
-  const [organizations, [sources], [payments], unfulfilled] = await Promise.all([
+  const paid = { status: 'paid', currency: 'VND', paidAt: range(window) };
+  const [organizations, [sources], [payments], unfulfilled, paymentTrend, purposes, newOrganizations] =
+    await Promise.all([
     OrganizationModel.countDocuments({}),
     LegalSourceModel.aggregate<{
       statuses: Count[];
@@ -289,14 +294,51 @@ async function management(window: CalendarReportWindow): Promise<InsightData> {
     ]),
     // Same receipts as the reports: paid in the period, in VND.
     PaymentModel.aggregate<{ amount: number; count: number }>([
-      { $match: { status: 'paid', currency: 'VND', paidAt: range(window) } },
+      { $match: paid },
       { $group: { _id: null, amount: { $sum: '$amount' }, count: { $sum: 1 } } },
     ]),
     // Paid but not yet activated, right now; the Manager follows these up in the payment history.
     PaymentModel.countDocuments({ paidAt: { $ne: null }, fulfilledAt: null }),
+    PaymentModel.aggregate<{ _id: string; amount: number; count: number }>([
+      { $match: paid },
+      {
+        $group: {
+          _id: dateGroup('$paidAt', monthly),
+          amount: { $sum: '$amount' },
+          count: { $sum: 1 },
+        },
+      },
+    ]),
+    PaymentModel.aggregate<{ _id: string | null; amount: number; count: number }>([
+      { $match: paid },
+      { $group: { _id: '$purpose', amount: { $sum: '$amount' }, count: { $sum: 1 } } },
+    ]),
+    OrganizationModel.aggregate<Count>([
+      { $match: { createdAt: range(window) } },
+      { $group: { _id: dateGroup('$createdAt', monthly), count: { $sum: 1 } } },
+    ]),
   ]);
   const statuses = counts(sources?.statuses ?? []);
   const ingestion = counts(sources?.ingestion ?? []);
+  // Payments created before `purpose` existed default to subscriptions.
+  const byPurpose = new Map<string, { amount: number; count: number }>();
+  for (const row of purposes) {
+    const key = row._id ?? 'subscription';
+    const entry = byPurpose.get(key) ?? { amount: 0, count: 0 };
+    byPurpose.set(key, { amount: entry.amount + row.amount, count: entry.count + row.count });
+  }
+  const trend = new Map<string, TrendRow>();
+  const point = (date: string) => {
+    const row = trend.get(date) ?? { date };
+    trend.set(date, row);
+    return row;
+  };
+  for (const row of sources?.updated ?? []) point(row._id).updated = row.count;
+  for (const row of paymentTrend) {
+    point(row._id).paidAmount = row.amount;
+    point(row._id).paidOrders = row.count;
+  }
+  for (const row of newOrganizations) point(row._id).newOrganizations = row.count;
   return {
     metrics: {
       organizations,
@@ -314,11 +356,28 @@ async function management(window: CalendarReportWindow): Promise<InsightData> {
       key,
       value: statuses[key] ?? 0,
     })),
-    trend: fillTrend(
-      window,
-      (sources?.updated ?? []).map((row) => ({ date: row._id, updated: row.count })),
-      ['updated'],
-    ),
+    trend: fillTrend(window, [...trend.values()], [
+      'updated',
+      'paidAmount',
+      'paidOrders',
+      'newOrganizations',
+    ]),
+    breakdowns: {
+      // Current ingestion state of every source; sources never ingested count as "none".
+      ingestion: ['completed', 'queued', 'running', 'paused', 'failed', 'none'].map((key) => ({
+        key,
+        value:
+          key === 'none'
+            ? (ingestion.null ?? 0) + (ingestion.undefined ?? 0)
+            : (ingestion[key] ?? 0),
+      })),
+      // Received VND in the period, by what was bought.
+      payments: ['subscription', 'top_up', 'contract_review'].map((key) => ({
+        key,
+        value: byPurpose.get(key)?.amount ?? 0,
+        count: byPurpose.get(key)?.count ?? 0,
+      })),
+    },
   };
 }
 

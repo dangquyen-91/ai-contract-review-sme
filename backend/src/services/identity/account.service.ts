@@ -19,10 +19,6 @@ interface AccountUser {
   platformRole?: PlatformRole | null;
 }
 
-// Roles with a personal workspace. Owners and Staff work only inside their organization;
-// an account is personal or organizational from sign-up and never switches between them.
-export const PERSONAL_ROLES: RoleCode[] = ['user'];
-
 export function accessOf(
   user: Pick<AccountUser, 'platformRole'>,
   membership?: { orgId: unknown; role: MembershipRole } | null,

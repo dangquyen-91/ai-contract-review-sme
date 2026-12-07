@@ -11,7 +11,7 @@
     "test:validation": "node --test scripts/validation-boundaries.test.mjs scripts/password-recovery.test.mjs scripts/profile.test.mjs scripts/legal-source-workflow.test.mjs",
     "test:reports": "node --test scripts/reports.test.mjs scripts/excel-export.test.mjs",
     "test:excel": "node --test scripts/excel-export.test.mjs",
-    "test:workspaces": "node --test scripts/workspace-switch.test.mjs scripts/received-invitations.test.mjs",
+    "test:workspaces": "node --test scripts/workspace-session.test.mjs scripts/received-invitations.test.mjs",
     "test:expert-verification": "node --test scripts/expert-verification.test.mjs scripts/expert-workspace.test.mjs scripts/contract-tracking.test.mjs",
     "test:expert-verification:browser": "node scripts/expert-workspace-browser-check.mjs",
     "dev": "next dev",

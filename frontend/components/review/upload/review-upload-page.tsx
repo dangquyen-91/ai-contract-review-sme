@@ -5,6 +5,7 @@ import { Lock, ShieldCheck } from "lucide-react";
 import { RecentContractList } from "@/components/contract/recent-contract-list";
 import { ContractUploadForm } from "@/components/review/upload/contract-upload-form";
 import { DuplicateUploadDialog } from "@/components/review/upload/duplicate-upload-dialog";
+import { ReviewGuideDialog } from "@/components/review/upload/review-guide-dialog";
 import type { DuplicateUpload } from "@/hooks/review/use-review-workflow";
 import type { DashboardData } from "@/types/dashboard";
 import { QuotaScopePicker } from "@/components/workspace/quota-scope-picker";
@@ -62,7 +63,10 @@ export function ReviewUploadPage({ data, access, formProps, duplicateUpload, upl
       <section className="flex flex-wrap items-end justify-between gap-5">
         <div className="max-w-[680px]">
           <p className="m-0 text-ui-caption font-bold uppercase tracking-[1.1px] text-[color:var(--accent)]">AI Contract Review</p>
-          <h1 className="mb-0 mt-2 text-[clamp(30px,3vw,40px)] font-bold leading-[1.12] tracking-[-0.035em]">Rà soát hợp đồng mới</h1>
+          <div className="mt-2 flex items-center gap-2">
+            <h1 className="m-0 text-[clamp(30px,3vw,40px)] font-bold leading-[1.12] tracking-[-0.035em]">Rà soát hợp đồng mới</h1>
+            <ReviewGuideDialog />
+          </div>
           <p className="mb-0 mt-2.5 text-ui leading-6 text-[color:var(--muted)]">
             Tải hợp đồng lên để AI tóm tắt, nhận diện điều khoản rủi ro và đề xuất hướng chỉnh sửa.
           </p>
