@@ -3,6 +3,7 @@
 import { ReportSeriesChart } from "@/components/reports/report-series-chart";
 import type { ChartGranularity } from "@/components/reports/chart-parts";
 import styles from "@/components/reports/reports.module.css";
+import { contractTypeLabels } from "@/config/contract-display";
 import type { DashboardInsights, InsightSlice } from "@/types/dashboard-insights";
 
 const BLUE = "#2a78d6";
@@ -83,7 +84,241 @@ export function ManagerInsightCharts({ data }: { data: DashboardInsights }) {
       />
       <PaymentPurposes slices={data.breakdowns?.payments ?? []} />
       <IngestionStatus slices={data.breakdowns?.ingestion ?? []} />
+      <ManagerRankings breakdowns={data.breakdowns ?? {}} />
     </div>
+  );
+}
+
+type RankedRow = {
+  key: string;
+  label: string;
+  detail?: string;
+  value: number;
+  caption?: string;
+};
+
+/** Rankings of the period: what is reviewed and bought most, when, and by whom. */
+function ManagerRankings({
+  breakdowns,
+}: {
+  breakdowns: Record<string, InsightSlice[]>;
+}) {
+  const contractTypes = (breakdowns.contractTypes ?? []).map((row) => ({
+    key: row.key,
+    label: contractTypeLabels[row.key] ?? "Chưa xác định loại",
+    value: row.value,
+  }));
+  const plans = (breakdowns.plans ?? []).map((row) => ({
+    key: row.key,
+    label: row.label ?? row.key,
+    value: row.value,
+    caption: money(row.amount ?? 0),
+  }));
+  const people = (rows: InsightSlice[], caption: (row: InsightSlice) => string) =>
+    rows.map((row) => ({
+      key: row.key,
+      label: row.label ?? "Tài khoản đã xóa",
+      detail: row.detail,
+      value: row.value,
+      caption: caption(row),
+    }));
+  return (
+    <>
+      <RankedList
+        title="Loại hợp đồng được rà soát nhiều nhất"
+        description="Lượt rà soát hoàn tất trong kỳ, theo loại hợp đồng đã xác nhận."
+        rows={contractTypes}
+        format={(value) => `${count(value)} lượt`}
+        empty="Chưa có lượt rà soát hoàn tất trong kỳ"
+      />
+      <RankedList
+        title="Gói được mua nhiều nhất"
+        description="Đơn gói dịch vụ đã thanh toán trong kỳ (mua mới, gia hạn, đổi gói)."
+        rows={plans}
+        format={(value) => `${count(value)} đơn`}
+        color={GREEN}
+        empty="Chưa có đơn gói dịch vụ trong kỳ"
+      />
+      <ReviewHours slices={breakdowns.reviewHours ?? []} />
+      <RankedList
+        title="Công ty thanh toán nhiều nhất"
+        description="Top 5 tổ chức theo tiền đã nhận trong kỳ; không gồm tài khoản cá nhân."
+        rows={people(
+          breakdowns.topOrganizations ?? [],
+          (row) => `${count(row.count ?? 0)} giao dịch`,
+        )}
+        format={money}
+        empty="Chưa có tổ chức thanh toán trong kỳ"
+      />
+      <RankedList
+        title="Người dùng rà soát nhiều nhất"
+        description="Top 5 người yêu cầu rà soát, theo lượt hoàn tất trong kỳ."
+        rows={people(breakdowns.topReviewers ?? [], () => "")}
+        format={(value) => `${count(value)} lượt`}
+        color={GREEN}
+        empty="Chưa có lượt rà soát hoàn tất trong kỳ"
+      />
+      <RankedList
+        title="Người dùng thanh toán nhiều nhất"
+        description="Top 5 người tạo đơn, theo tiền đã nhận trong kỳ."
+        rows={people(
+          breakdowns.topPayers ?? [],
+          (row) => `${count(row.count ?? 0)} giao dịch`,
+        )}
+        format={money}
+        color="#6250d6"
+        empty="Chưa có thanh toán trong kỳ"
+      />
+    </>
+  );
+}
+
+function RankedList({
+  title,
+  description,
+  rows,
+  format,
+  empty,
+  color = BLUE,
+}: {
+  title: string;
+  description: string;
+  rows: RankedRow[];
+  format: (value: number) => string;
+  empty: string;
+  color?: string;
+}) {
+  const max = Math.max(1, ...rows.map((row) => row.value));
+  return (
+    <section aria-label={title} className={`${styles.panel} ${styles.chart}`}>
+      <div className={styles.chartHeader}>
+        <div className="min-w-0">
+          <h3 className={styles.chartTitle}>{title}</h3>
+          <p className={styles.chartDescription}>{description}</p>
+        </div>
+      </div>
+      {!rows.length ? (
+        <div className={styles.chartEmpty} data-size="sm">
+          <p className="text-sm font-medium text-slate-600">{empty}</p>
+        </div>
+      ) : (
+        <ol className="mt-3 divide-y divide-slate-100">
+          {rows.map((row, index) => (
+            <li
+              key={row.key}
+              className="grid grid-cols-[1.25rem_minmax(0,1fr)_auto] items-center gap-3 py-3 text-sm"
+            >
+              <span className="text-xs font-semibold tabular-nums text-slate-400">
+                {index + 1}
+              </span>
+              <div className="min-w-0">
+                <p className="truncate text-xs font-medium text-slate-700">
+                  {row.label}
+                </p>
+                {row.detail && (
+                  <p className="truncate text-[11px] text-slate-400">
+                    {row.detail}
+                  </p>
+                )}
+                <div
+                  className={styles.rankTrack}
+                  role="img"
+                  aria-label={`${row.label}: ${format(row.value)}`}
+                  style={{ width: `${(row.value / max) * 100}%` }}
+                >
+                  {row.value > 0 && (
+                    <span style={{ flexGrow: 1, background: color }} />
+                  )}
+                </div>
+              </div>
+              <div className="text-right">
+                <strong className="block text-sm font-semibold tabular-nums text-slate-800">
+                  {format(row.value)}
+                </strong>
+                {row.caption && (
+                  <span className="text-[10px] tabular-nums text-slate-400">
+                    {row.caption}
+                  </span>
+                )}
+              </div>
+            </li>
+          ))}
+        </ol>
+      )}
+    </section>
+  );
+}
+
+const hourLabel = (hour: number) => `${String(hour).padStart(2, "0")}:00`;
+
+function ReviewHours({ slices }: { slices: InsightSlice[] }) {
+  const hours = Array.from({ length: 24 }, (_, hour) => ({
+    hour,
+    value: slices.find((row) => row.key === String(hour))?.value ?? 0,
+  }));
+  const total = hours.reduce((sum, row) => sum + row.value, 0);
+  const max = Math.max(1, ...hours.map((row) => row.value));
+  const peak = hours.reduce((best, row) => (row.value > best.value ? row : best));
+  return (
+    <section
+      aria-label="Khung giờ rà soát"
+      className={`${styles.panel} ${styles.chart}`}
+    >
+      <div className={styles.chartHeader}>
+        <div className="min-w-0">
+          <h3 className={styles.chartTitle}>Khung giờ rà soát nhiều nhất</h3>
+          <p className={styles.chartDescription}>
+            Lượt yêu cầu rà soát trong kỳ theo giờ trong ngày (giờ Việt Nam).
+          </p>
+        </div>
+        {total > 0 && (
+          <div className={styles.chartSummary}>
+            <strong>
+              {hourLabel(peak.hour)}–{hourLabel((peak.hour + 1) % 24)}
+            </strong>
+            <span>{count(peak.value)} lượt, cao nhất</span>
+          </div>
+        )}
+      </div>
+      {!total ? (
+        <div className={styles.chartEmpty} data-size="sm">
+          <p className="text-sm font-medium text-slate-600">
+            Chưa có yêu cầu rà soát trong kỳ
+          </p>
+        </div>
+      ) : (
+        <div className="mt-5">
+          <div className="flex h-40 items-end gap-[3px]">
+            {hours.map((row) => (
+              <div
+                key={row.hour}
+                role="img"
+                aria-label={`${hourLabel(row.hour)}: ${count(row.value)} lượt`}
+                title={`${hourLabel(row.hour)}: ${count(row.value)} lượt`}
+                className="flex-1 rounded-t-[3px]"
+                style={{
+                  height: `${(row.value / max) * 100}%`,
+                  minHeight: row.value ? 2 : 1,
+                  background:
+                    row.value === 0
+                      ? "#e7ecf3"
+                      : row.hour === peak.hour
+                        ? BLUE
+                        : "#9fbde6",
+                }}
+              />
+            ))}
+          </div>
+          <div className="mt-2 flex gap-[3px] text-[10px] tabular-nums text-slate-400">
+            {hours.map((row) => (
+              <span key={row.hour} className="flex-1 text-center">
+                {row.hour % 3 === 0 ? row.hour : ""}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+    </section>
   );
 }
 

@@ -1,5 +1,12 @@
 export type IndustryOption = { code: string; name: string };
 
+/** Vietnamese names of the seeded catalog (backend DEFAULT_INDUSTRIES), used until the API catalog loads. */
+export const DEFAULT_INDUSTRY_OPTIONS: IndustryOption[] = [
+  { code: "fnb", name: "Ăn uống (F&B)" },
+  { code: "retail", name: "Bán lẻ" },
+  { code: "it_services", name: "Dịch vụ công nghệ thông tin" },
+];
+
 const normalize = (value: string) => value.trim().replace(/\s+/g, " ").toLocaleLowerCase("vi");
 
 /** What to show for a stored industry: the catalog name of a code, or the text the owner typed. */
