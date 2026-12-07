@@ -4,6 +4,7 @@ import { LegalKnowledgeChunkModel } from '../../models/legalKnowledgeChunk.model
 import { LegalSourceModel } from '../../models/legalSource.model';
 import { DEFAULT_PROFILES } from '../contract/contractProfile.data';
 import { inForceSourceFilter } from '../legal/legalSourceAvailability';
+import { normalizeLegalPhrase } from './quoteMatching';
 import {
   CheckTest,
   ClausePlaybook,
@@ -358,7 +359,7 @@ export const fieldLabelMap = (clausePlaybooks: ClausePlaybook[], contractPlayboo
 export const fieldLabelKey = (key: string) => key.split('.').pop() ?? key;
 
 
-const normalizeForMatch = (value: string) => value.normalize('NFC').replace(/\s+/g, ' ').toLowerCase();
+const normalizeForMatch = normalizeLegalPhrase;
 
 interface StoredArticleChunk {
   _id: Types.ObjectId;

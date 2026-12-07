@@ -1,5 +1,6 @@
 import { AppError } from '../../errors/AppError';
 import { getActivePlaybook } from '../playbook/playbookRelease.service';
+import { normalizeLegalPhrase } from '../playbook/quoteMatching';
 import { ArticleDifference, compareArticles } from './legalCrossCheck';
 import type { LegalArticleText } from './legalDocumentParser.service';
 
@@ -91,7 +92,7 @@ export interface AnchorCheck {
   failures: AnchorFailure[];
 }
 
-const normalizeForMatch = (value: string) => value.normalize('NFC').replace(/\s+/g, ' ').toLowerCase();
+const normalizeForMatch = normalizeLegalPhrase;
 
 export async function checkAnchors(sourceCode: string | null | undefined, chunks: AnchorChunk[]): Promise<AnchorCheck> {
   const anchors = (await getActivePlaybook()).anchorsForSource(sourceCode);
