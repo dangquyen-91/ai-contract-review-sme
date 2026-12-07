@@ -5,9 +5,11 @@ import {
   CircleAlert,
   FileText,
   List,
+  ListChecks,
   MessageSquare,
   PanelLeftClose,
   PanelLeftOpen,
+  Sparkles,
 } from "lucide-react";
 import { useContractDraft } from "@/hooks/contract-drafts/use-contract-drafts";
 import { useTemplateStudio } from "@/hooks/contract-drafts/use-template-studio";
@@ -187,26 +189,56 @@ function Studio({ initial, user }: { initial: ContractDraft; user: AuthUser }) {
               <span className="hidden text-[11px] text-slate-400 lg:inline">
                 Nhấp ô để điền · Bôi đen để nhờ AI sửa
               </span>
+              {view.canRecognize && (
+                <button
+                  type="button"
+                  disabled={Boolean(busy)}
+                  onClick={() => void studio.recognizeFields()}
+                  title={`Điền các mục thông tin từ nội dung văn bản. ${view.recognitionNote}`}
+                  className="ml-auto flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 font-semibold text-blue-700 hover:bg-blue-100 disabled:opacity-60"
+                >
+                  <Sparkles size={13} />
+                  {busy === "recognize" ? "AI đang nhận diện…" : "Nhận diện thông tin bằng AI"}
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => setInspector("outline")}
-                className="ml-auto flex items-center gap-1.5 rounded-lg px-2 py-2 text-slate-500 hover:bg-slate-100"
+                className={`${view.canRecognize ? "" : "ml-auto "}flex items-center gap-1.5 rounded-lg px-2 py-2 text-slate-500 hover:bg-slate-100`}
               >
                 <List size={14} />
                 Mục lục
               </button>
-              <button
-                type="button"
-                onClick={() => setInspector("fields")}
-                className={`flex items-center gap-1.5 rounded-lg px-2 py-2 ${missing.length ? "bg-amber-50 text-amber-700" : "bg-emerald-50 text-emerald-700"}`}
-              >
-                {missing.length ? (
+              {missing.length ? (
+                <button
+                  type="button"
+                  onClick={() => setInspector("fields")}
+                  className="flex items-center gap-1.5 rounded-lg bg-amber-50 px-2 py-2 text-amber-700"
+                >
                   <CircleAlert size={13} />
-                ) : (
+                  Còn {missing.length} mục
+                </button>
+              ) : view.uploaded && view.filledCount < view.fieldCount ? (
+                // An uploaded text: the empty fields are optional, so this is a count, not a warning.
+                <button
+                  type="button"
+                  onClick={() => setInspector("fields")}
+                  title="Văn bản tải lên: các mục chưa điền không bắt buộc, vẫn hoàn tất được."
+                  className="flex items-center gap-1.5 rounded-lg bg-slate-100 px-2 py-2 text-slate-600 hover:bg-slate-200"
+                >
+                  <ListChecks size={13} />
+                  Đã điền {view.filledCount}/{view.fieldCount} mục
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setInspector("fields")}
+                  className="flex items-center gap-1.5 rounded-lg bg-emerald-50 px-2 py-2 text-emerald-700"
+                >
                   <CheckCircle2 size={13} />
-                )}
-                {missing.length ? `Còn ${missing.length} mục` : "Đủ thông tin"}
-              </button>
+                  Đủ thông tin
+                </button>
+              )}
             </div>
             <StudioEditor
               document={values.document}
@@ -217,6 +249,13 @@ function Studio({ initial, user }: { initial: ContractDraft; user: AuthUser }) {
               onSelection={setSelection}
               requestedField={requestedField}
               onFieldHandled={() => setRequestedField(null)}
+              input={values.input}
+              unplaced={
+                view.uploaded
+                  ? (key: string) => !view.placed.has(key)
+                  : undefined
+              }
+              onSaveInput={studio.changeInput}
             />
             <footer className="flex shrink-0 items-center justify-between gap-2 border-t border-slate-200 bg-white px-4 py-2 text-[10px] text-slate-400">
               <span>
@@ -224,7 +263,11 @@ function Studio({ initial, user }: { initial: ContractDraft; user: AuthUser }) {
                 {characterCount.toLocaleString("vi-VN")} ký tự
               </span>
               <span>
-                {busy === "assistant" ? "AI đang chuẩn bị đề xuất" : status}
+                {busy === "assistant"
+                  ? "AI đang chuẩn bị đề xuất"
+                  : busy === "recognize"
+                    ? "AI đang nhận diện thông tin"
+                    : status}
               </span>
             </footer>
           </section>
@@ -237,6 +280,8 @@ function Studio({ initial, user }: { initial: ContractDraft; user: AuthUser }) {
           onClose={() => setInspector(null)}
           onJump={jump}
           onChooseField={chooseField}
+          onRecognize={() => void studio.recognizeFields()}
+          recognizing={busy === "recognize"}
         />
         <StudioDecisionDialogs
           studio={studio}

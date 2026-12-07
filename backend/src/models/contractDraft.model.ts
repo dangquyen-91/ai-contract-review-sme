@@ -26,6 +26,13 @@ const schema = new Schema(
     organizationJson: { type: String, required: true, ...encryptedString },
     content: { type: String, default: '', ...encryptedString },
     documentJson: { type: String, default: '', ...encryptedString },
+    // 'import': the text came from an uploaded file, so only the template fields placed in it are
+    // required. Drafts saved before this field count as uploaded when they hold no field at all.
+    source: { type: String, enum: ['template', 'import'] },
+    // AI field recognition: one drafting unit for the first run that fills something, then free
+    // reruns up to a limit per draft (recognizeDraftFields).
+    recognitionRuns: { type: Number, default: 0 },
+    recognitionCharged: { type: Boolean, default: false },
     legalSourceIds: { type: [Schema.Types.ObjectId], ref: 'LegalSource', default: [] },
     status: {
       type: String,

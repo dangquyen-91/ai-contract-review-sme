@@ -199,9 +199,35 @@ export function legacyStudioDocument(content: string, template: ContractTemplate
 
 const IMPORT_MAX_BLOCKS = 1500;
 
-/** Turns the plain text of an uploaded contract into an editable studio document. */
-export function importedStudioDocument(text: string, template: ContractTemplate): StudioDocument {
-  const lines = text
+const blockText = (node: StudioNode): string =>
+  node.type === 'text' ? (node.text ?? '') : (node.content ?? []).map(blockText).join('');
+
+/**
+ * Turns an uploaded contract into an editable studio document. Word files give their blocks with
+ * the formatting they had; plain text (PDF, TXT) is split into lines and its headings guessed.
+ */
+export function importedStudioDocument(
+  source: string | StudioNode[],
+  template: ContractTemplate,
+): StudioDocument {
+  if (Array.isArray(source)) {
+    if (source.length > IMPORT_MAX_BLOCKS)
+      throw AppError.badRequest(
+        `Tài liệu có quá nhiều đoạn (tối đa ${IMPORT_MAX_BLOCKS}). Vui lòng tách bớt nội dung.`,
+      );
+    const nodes = source.map((node, index): StudioNode => {
+      if (node.type !== 'paragraph') return node;
+      const line = blockText(node).replace(/\s+/g, ' ').trim();
+      const upper = /\p{L}/u.test(line) && line === line.toLocaleUpperCase('vi-VN') && line.length <= 160;
+      if (/^điều\s+\d+/i.test(line) || /^(chương|phần|mục)\s+[\dIVXLC]+\b/i.test(line))
+        return { ...node, type: 'heading', attrs: { ...node.attrs, level: 2 } };
+      if (upper && index < 8 && /HỢP ĐỒNG|THỎA THUẬN|BIÊN BẢN|PHỤ LỤC/.test(line))
+        return { ...node, type: 'heading', attrs: { level: 1, textAlign: 'center' } };
+      return node;
+    });
+    return normalizeStudioDocument({ type: 'doc', content: nodes }, template);
+  }
+  const lines = source
     .split(/\r?\n/)
     .map((line) => line.replace(/\s+/g, ' ').trim())
     .filter(Boolean);

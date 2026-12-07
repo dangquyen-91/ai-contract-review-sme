@@ -1,4 +1,15 @@
 import JSZip from 'jszip';
+import { createHash } from 'crypto';
+
+/**
+ * A copy of the studio draft is packed into the Word files LawScan exports, so uploading the
+ * file again restores the draft exactly. It is used only while word/document.xml still has the
+ * hash stored with it: once the file is edited and saved elsewhere, its formatting is read instead.
+ */
+export const DRAFT_SNAPSHOT_PART = 'lawscan/draft.json';
+const DRAFT_SNAPSHOT_RELATIONSHIP = 'https://lawscan.vn/relationships/draft';
+export const documentXmlHash = (documentXml: string) =>
+  createHash('sha256').update(documentXml).digest('hex');
 
 export const xml = (value: string) => Array.from(value).filter(character => character.charCodeAt(0) >= 32 || '\n\r\t'.includes(character)).join('').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
@@ -12,7 +23,7 @@ function table(rows: string[][], signature: boolean) {
   return `<w:tbl><w:tblPr><w:tblW w:w="9071" w:type="dxa"/><w:tblLayout w:type="fixed"/><w:tblBorders>${borders}</w:tblBorders><w:tblCellMar><w:top w:w="80" w:type="dxa"/><w:left w:w="80" w:type="dxa"/><w:bottom w:w="80" w:type="dxa"/><w:right w:w="80" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${columns.map(width => `<w:gridCol w:w="${width}"/>`).join('')}</w:tblGrid>${rows.map((row, index) => `<w:tr><w:trPr><w:cantSplit/>${!signature && index === 0 ? '<w:tblHeader/>' : ''}</w:trPr>${row.map((cell, column) => `<w:tc><w:tcPr><w:tcW w:w="${columns[column] ?? 1270}" w:type="dxa"/></w:tcPr>${paragraph(cell || ' ', { center: signature || index === 0, bold: index === 0, italic: signature && index === 1, small: !signature, keep: signature && index < rows.length - 1 })}</w:tc>`).join('')}</w:tr>`).join('')}</w:tbl>`;
 }
 
-export async function packageDocx(body: string, numbering = '') {
+export async function packageDocx(body: string, numbering = '', snapshot?: Record<string, unknown>) {
   const zip = new JSZip();
   zip.file('[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>');
   zip.file('_rels/.rels', '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>');
@@ -22,7 +33,15 @@ export async function packageDocx(body: string, numbering = '') {
     zip.file('word/_rels/document.xml.rels', '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdNum" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering" Target="numbering.xml"/></Relationships>');
     zip.file('word/numbering.xml', numbering);
   }
-  zip.file('word/document.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${body}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1701"/></w:sectPr></w:body></w:document>`);
+  const documentXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${body}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1701"/></w:sectPr></w:body></w:document>`;
+  zip.file('word/document.xml', documentXml);
+  if (snapshot) {
+    const types = await zip.file('[Content_Types].xml')!.async('string');
+    zip.file('[Content_Types].xml', types.replace('<Default Extension="xml"', '<Default Extension="json" ContentType="application/json"/><Default Extension="xml"'));
+    const relationships = await zip.file('_rels/.rels')!.async('string');
+    zip.file('_rels/.rels', relationships.replace('</Relationships>', `<Relationship Id="rIdLawScanDraft" Type="${DRAFT_SNAPSHOT_RELATIONSHIP}" Target="${DRAFT_SNAPSHOT_PART}"/></Relationships>`));
+    zip.file(DRAFT_SNAPSHOT_PART, JSON.stringify({ ...snapshot, documentHash: documentXmlHash(documentXml) }));
+  }
   return zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' });
 }
 

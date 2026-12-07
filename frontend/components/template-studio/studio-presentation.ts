@@ -4,7 +4,10 @@ import {
   readLineItems,
   totalLineItems,
 } from "@/lib/contract-drafts/draft-line-items";
-import { studioCharacterCount } from "@/lib/contract-drafts/studio-document";
+import {
+  studioCharacterCount,
+  studioInput,
+} from "@/lib/contract-drafts/studio-document";
 
 export type StudioPresentation = ReturnType<typeof getStudioPresentation>;
 export function getStudioPresentation(
@@ -21,7 +24,12 @@ export function getStudioPresentation(
   const editable = !readOnly && (!busy || busy === "save");
   const canExport =
     draft.status === "approved" && (owner || draft.createdBy === user.id);
+  // Fields placed in the text. An uploaded text only requires these; the others are written in its
+  // own words (the server applies the same rule when the draft is completed).
+  const placed = new Set(Object.keys(studioInput(values.document)));
+  const uploaded = Boolean(draft.uploaded);
   const missing = draft.template.fields.filter((field) => {
+    if (uploaded && !placed.has(field.key)) return false;
     const required =
       field.required ||
       (field.key === "endDate" &&
@@ -32,6 +40,21 @@ export function getStudioPresentation(
       ? !totalLineItems(readLineItems(value))
       : !value.trim();
   });
+  // How many template fields have a value. An uploaded text can be completed without them all.
+  const fieldTotal = draft.template.fields.filter((field) => field.kind !== "items");
+  const filledCount = fieldTotal.filter((field) => values.input[field.key]?.trim()).length;
+  // An uploaded text with fields still empty: the AI can fill them from the text.
+  const recognition = draft.recognition ?? { charged: false, remaining: 5 };
+  const canRecognize =
+    uploaded &&
+    editable &&
+    recognition.remaining > 0 &&
+    draft.template.fields.some(
+      (field) =>
+        field.kind !== "items" &&
+        !placed.has(field.key) &&
+        !values.input[field.key]?.trim(),
+    );
   const outline = values.document.content
     .filter((node) => node.type === "heading")
     .map((node) => ({
@@ -51,6 +74,15 @@ export function getStudioPresentation(
     canExport,
     canPublish: canFinalize && Boolean(user.orgId) && draft.templateCode !== 'rental',
     missing,
+    placed,
+    uploaded,
+    canRecognize,
+    // The first run that fills something uses one unit; later runs on the draft are free.
+    recognitionNote: recognition.charged
+      ? `Miễn phí · còn ${recognition.remaining} lần cho bản nháp này.`
+      : `1 lượt soạn cho lần đầu AI tìm thấy thông tin; các lần sau miễn phí (tối đa ${recognition.remaining} lần).`,
+    filledCount,
+    fieldCount: fieldTotal.length,
     outline,
     status,
     characterCount,

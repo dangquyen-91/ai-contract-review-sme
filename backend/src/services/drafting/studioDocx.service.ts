@@ -3,7 +3,12 @@ import { fieldDisplay, type StudioDocument, type StudioNode } from './studioDocu
 import type { ContractTemplate } from './templates';
 import { lineItemsTable } from './line-items';
 
-export async function createStudioDocx(document: StudioDocument, template: ContractTemplate) {
+/** The Word file of a studio draft; `snapshot` packs the draft in so an upload of the file restores it. */
+export async function createStudioDocx(
+  document: StudioDocument,
+  template: ContractTemplate,
+  snapshot?: Record<string, unknown>,
+) {
   const lists: string[] = [];
   function inline(node: StudioNode, size = 26): string {
     if (node.type === 'hardBreak') return '<w:r><w:br/></w:r>';
@@ -108,5 +113,5 @@ export async function createStudioDocx(document: StudioDocument, template: Contr
   const numbering = lists.length
     ? `<w:numbering xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">${definitions}${lists.join('')}</w:numbering>`
     : '';
-  return packageDocx(body, numbering);
+  return packageDocx(body, numbering, snapshot);
 }

@@ -35,6 +35,7 @@ import {
   pinDraftHandler,
   updateDraftHandler,
   generateDraftHandler,
+  recognizeFieldsHandler,
   copyToLatestTemplateHandler,
   openStudioHandler,
   authorizeDraftReferenceHandler,
@@ -84,6 +85,12 @@ router.post(
   aiLimiter,
   validate({ params: draftIdSchema, body: revisionSchema }),
   generateDraftHandler,
+);
+router.post(
+  '/:id/recognize-fields',
+  aiLimiter,
+  validate({ params: draftIdSchema, body: revisionSchema }),
+  recognizeFieldsHandler,
 );
 router.post(
   '/:id/copy-latest',

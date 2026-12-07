@@ -6,6 +6,7 @@ import { backendApiUrl } from "@/lib/api/backend";
 const draftIdPattern = /^[a-f\d]{24}$/i;
 const postActions = new Set([
   "generate",
+  "recognize-fields",
   "decision",
   "publish",
   "copy-latest",
@@ -85,7 +86,7 @@ export async function proxyContractDraft(request: NextRequest, path: string[]) {
         ...(request.method !== "GET" ? { body } : {}),
         cache: "no-store",
         signal: AbortSignal.timeout(
-          ["generate", "assistant"].includes(path[1]) || upload
+          ["generate", "assistant", "recognize-fields"].includes(path[1]) || upload
             ? 100_000
             : path[1] === "publish"
               ? 90_000
