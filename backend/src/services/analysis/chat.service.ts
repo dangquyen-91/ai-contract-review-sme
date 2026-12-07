@@ -67,9 +67,7 @@ async function buildContractContext(
     contractVersionId: version._id,
     reviewId,
     'verification.verdict': { $ne: 'rejected' },
-  }).populate<{
-    expectedClauseTypeId: { name: string } | null;
-  }>('expectedClauseTypeId');
+  });
 
   const clauseIndexById = new Map(clauses.map((c) => [c._id.toString(), c.index]));
 

@@ -8,6 +8,17 @@ export const LEGAL_SOURCE_CODE_PATTERN = /^[a-z0-9]+(?:_[a-z0-9]+)*$/;
 
 export const LEGAL_SOURCE_PUBLISHERS = ['official_gazette', 'national_database', 'issuing_authority', 'other'] as const;
 
+export const LEGAL_SOURCE_EVENT_ACTIONS = [
+  'created',
+  'part_appended',
+  'updated',
+  'status_changed',
+  'ingestion_resumed',
+  'reparsed',
+  'content_replaced',
+  'deleted',
+] as const;
+
 export const LEGAL_TEXT_KINDS = ['original', 'consolidated'] as const;
 
 export const LEGAL_PROVENANCES = ['official', 'declared', 'unverified'] as const;

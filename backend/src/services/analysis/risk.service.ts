@@ -3,12 +3,24 @@ import { AppError } from '../../errors/AppError';
 import { ClauseModel } from '../../models/clause.model';
 import { ContractModel } from '../../models/contract.model';
 import { RiskFindingModel } from '../../models/riskFinding.model';
-import { RiskCitationModel } from '../../models/riskCitation.model';
 import { LegalKnowledgeChunkModel } from '../../models/legalKnowledgeChunk.model';
 import { LegalSourceModel } from '../../models/legalSource.model';
 import { getCurrentVersion, resolveResultReview } from '../contract/contractVersion.service';
 import { LegalSourceReference, provenanceOf, sourceReferenceOf } from '../legal/legalSourceAvailability';
 import { compareByContractOrder } from '../playbook/playbook.service';
+import { clauseTypeView } from './clauseTypeTaxonomy.service';
+
+interface StoredCitation {
+  legalKnowledgeChunkId: Types.ObjectId;
+  relevanceScore: number;
+  citationLabel?: string | null;
+  sourceTitle?: string | null;
+  articleRef?: string | null;
+  chunkText?: string | null;
+  legalSourceId?: Types.ObjectId | null;
+  documentNumber?: string | null;
+  origin?: { publisher?: string | null; url?: string | null; retrievedAt?: Date | null } | null;
+}
 
 interface ChunkSnapshot {
   citationLabel: string;
@@ -53,8 +65,12 @@ export async function loadChunkSnapshots(chunkIds: string[]): Promise<Map<string
 async function attachCitations<T extends { _id: unknown; toObject: () => Record<string, unknown> }>(
   findings: T[],
 ) {
-  const findingIds = findings.map((f) => f._id);
-  const citations = await RiskCitationModel.find({ riskFindingId: { $in: findingIds } });
+  const citations = findings.flatMap((f) =>
+    ((f.toObject() as { citations?: StoredCitation[] }).citations ?? []).map((citation) => ({
+      ...citation,
+      riskFindingId: String(f._id),
+    })),
+  );
 
   const clauseIds = findings
     .map((f) => (f.toObject() as { clauseId?: Types.ObjectId | null }).clauseId)
@@ -70,8 +86,12 @@ async function attachCitations<T extends { _id: unknown; toObject: () => Record<
     ]),
   );
   const withClause = (f: T) => {
-    const obj = f.toObject() as { clauseId?: Types.ObjectId | null };
-    return { ...obj, clause: obj.clauseId ? (clauseById.get(obj.clauseId.toString()) ?? null) : null };
+    const obj = f.toObject() as { clauseId?: Types.ObjectId | null; expectedClauseType?: string | null };
+    return {
+      ...obj,
+      expectedClauseTypeId: clauseTypeView(obj.expectedClauseType),
+      clause: obj.clauseId ? (clauseById.get(obj.clauseId.toString()) ?? null) : null,
+    };
   };
 
   if (citations.length === 0) {
@@ -104,7 +124,7 @@ async function attachCitations<T extends { _id: unknown; toObject: () => Record<
       : live;
     if (!snapshot) continue;
 
-    const key = citation.riskFindingId.toString();
+    const key = citation.riskFindingId;
     const list = citationsByFindingId.get(key) ?? [];
     list.push({
       legalKnowledgeChunkId: chunkId,
@@ -155,7 +175,7 @@ export async function listRiskFindings(
 }
 
 export async function listReviewFindings(reviewId: string) {
-  const findings = await RiskFindingModel.find({ reviewId }).populate('expectedClauseTypeId');
+  const findings = await RiskFindingModel.find({ reviewId });
   return sortFindings(await attachCitations(findings));
 }
 
@@ -169,7 +189,7 @@ async function loadFindingOfCurrentVersion(orgId: string, contractId: string, fi
     _id: findingId,
     orgId,
     contractVersionId: version._id,
-  }).populate('expectedClauseTypeId');
+  });
   if (!finding) {
     throw AppError.notFound('Không tìm thấy vấn đề cần xem xét.');
   }

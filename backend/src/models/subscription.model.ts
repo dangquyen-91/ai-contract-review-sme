@@ -111,21 +111,6 @@ const topUpPackSchema = new Schema(
 topUpPackSchema.index({ code: 1 }, { unique: true });
 export const TopUpPackModel = model('TopUpPack', topUpPackSchema);
 
-// Ledger of credited top-ups; the unique payment reference makes settlement idempotent.
-const usageTopUpSchema = new Schema(
-  {
-    orgId: { type: Schema.Types.ObjectId, required: true, index: true },
-    periodId: { type: Schema.Types.ObjectId, ref: 'SubscriptionPeriod', required: true },
-    packCode: { type: String, enum: TOP_UP_PACK_CODES, required: true },
-    kind: { type: String, enum: USAGE_KINDS, required: true },
-    units: { type: Number, required: true, min: 1 },
-    amount: { type: Number, required: true, min: 1 },
-    paymentReference: { type: String, required: true, unique: true },
-  },
-  { timestamps: true },
-);
-export const UsageTopUpModel = model('UsageTopUp', usageTopUpSchema);
-
 const usageRunSchema = new Schema(
   {
     orgId: { type: Schema.Types.ObjectId, ref: 'Organization', required: true, index: true },
@@ -178,6 +163,5 @@ export async function initializeSubscriptionModels() {
     SubscriptionPeriodModel.init(),
     UsageRunModel.init(),
     TopUpPackModel.init(),
-    UsageTopUpModel.init(),
   ]);
 }

@@ -1,7 +1,8 @@
 import { AsyncLocalStorage } from 'async_hooks';
 import { createHash } from 'crypto';
 import { Types } from 'mongoose';
-import { LlmResponseModel } from '../../models/llmResponse.model';
+import { ContractVersionModel, MAX_STORED_LLM_RESPONSES } from '../../models/contractVersion.model';
+import { decryptField, encryptField } from '../../utils/fieldEncryption';
 
 interface StoreScope {
   versionId: Types.ObjectId;
@@ -25,29 +26,26 @@ export function storedResponseSlot(model: string, prompt: string, responseSchema
   return { versionId: current.versionId, key };
 }
 
-export async function readStoredResponse(slot: StoredResponseSlot): Promise<unknown> {
-  const stored = await LlmResponseModel.findOne(slot).select('response').lean();
-  return stored ? JSON.parse(stored.response) : undefined;
+export async function readStoredResponse({ versionId, key }: StoredResponseSlot): Promise<unknown> {
+  const version = await ContractVersionModel.findById(versionId)
+    .select({ llmResponses: { $elemMatch: { key } } })
+    .lean();
+  const stored = version?.llmResponses?.[0]?.response;
+  return stored ? JSON.parse(String(decryptField(stored))) : undefined;
 }
 
-const isDuplicateKey = (err: unknown) => (err as { code?: number })?.code === 11000;
-
-export async function keepResponse(slot: StoredResponseSlot, model: string, response: unknown, replace: boolean): Promise<unknown> {
-  const serialized = JSON.stringify(response);
+export async function keepResponse({ versionId, key }: StoredResponseSlot, response: unknown, replace: boolean): Promise<unknown> {
+  const encrypted = encryptField(JSON.stringify(response));
   if (replace) {
-    await LlmResponseModel.updateOne(slot, { $set: { model, response: serialized } }, { upsert: true });
+    await ContractVersionModel.updateOne(
+      { _id: versionId, 'llmResponses.key': key },
+      { $set: { 'llmResponses.$.response': encrypted } },
+    );
     return response;
   }
-  const stored = await LlmResponseModel.findOneAndUpdate(
-    slot,
-    { $setOnInsert: { model, response: serialized } },
-    { upsert: true, new: true },
-  )
-    .select('response')
-    .lean()
-    .catch(async (err) => {
-      if (!isDuplicateKey(err)) throw err;
-      return LlmResponseModel.findOne(slot).select('response').lean();
-    });
-  return stored ? JSON.parse(stored.response) : response;
+  await ContractVersionModel.updateOne(
+    { _id: versionId, 'llmResponses.key': { $ne: key } },
+    { $push: { llmResponses: { $each: [{ key, response: encrypted }], $slice: -MAX_STORED_LLM_RESPONSES } } },
+  );
+  return (await readStoredResponse({ versionId, key })) ?? response;
 }

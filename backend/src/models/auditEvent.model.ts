@@ -16,6 +16,9 @@ export const AUDIT_ACTIONS = [
   'legal_source.delete',
   'legal_source.reparse',
   'legal_source.replace',
+  'legal_source.part_append',
+  'legal_source.status_change',
+  'legal_source.ingestion_resume',
   'playbook.unit_create',
   'playbook.unit_update',
   'playbook.unit_delete',
@@ -71,6 +74,7 @@ const schema = new Schema(
     target: {
       type: { type: String, required: true },
       id: { type: String, default: null },
+      code: { type: String },
       label: { type: String, default: null },
     },
     orgId: { type: Schema.Types.ObjectId, default: null },
@@ -82,6 +86,7 @@ const schema = new Schema(
 schema.index({ createdAt: -1, _id: -1 });
 schema.index({ action: 1, createdAt: -1 });
 schema.index({ actorId: 1, createdAt: -1 });
+schema.index({ 'target.type': 1, 'target.id': 1, createdAt: -1 });
 
 export type AuditEvent = InferSchemaType<typeof schema>;
 export const AuditEventModel = model('AuditEvent', schema);

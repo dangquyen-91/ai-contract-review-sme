@@ -1,11 +1,7 @@
 import mongoose from 'mongoose';
 import { AppError } from '../../errors/AppError';
-import {
-  SubscriptionPeriodModel,
-  TopUpPackCode,
-  TopUpPackModel,
-  UsageTopUpModel,
-} from '../../models/subscription.model';
+import { PaymentModel } from '../../models/payment.model';
+import { SubscriptionPeriodModel, TopUpPackCode, TopUpPackModel } from '../../models/subscription.model';
 import { lockSubscriptionOrganization, resolveSubscription } from './subscription.service';
 
 export const DEFAULT_TOP_UP_PACKS = [
@@ -58,10 +54,9 @@ export async function quoteTopUp(orgId: string, packCode: TopUpPackCode, now = n
 }
 
 export interface TopUpSettlement {
+  paymentId: string;
   orgId: string;
   packCode: TopUpPackCode;
-  amount: number;
-  paymentReference: string;
   // Period the owner was topping up at checkout.
   periodId?: string;
 }
@@ -70,14 +65,14 @@ export interface TopUpSettlement {
 export async function activateTopUp(input: TopUpSettlement, now = new Date()) {
   return mongoose.connection.transaction(async (session) => {
     await lockSubscriptionOrganization(input.orgId, session);
-    const existing = await UsageTopUpModel.findOne({
-      paymentReference: input.paymentReference,
+    const payment = await PaymentModel.findOne({
+      _id: input.paymentId,
+      orgId: input.orgId,
+      purpose: 'top_up',
     }).session(session);
-    if (existing) {
-      if (existing.orgId.toString() !== input.orgId || existing.packCode !== input.packCode)
-        throw AppError.conflict('Mã tham chiếu thanh toán đã được dùng cho giao dịch khác.');
-      return existing;
-    }
+    if (!payment || payment.packCode !== input.packCode)
+      throw AppError.conflict('Không tìm thấy đơn mua thêm lượt tương ứng.');
+    if (payment.topUpCredit) return payment.topUpCredit;
     const pack = await TopUpPackModel.findOne({ code: input.packCode }).session(session).lean();
     if (!pack) throw AppError.conflict('Gói mua thêm lượt không còn tồn tại.');
     // Credit the paid period active now (e.g. a renewal that has just started);
@@ -98,20 +93,8 @@ export async function activateTopUp(input: TopUpSettlement, now = new Date()) {
       { $inc: { [`${pack.kind}Bonus`]: pack.units } },
       { session },
     );
-    const [credit] = await UsageTopUpModel.create(
-      [
-        {
-          orgId: input.orgId,
-          periodId: target._id,
-          packCode: pack.code,
-          kind: pack.kind,
-          units: pack.units,
-          amount: input.amount,
-          paymentReference: input.paymentReference,
-        },
-      ],
-      { session },
-    );
+    const credit = { periodId: target._id, units: pack.units, creditedAt: now };
+    await PaymentModel.updateOne({ _id: payment._id }, { $set: { topUpCredit: credit } }, { session });
     return credit;
   });
 }

@@ -1,5 +1,6 @@
 import { Schema, model, Types, InferSchemaType } from 'mongoose';
 import { decryptOnSerialize, encryptedString } from '../utils/fieldEncryption';
+import { CLAUSE_CATEGORIES } from './clauseTypeTaxonomy.model';
 
 const clauseSchema = new Schema(
   {
@@ -11,7 +12,7 @@ const clauseSchema = new Schema(
     text: { type: String, required: true, ...encryptedString },
     startOffset: { type: Number, required: true },
     endOffset: { type: Number, required: true },
-    clauseTypeId: { type: Types.ObjectId, ref: 'ClauseTypeTaxonomy', required: true, index: true },
+    clauseType: { type: String, enum: CLAUSE_CATEGORIES, required: true },
     summary: { type: String, required: true },
     summaryKind: { type: String, enum: ['ai_verified', 'excerpt'] },
   },
@@ -20,7 +21,7 @@ const clauseSchema = new Schema(
 
 clauseSchema.index({ contractVersionId: 1, index: 1 });
 clauseSchema.index({ reviewId: 1, index: 1 });
-clauseSchema.index({ orgId: 1, clauseTypeId: 1 });
+clauseSchema.index({ orgId: 1, clauseType: 1 });
 
 export type Clause = InferSchemaType<typeof clauseSchema>;
 export const ClauseModel = model('Clause', clauseSchema);

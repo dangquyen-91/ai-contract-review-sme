@@ -2,7 +2,6 @@ import { HydratedDocument } from 'mongoose';
 import { AppError } from '../../errors/AppError';
 import { ClauseCategory } from '../../models/clauseTypeTaxonomy.model';
 import { ContractProfile, ContractProfileModel } from '../../models/contractProfile.model';
-import { IndustryModel } from '../../models/industry.model';
 import { OrganizationModel } from '../../models/organization.model';
 import { LegalSourceModel } from '../../models/legalSource.model';
 import { getTaxonomyByCodes } from '../analysis/clauseTypeTaxonomy.service';
@@ -30,12 +29,6 @@ export async function seedDefaultContractProfiles(): Promise<void> {
   DEFAULT_PROFILES.forEach(assertProfileConsistency);
 
   await Promise.all(
-    DEFAULT_INDUSTRIES.map((industry) =>
-      IndustryModel.findOneAndUpdate({ code: industry.code }, { $set: industry }, { upsert: true }),
-    ),
-  );
-
-  await Promise.all(
     DEFAULT_PROFILES.map(({ legalSources, ...profile }) =>
       ContractProfileModel.findOneAndUpdate(
         { code: profile.code },
@@ -55,6 +48,10 @@ export async function seedDefaultContractProfiles(): Promise<void> {
 
 type ProfileDocument = HydratedDocument<ContractProfile>;
 
+function findIndustry(code: string) {
+  return DEFAULT_INDUSTRIES.find((industry) => industry.code === code);
+}
+
 export async function resolveContractProfile(code: string): Promise<ProfileDocument> {
   const profile = await ContractProfileModel.findOne({ $or: [{ code }, { aliases: code }] });
   if (!profile) {
@@ -71,7 +68,7 @@ export async function validateContractContext(
     const allowed = profile.parties.map((p) => p.code).join(', ');
     throw AppError.badRequest(`Bên của bạn phải là một trong: ${allowed}`);
   }
-  if (context.industry && !(await IndustryModel.exists({ code: context.industry }))) {
+  if (context.industry && !findIndustry(context.industry)) {
     throw AppError.badRequest('Ngành kinh doanh không hợp lệ. Vui lòng chọn lại.');
   }
 }
@@ -103,7 +100,7 @@ export async function buildReviewContext(contract: {
     (contract.orgId
       ? (await OrganizationModel.findById(contract.orgId.toString()).select('industry'))?.industry
       : undefined);
-  const industry = industryCode ? await IndustryModel.findOne({ code: industryCode }) : null;
+  const industry = industryCode ? findIndustry(industryCode) : undefined;
   // An organization may describe its industry in its own words instead of a catalog code.
   const industryName = industry?.name ?? (industryCode && !contract.industry ? industryCode : undefined);
 
@@ -136,9 +133,8 @@ export function describeReviewContext(context: ReviewContext): string {
 }
 
 export async function listContractProfiles() {
-  const [profiles, industries, playbook] = await Promise.all([
+  const [profiles, playbook] = await Promise.all([
     ContractProfileModel.find().sort({ segment: 1, code: 1 }),
-    IndustryModel.find().sort({ code: 1 }),
     getActivePlaybook(),
   ]);
   const expectedByProfile = new Map(
@@ -155,7 +151,7 @@ export async function listContractProfiles() {
       ];
     }),
   );
-  const taxonomy = await getTaxonomyByCodes([
+  const taxonomy = getTaxonomyByCodes([
     ...new Set([...expectedByProfile.values()].flatMap((items) => items.map((item) => item.code))),
   ]);
   const clauseName = (code: string) => ({
@@ -193,6 +189,8 @@ export async function listContractProfiles() {
       basis: item.basis,
     })),
     redactionPolicy: profile.redactionPolicy,
-    industries: industries.map((industry) => ({ code: industry.code, name: industry.name })),
+    industries: [...DEFAULT_INDUSTRIES]
+      .sort((a, b) => a.code.localeCompare(b.code))
+      .map(({ code, name }) => ({ code, name })),
   }));
 }

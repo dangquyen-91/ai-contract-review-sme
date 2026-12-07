@@ -1156,10 +1156,8 @@ components:
 
     ClauseTypeTaxonomy:
       type: object
-      description: A clause category in the shared taxonomy, seeded on server boot. Which categories a contract is classified into is decided by its contract profile; which ones it must contain is decided by its contract playbook.
+      description: A clause category in the shared taxonomy, defined in the server code (not stored in the database). Which categories a contract is classified into is decided by its contract profile; which ones it must contain is decided by its contract playbook.
       properties:
-        id:
-          type: string
         code:
           type: string
           enum:
@@ -1357,9 +1355,12 @@ components:
         endOffset:
           type: integer
           description: End position (exclusive) of this clause in the extracted text
+        clauseType:
+          type: string
+          description: Taxonomy code of this clause's category
         clauseTypeId:
           $ref: '#/components/schemas/ClauseTypeTaxonomy'
-          description: Populated taxonomy entry for this clause's category
+          description: Taxonomy entry for clauseType (code, name, description)
         summary:
           type: string
           description: Short plain-language Vietnamese explanation of the clause
@@ -1480,9 +1481,15 @@ components:
               description: Offset into the text from GET /contracts/{id}/text
             endOffset:
               type: integer
+        expectedClauseType:
+          type: string
+          nullable: true
+          description: Set when findingType is "missing_clause"; taxonomy code of the clause expected but absent
         expectedClauseTypeId:
-          $ref: '#/components/schemas/ClauseTypeTaxonomy'
-          description: Set when findingType is "missing_clause"; the populated taxonomy entry expected but absent
+          allOf:
+            - $ref: '#/components/schemas/ClauseTypeTaxonomy'
+          nullable: true
+          description: Taxonomy entry for expectedClauseType (code, name, description); null when not a missing clause
         findingType:
           type: string
           enum: [clause_risk, missing_clause, referral]
@@ -6756,7 +6763,7 @@ paths:
       tags: [LegalKB]
       summary: List who changed a legal source, when and what (newest first)
       description: |
-        Manager only. Every create, append, metadata or status change, ingestion resume, reparse, content replacement and delete is recorded with the user and their role. A metadata update that changes nothing is not recorded. Reparse and content replacement events are written in the same transaction as the change. The history of a deleted source can still be read with its id.
+        Manager only. Every create, append, metadata or status change, ingestion resume, reparse, content replacement and delete is recorded with the user and their role. A metadata update that changes nothing is not recorded. Reparse and content replacement events are written in the same transaction as the change. The history of a deleted source can still be read with its id. The events are stored in the audit log (actions legal_source.create, part_append, update, status_change, ingestion_resume, reparse, replace, delete), so the administrator's audit list shows the same records.
       parameters:
         - in: query
           name: page
