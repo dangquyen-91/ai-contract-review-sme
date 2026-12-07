@@ -50,26 +50,26 @@ export function VerificationActionComparison({
   const changes = verificationSnapshotChanges(action.before, action.after);
   if (!action.before && !action.after)
     return (
-      <p className="mb-0 mt-3 text-xs leading-5 text-[#8792a2]">
+      <p className="mb-0 mt-3 text-xs leading-5 text-muted-foreground">
         Chưa có nội dung được lưu để đối chiếu cho thao tác này.
       </p>
     );
   if (!changes.length)
     return (
-      <p className="mb-0 mt-3 text-xs leading-5 text-[#8792a2]">
+      <p className="mb-0 mt-3 text-xs leading-5 text-muted-foreground">
         Nội dung vấn đề không thay đổi trong thao tác này.
       </p>
     );
   return (
-    <details className="group/comparison mt-4 rounded-lg border border-[#e5eaf1] bg-[#fafbfd] p-3">
-      <summary className="flex cursor-pointer list-none items-center justify-between gap-2 rounded-sm text-xs font-semibold leading-5 text-[#315eac] focus-visible:outline-2 focus-visible:outline-[#315eac] [&::-webkit-details-marker]:hidden">
+    <details className="group/comparison mt-4 rounded-lg border border-border bg-muted p-3">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-2 rounded-sm text-xs font-semibold leading-5 text-primary focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
         <span>
           {action.action === "add"
             ? "Xem nội dung bổ sung"
             : action.action === "remove"
               ? "Xem nội dung đã xóa"
               : "Xem thay đổi trước / sau"}{" "}
-          <span className="font-normal text-[#8792a2]">
+          <span className="font-normal text-muted-foreground">
             ({changes.length} mục)
           </span>
         </span>
@@ -79,12 +79,12 @@ export function VerificationActionComparison({
         />
       </summary>
       {action.action === "add" && (
-        <p className="mb-0 mt-3 text-xs leading-5 text-[#7a8698]">
+        <p className="mb-0 mt-3 text-xs leading-5 text-muted-foreground">
           Vấn đề mới do chuyên gia bổ sung.
         </p>
       )}
       {action.action === "remove" && (
-        <p className="mb-0 mt-3 text-xs leading-5 text-[#7a8698]">
+        <p className="mb-0 mt-3 text-xs leading-5 text-muted-foreground">
           Vấn đề bổ sung đã bị xóa. Nội dung trước thao tác được giữ lại để đối
           chiếu.
         </p>
@@ -92,22 +92,22 @@ export function VerificationActionComparison({
       <div className="mt-3 space-y-4">
         {changes.map(({ key, label }) => (
           <section key={key}>
-            <h4 className="m-0 text-xs font-semibold text-[#526782]">
+            <h4 className="m-0 text-xs font-semibold text-muted-foreground">
               {label}
             </h4>
             <div
               className={`mt-2 grid gap-2 text-sm leading-6 ${action.action !== "add" && action.action !== "remove" ? "md:grid-cols-2" : ""}`}
             >
               {action.action !== "add" && (
-                <div className="min-w-0 rounded-lg border border-[#e5eaf1] bg-white p-3">
-                  <p className="m-0 text-[11px] font-semibold text-[#8792a2]">
+                <div className="min-w-0 rounded-lg border border-border bg-card p-3">
+                  <p className="m-0 text-[11px] font-semibold text-muted-foreground">
                     Trước
                   </p>
                   <SnapshotValue field={key} snapshot={action.before} />
                 </div>
               )}
               {action.action !== "remove" && (
-                <div className="min-w-0 rounded-lg border border-[#dce7f7] bg-[#f2f6fd] p-3 text-[#345681]">
+                <div className="min-w-0 rounded-lg border border-primary/15 bg-accent p-3 text-foreground">
                   <p className="m-0 text-[11px] font-semibold">Sau</p>
                   <SnapshotValue field={key} snapshot={action.after} />
                 </div>

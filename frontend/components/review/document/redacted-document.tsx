@@ -46,7 +46,7 @@ export function RedactedDocument({ data, isPending, isError, isFetching, onRetry
         {unchanged && <p className="mb-0 mt-1">Chưa có thông tin được thay thế theo cấu hình hiện tại. Điều này không khẳng định hợp đồng không có dữ liệu nhạy cảm.</p>}
       </div>
     </div>
-    <div className="whitespace-pre-wrap text-[#263750] [font-family:Georgia,'Times_New_Roman',serif] text-ui-document leading-[1.85] [overflow-wrap:anywhere]">
+    <div className="whitespace-pre-wrap text-[#263750] font-[family-name:var(--font-lora)] text-ui-document leading-[1.85] [overflow-wrap:anywhere]">
       {documentParts(data)}
     </div>
   </>;

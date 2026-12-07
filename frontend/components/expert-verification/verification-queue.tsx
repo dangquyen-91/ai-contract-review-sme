@@ -1,12 +1,13 @@
 "use client";
 
-import { ListFilter, RefreshCw, ShieldCheck } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useVerificationQueueList } from "@/hooks/expert-verification/use-verification-queue-list";
 import { useRestoreVerificationList } from "@/hooks/expert-verification/use-verification-list-navigation";
 import { VerificationQueueFilters } from "./verification-queue-filters";
 import { VerificationQueueTable } from "./verification-queue-table";
 import { VerificationQueueStatus } from "./verification-queue-status";
+import { VerificationQueueMetrics } from "./verification-queue-metrics";
 import { VerificationListPagination } from "./verification-list-pagination";
 import {
   VerificationDataError,
@@ -25,17 +26,16 @@ export function VerificationQueue({
   const { query, rows, filter } = controller;
   useRestoreVerificationList(Boolean(query.data && !query.isFetching));
   return (
-    <section className="space-y-5 text-[#28364c]">
-      <header className="flex flex-wrap items-start justify-between gap-4 pb-1">
-        <div>
-          <p className="m-0 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] text-[#315eac]">
-            <ShieldCheck className="size-4" aria-hidden="true" />
+    <section className="space-y-5 text-foreground">
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div className="min-w-0 max-w-2xl">
+          <p className="m-0 text-ui-caption font-bold uppercase tracking-[0.08em] text-primary">
             Không gian chuyên gia
           </p>
-          <h1 className="mb-0 mt-3 text-3xl font-bold tracking-[-0.035em] sm:text-4xl">
+          <h1 className="mb-0 mt-2 text-[clamp(24px,2.2vw,28px)] font-semibold leading-tight tracking-tight">
             Yêu cầu xác minh
           </h1>
-          <p className="mb-0 mt-3 max-w-2xl text-sm leading-6 text-[#6b778a]">
+          <p className="mb-0 mt-1.5 text-ui leading-6 text-muted-foreground">
             Tiếp nhận hợp đồng, đối chiếu kết quả AI và theo dõi công việc xác
             minh của bạn.
           </p>
@@ -43,7 +43,6 @@ export function VerificationQueue({
         <Button
           variant="outline"
           size="sm"
-          className="h-10 border-[#dce3ed] text-[#315eac]"
           disabled={query.isFetching}
           onClick={() => {
             void query.refetch();
@@ -58,31 +57,35 @@ export function VerificationQueue({
           Làm mới
         </Button>
       </header>
-      <VerificationQueueStatus
-        value={controller.status}
-        onChange={(value) => {
-          void controller.setStatus(value);
-        }}
-      />
-      <div className="overflow-hidden rounded-2xl border border-[#e1e5ec] bg-white shadow-[0_8px_30px_-24px_#34496740]">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e9edf3] px-5 py-4 sm:px-6">
-          <div className="flex items-center gap-3">
-            <ListFilter className="size-5 text-[#65738a]" aria-hidden="true" />
-            <h2 className="m-0 text-base font-semibold">Danh sách yêu cầu</h2>
-            {query.data && (
-              <span className="rounded-md bg-[#eef2f8] px-2 py-0.5 text-xs font-semibold tabular-nums text-[#526782]">
-                {controller.total}
-                <span className="sr-only"> yêu cầu phù hợp</span>
-              </span>
-            )}
+      <VerificationQueueMetrics />
+      <div className="overflow-hidden rounded-xl border border-border bg-card">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4 sm:px-6">
+          <div className="flex min-w-0 flex-wrap items-center gap-3">
+            <h2 className="m-0 flex items-center gap-2 text-ui-section font-semibold">
+              Danh sách yêu cầu
+              {query.data && (
+                <span className="rounded-md border border-primary/15 bg-accent px-2 py-0.5 text-ui-caption font-semibold tabular-nums text-primary">
+                  {controller.total}
+                  <span className="sr-only"> yêu cầu phù hợp</span>
+                </span>
+              )}
+            </h2>
           </div>
-          <p className="m-0 flex items-center gap-2 text-xs text-[#6b778a]">
+          <p className="m-0 flex items-center gap-2 text-ui-caption text-muted-foreground">
             <span
-              className={`size-1.5 rounded-full ${query.isError ? "bg-amber-500" : "bg-[#729781]"}`}
+              className={`size-1.5 rounded-full ${query.isError ? "bg-amber-500" : "bg-emerald-600"}`}
               aria-hidden="true"
             />
             {query.isError ? "Chưa thể cập nhật" : "Tự cập nhật mỗi 15 giây"}
           </p>
+        </div>
+        <div className="border-b border-border px-5 py-3 sm:px-6">
+          <VerificationQueueStatus
+            value={controller.status}
+            onChange={(value) => {
+              void controller.setStatus(value);
+            }}
+          />
         </div>
         <VerificationQueueFilters
           key={filter.queueSearch}
@@ -102,7 +105,7 @@ export function VerificationQueue({
           {query.isPending ? (
             <VerificationListSkeleton />
           ) : rows.length ? (
-            <VerificationQueueTable items={rows} />
+            <VerificationQueueTable items={rows} now={query.dataUpdatedAt} />
           ) : (
             !query.isError && (
               <VerificationEmptyState
@@ -112,7 +115,7 @@ export function VerificationQueue({
             )
           )}
         </div>
-        <footer className="border-t border-[#e9edf3] bg-[#fafbfd]">
+        <footer className="border-t border-border bg-muted/50">
           {query.data && (
             <VerificationListPagination
               total={controller.total}
@@ -125,8 +128,8 @@ export function VerificationQueue({
               onPage={controller.setPage}
             />
           )}
-          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 border-t border-[#e9edf3] px-5 py-3 sm:px-6">
-            <p className="m-0 text-xs leading-5 text-[#7a8698]">
+          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 border-t border-border px-5 py-3 sm:px-6">
+            <p className="m-0 text-ui-caption leading-5 text-muted-foreground">
               {query.data && `${query.data.length} yêu cầu đã tải · `}
               Tối đa 100 yêu cầu mỗi nhóm.
             </p>

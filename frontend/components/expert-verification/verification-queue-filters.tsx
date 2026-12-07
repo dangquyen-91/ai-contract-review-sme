@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Search, SlidersHorizontal, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
 import { contractTypeLabels } from "@/config/contract-display";
 import type { VerificationQueueList } from "@/hooks/expert-verification/use-verification-queue-list";
 
@@ -16,7 +17,7 @@ export function VerificationQueueFilters({
   const [search, setSearch] = useState(filter.queueSearch);
   const hasFilters = Boolean(search || filter.queueSearch || filter.queueType || filter.queueSort !== "oldest");
   return (
-    <div className="space-y-3 border-b border-[#e9edf3] px-5 py-4 sm:px-6">
+    <div className="space-y-3 border-b border-border px-5 py-4 sm:px-6">
       <form
         role="search"
         aria-label="Tìm và lọc yêu cầu xác minh"
@@ -26,28 +27,28 @@ export function VerificationQueueFilters({
           void setFilter({ queueSearch: search.trim() });
         }}
       >
-        <label className="min-w-0 space-y-2 text-xs font-medium text-[#65738a]">
+        <label className="min-w-0 space-y-2 text-ui-caption font-medium text-muted-foreground">
           <span>Tìm hợp đồng</span>
           <span className="relative block">
-            <Search className="pointer-events-none absolute left-3 top-1/2 z-10 size-4 -translate-y-1/2 text-[#8a97aa]" aria-hidden="true" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 z-10 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
             <Input
               value={search}
               maxLength={100}
               placeholder="Nhập tên hợp đồng…"
-              className="h-11 border-[#dce3ed] bg-white pl-10 text-sm text-[#28364c] focus-visible:border-[#8caad6] focus-visible:ring-[#315eac]/15"
+              className="h-11 border-input bg-card pl-10 text-sm text-foreground focus-visible:border-ring focus-visible:ring-ring/30"
               onChange={(event) => setSearch(event.target.value)}
             />
           </span>
         </label>
-        <label className="min-w-0 space-y-2 text-xs font-medium text-[#65738a]">
+        <label className="min-w-0 space-y-2 text-ui-caption font-medium text-muted-foreground">
           <span>Loại hợp đồng</span>
-          <select
+          <NativeSelect
             aria-label="Loại hợp đồng trong hàng đợi"
             value={filter.queueType}
             onChange={(event) => {
               void setFilter({ queueType: event.target.value });
             }}
-            className="h-11 w-full rounded-lg border border-[#dce3ed] bg-white px-3 text-sm text-[#28364c] [color-scheme:light] focus-visible:outline-2 focus-visible:outline-[#315eac]"
+            className="w-full text-foreground [color-scheme:light]"
           >
             <option value="">Tất cả loại</option>
             {Object.entries(contractTypeLabels).map(([value, label]) => (
@@ -55,11 +56,11 @@ export function VerificationQueueFilters({
                 {label}
               </option>
             ))}
-          </select>
+          </NativeSelect>
         </label>
-        <label className="min-w-0 space-y-2 text-xs font-medium text-[#65738a]">
+        <label className="min-w-0 space-y-2 text-ui-caption font-medium text-muted-foreground">
           <span>Thứ tự gửi</span>
-          <select
+          <NativeSelect
             aria-label="Thứ tự gửi"
             value={filter.queueSort}
             onChange={(event) => {
@@ -67,19 +68,19 @@ export function VerificationQueueFilters({
                 queueSort: event.target.value as "oldest" | "newest",
               });
             }}
-            className="h-11 w-full rounded-lg border border-[#dce3ed] bg-white px-3 text-sm text-[#28364c] [color-scheme:light] focus-visible:outline-2 focus-visible:outline-[#315eac]"
+            className="w-full text-foreground [color-scheme:light]"
           >
             <option value="oldest">Cũ nhất trước</option>
             <option value="newest">Mới nhất trước</option>
-          </select>
+          </NativeSelect>
         </label>
-        <Button type="submit" size="sm" className="h-11 bg-[#315eac] text-white hover:bg-[#244d8b]">
+        <Button type="submit" className="h-11">
           <Search className="size-4" aria-hidden="true" />
           Tìm kiếm
         </Button>
       </form>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="m-0 flex items-start gap-2 text-xs leading-5 text-[#7a8698]">
+        <p className="m-0 flex items-start gap-2 text-ui-caption leading-5 text-muted-foreground">
           <SlidersHorizontal className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
           Tìm kiếm và bộ lọc áp dụng trên danh sách đã tải của nhóm đang chọn.
         </p>
@@ -88,7 +89,7 @@ export function VerificationQueueFilters({
             type="button"
             size="sm"
             variant="ghost"
-            className="h-7 px-1 text-xs text-[#315eac]"
+            className="h-7 px-1 text-ui-caption"
             onClick={() => {
               setSearch("");
               reset();

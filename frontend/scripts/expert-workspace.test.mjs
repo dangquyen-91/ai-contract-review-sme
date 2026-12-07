@@ -53,6 +53,30 @@ test('completion totals distinguish verdicts and exclude rejected items from ret
   assert.equal(summaryHelpers.nextPendingFinding([]), undefined);
 });
 
+test('keyboard navigation moves within the visible list and ignores typing or modifiers', () => {
+  const rows = [{ _id: '1' }, { _id: '2' }, { _id: '3' }];
+  const { adjacentFinding: adjacent, verificationShortcut: shortcut } = summaryHelpers;
+  assert.equal(adjacent(rows, null, 1)._id, '1');
+  assert.equal(adjacent(rows, null, -1)._id, '3');
+  assert.equal(adjacent(rows, '1', 1)._id, '2');
+  assert.equal(adjacent(rows, '3', 1)._id, '3');
+  assert.equal(adjacent(rows, '1', -1)._id, '1');
+  assert.equal(adjacent(rows, 'hidden', 1)._id, '1');
+  assert.equal(adjacent([], '1', 1), undefined);
+  assert.equal(shortcut({ key: 'j' }, { tagName: 'BUTTON' }), 'next');
+  assert.equal(shortcut({ key: 'K' }), 'previous');
+  assert.equal(shortcut({ key: 'a' }), 'confirm');
+  assert.equal(shortcut({ key: 'e' }), 'adjust');
+  assert.equal(shortcut({ key: 'r' }), 'reject');
+  assert.equal(shortcut({ key: 'x' }), null);
+  assert.equal(shortcut({ key: 'a', ctrlKey: true }), null);
+  assert.equal(shortcut({ key: 'r', metaKey: true }), null);
+  assert.equal(shortcut({ key: 'j', repeat: true }), null);
+  assert.equal(shortcut({ key: 'a' }, { tagName: 'TEXTAREA' }), null);
+  assert.equal(shortcut({ key: 'a' }, { tagName: 'INPUT' }), null);
+  assert.equal(shortcut({ key: 'a' }, { tagName: 'DIV', isContentEditable: true }), null);
+});
+
 test('expert return navigation keeps the query and rejects foreign or stale destinations', () => {
   const values = new Map();
   const storage = { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value) };

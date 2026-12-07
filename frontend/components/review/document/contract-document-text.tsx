@@ -69,5 +69,5 @@ export function ContractDocumentText({ clauses, text, activeClause, activeSource
     contractParts.push(<span key={`gap-${finalEnd}`} className="whitespace-pre-wrap">{text.slice(finalEnd)}</span>);
   }
 
-  return <div className="text-[#263750] [font-family:Georgia,'Times_New_Roman',serif] text-ui-document leading-[1.85] [overflow-wrap:anywhere] whitespace-pre-wrap">{contractParts}</div>;
+  return <div className="text-[#263750] font-[family-name:var(--font-lora)] text-ui-document leading-[1.85] [overflow-wrap:anywhere] whitespace-pre-wrap">{contractParts}</div>;
 }
