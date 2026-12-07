@@ -70,7 +70,7 @@ async function readSourceText(runId: string, file: StoredFile, mimeType: string)
 
 async function segment(runId: string, text: string, context: ReviewContext, redactor: Redactor, signal: AbortSignal) {
   await setStage(runId, 'segmenting');
-  const categories = await getTaxonomyByCodes(context.clauseCategories);
+  const categories = getTaxonomyByCodes(context.clauseCategories);
   const clauses = await segmentContractClauses(text, {
     contractLabel: context.contractLabel,
     categories: categories.map(({ code, name, description }) => ({ code, name, description })),

@@ -1,6 +1,7 @@
 import { Schema, model, Types, InferSchemaType } from 'mongoose';
 import { decryptOnSerialize, encryptedString } from '../utils/fieldEncryption';
 import { legalSourceOriginSchema } from './legalSource.model';
+import { CLAUSE_CATEGORIES } from './clauseTypeTaxonomy.model';
 
 export const RISK_FINDING_TYPES = ['clause_risk', 'missing_clause', 'referral'] as const;
 
@@ -98,7 +99,7 @@ const riskFindingSchema = new Schema(
     reviewId: { type: Types.ObjectId, ref: 'Review', required: true, index: true },
     orgId: { type: Types.ObjectId, ref: 'Organization', required: true, index: true },
     clauseId: { type: Types.ObjectId, ref: 'Clause', default: null },
-    expectedClauseTypeId: { type: Types.ObjectId, ref: 'ClauseTypeTaxonomy', default: null },
+    expectedClauseType: { type: String, enum: CLAUSE_CATEGORIES, default: null },
     findingType: { type: String, enum: RISK_FINDING_TYPES, required: true },
     checkCode: { type: String },
     checkGroup: { type: String, enum: FINDING_GROUPS, required: true },

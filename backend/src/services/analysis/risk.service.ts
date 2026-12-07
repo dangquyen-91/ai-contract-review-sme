@@ -8,6 +8,7 @@ import { LegalSourceModel } from '../../models/legalSource.model';
 import { getCurrentVersion, resolveResultReview } from '../contract/contractVersion.service';
 import { LegalSourceReference, provenanceOf, sourceReferenceOf } from '../legal/legalSourceAvailability';
 import { compareByContractOrder } from '../playbook/playbook.service';
+import { clauseTypeView } from './clauseTypeTaxonomy.service';
 
 interface StoredCitation {
   legalKnowledgeChunkId: Types.ObjectId;
@@ -85,8 +86,12 @@ async function attachCitations<T extends { _id: unknown; toObject: () => Record<
     ]),
   );
   const withClause = (f: T) => {
-    const obj = f.toObject() as { clauseId?: Types.ObjectId | null };
-    return { ...obj, clause: obj.clauseId ? (clauseById.get(obj.clauseId.toString()) ?? null) : null };
+    const obj = f.toObject() as { clauseId?: Types.ObjectId | null; expectedClauseType?: string | null };
+    return {
+      ...obj,
+      expectedClauseTypeId: clauseTypeView(obj.expectedClauseType),
+      clause: obj.clauseId ? (clauseById.get(obj.clauseId.toString()) ?? null) : null,
+    };
   };
 
   if (citations.length === 0) {
@@ -170,7 +175,7 @@ export async function listRiskFindings(
 }
 
 export async function listReviewFindings(reviewId: string) {
-  const findings = await RiskFindingModel.find({ reviewId }).populate('expectedClauseTypeId');
+  const findings = await RiskFindingModel.find({ reviewId });
   return sortFindings(await attachCitations(findings));
 }
 
@@ -184,7 +189,7 @@ async function loadFindingOfCurrentVersion(orgId: string, contractId: string, fi
     _id: findingId,
     orgId,
     contractVersionId: version._id,
-  }).populate('expectedClauseTypeId');
+  });
   if (!finding) {
     throw AppError.notFound('Không tìm thấy vấn đề cần xem xét.');
   }

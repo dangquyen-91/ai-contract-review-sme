@@ -1,5 +1,3 @@
-import { Schema, model, InferSchemaType } from 'mongoose';
-
 export const CLAUSE_CATEGORIES = [
   'subject_scope',
   'payment',
@@ -34,15 +32,3 @@ export const CLAUSE_CATEGORIES = [
 ] as const;
 
 export type ClauseCategory = (typeof CLAUSE_CATEGORIES)[number];
-
-const clauseTypeTaxonomySchema = new Schema(
-  {
-    code: { type: String, enum: CLAUSE_CATEGORIES, required: true, unique: true },
-    name: { type: String, required: true },
-    description: { type: String, required: true },
-  },
-  { timestamps: true },
-);
-
-export type ClauseTypeTaxonomy = InferSchemaType<typeof clauseTypeTaxonomySchema>;
-export const ClauseTypeTaxonomyModel = model('ClauseTypeTaxonomy', clauseTypeTaxonomySchema);

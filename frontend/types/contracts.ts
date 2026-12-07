@@ -207,7 +207,7 @@ export type RiskFinding = {
   _id?: string;
   id?: string;
   clauseId?: string | null;
-  expectedClauseTypeId?: { _id: string; code: string; name: string; description: string } | null;
+  expectedClauseTypeId?: { code: string; name: string; description: string } | null;
   findingType?: "clause_risk" | "missing_clause" | "referral";
   checkCode?: string;
   checkGroup: FindingGroup;

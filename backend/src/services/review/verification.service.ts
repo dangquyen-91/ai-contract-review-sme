@@ -16,6 +16,7 @@ import { normalizeUploadFileName } from '../../utils/uploadFileName';
 import { AddFindingInput, DecideFindingInput } from '../../validations/verification.validation';
 import { createRedactor } from '../ai/redaction.service';
 import { listReviewFindings } from '../analysis/risk.service';
+import { clauseTypeView } from '../analysis/clauseTypeTaxonomy.service';
 import { getCurrentVersion } from '../contract/contractVersion.service';
 import { downloadContractFile, storedFileOf } from '../contract/storage.service';
 import { redactionPolicyFor } from '../contract/redactionPolicy.service';
@@ -420,9 +421,7 @@ export async function getExpertWorkspace(expertId: string, reviewId: string, att
   const versionId = review.versionId.toString();
   const [version, clauses, findings, actions, policy] = await Promise.all([
     ContractVersionModel.findById(versionId).select('+extractedText mimeType'),
-    ClauseModel.find({ contractVersionId: versionId, reviewId: session.reviewId })
-      .sort({ index: 1 })
-      .populate('clauseTypeId'),
+    ClauseModel.find({ contractVersionId: versionId, reviewId: session.reviewId }).sort({ index: 1 }),
     listReviewFindings(session.reviewId.toString()),
     listActions(session._id),
     redactionPolicyFor(contract.type),
@@ -444,7 +443,7 @@ export async function getExpertWorkspace(expertId: string, reviewId: string, att
     },
     document: { text: document.text, redactionSpans: document.spans, mimeType: version.mimeType },
     clauses: clauses.map((clause) => {
-      const item: Record<string, unknown> = clause.toObject();
+      const item: Record<string, unknown> = { ...clause.toObject(), clauseTypeId: clauseTypeView(clause.clauseType) };
       delete item.startOffset;
       delete item.endOffset;
       return maskTextFields(item, mask);
