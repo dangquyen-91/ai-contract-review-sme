@@ -6,13 +6,11 @@ import { backendApiUrl } from "@/lib/api/backend";
 type Context = { params: Promise<{ path?: string[] }> };
 
 // GET / lists the catalog; POST /plans adds a plan; PATCH /plans/:code and /top-up-packs/:code
-// edit one item; PATCH /plans/:code/status takes a plan off sale or puts it back; PATCH /trial
-// edits the length and limits of the business trial.
+// edit one item; PATCH /plans/:code/status takes a plan off sale or puts it back.
 const CODE = /^[a-z][a-z0-9_]{0,39}$/;
 function allowed(method: string, path: string[]) {
   if (path.length === 0) return method === "GET";
   if (method === "POST") return path.length === 1 && path[0] === "plans";
-  if (method === "PATCH" && path.length === 1) return path[0] === "trial";
   if (method !== "PATCH" || !CODE.test(path[1] ?? "")) return false;
   if (path.length === 2) return ["plans", "top-up-packs"].includes(path[0]);
   return path.length === 3 && path[0] === "plans" && path[2] === "status";

@@ -10,7 +10,6 @@ import {
   PlanModel,
   PlanCode,
   SubscriptionPeriodModel,
-  TrialPlanModel,
   UsageRunModel,
 } from '../../models/subscription.model';
 import { readUsageCounter, unusedBonus } from './usagePolicy';
@@ -76,8 +75,7 @@ const FREE_BUSINESS_MEMBER_LIMIT = 3;
 
 // A new organization can try AI features before paying: 7 days or until these
 // units are used, once per owner account (re-creating an organization does not
-// grant another trial). These are the seeded defaults; Managers change the stored
-// trial plan (TrialPlanModel) in the plan catalog.
+// grant another trial).
 export const BUSINESS_TRIAL_DAYS = 7;
 export const BUSINESS_TRIAL_PLAN = {
   code: 'business_trial',
@@ -101,41 +99,19 @@ export async function grantBusinessTrial(
 ) {
   const key = `trial:${ownerId}`;
   if (await SubscriptionPeriodModel.exists({ key }).session(session)) return false;
-  const { plan, durationDays } = await currentBusinessTrial(session);
   await SubscriptionPeriodModel.create(
     [
       {
         orgId,
         key,
-        plan,
+        plan: BUSINESS_TRIAL_PLAN,
         startsAt: now,
-        endsAt: new Date(now.getTime() + durationDays * 24 * 60 * 60 * 1000),
+        endsAt: new Date(now.getTime() + BUSINESS_TRIAL_DAYS * 24 * 60 * 60 * 1000),
       },
     ],
     { session },
   );
   return true;
-}
-
-/** The trial a new organization gets now: the Manager's settings, or the defaults before seeding. */
-async function currentBusinessTrial(session: ClientSession) {
-  const stored = await TrialPlanModel.findOne({ code: BUSINESS_TRIAL_PLAN.code }).session(session).lean();
-  if (!stored) return { plan: BUSINESS_TRIAL_PLAN, durationDays: BUSINESS_TRIAL_DAYS };
-  return {
-    plan: {
-      code: BUSINESS_TRIAL_PLAN.code,
-      name: stored.name,
-      audience: BUSINESS_TRIAL_PLAN.audience,
-      price: 0,
-      currency: BUSINESS_TRIAL_PLAN.currency,
-      analysisLimit: stored.analysisLimit,
-      draftingLimit: stored.draftingLimit ?? 0,
-      chatLimit: stored.chatLimit,
-      memberLimit: stored.memberLimit,
-      expertSupport: stored.expertSupport ?? BUSINESS_TRIAL_PLAN.expertSupport,
-    },
-    durationDays: stored.durationDays,
-  };
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -202,11 +178,6 @@ export async function seedPlans() {
       { $set: { 'plan.draftingLimit': plan.draftingLimit } },
     );
   }
-  await TrialPlanModel.updateOne(
-    { code: BUSINESS_TRIAL_PLAN.code },
-    { $setOnInsert: { ...BUSINESS_TRIAL_PLAN, durationDays: BUSINESS_TRIAL_DAYS } },
-    { upsert: true },
-  );
   await migratePersonalDraftingBenefits();
   await migrateExpertSupport();
 }

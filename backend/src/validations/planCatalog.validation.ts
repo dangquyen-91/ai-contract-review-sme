@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { PLAN_CODE_PATTERN, TOP_UP_PACK_CODES, TRIAL_MAX_DAYS } from '../models/subscription.model';
+import { PLAN_CODE_PATTERN, TOP_UP_PACK_CODES } from '../models/subscription.model';
 import { BUSINESS_TRIAL_CODE } from '../services/billing/planCatalog.service';
 
 const MAX_PRICE = 100_000_000;
@@ -31,19 +31,6 @@ export const updatePlanBody = z
     chatLimit: count(0).optional(),
     memberLimit: count(1, 1000).optional(),
     expertSupport: z.boolean().optional(),
-  })
-  .strict()
-  .refine(atLeastOneChange, CHANGE_REQUIRED);
-
-// The business trial is never sold: only its length, units and seats change.
-export const updateTrialBody = z
-  .object({
-    updatedAt,
-    durationDays: count(1, TRIAL_MAX_DAYS).optional(),
-    analysisLimit: count(0).optional(),
-    draftingLimit: count(0).optional(),
-    chatLimit: count(0).optional(),
-    memberLimit: count(1, 1000).optional(),
   })
   .strict()
   .refine(atLeastOneChange, CHANGE_REQUIRED);
