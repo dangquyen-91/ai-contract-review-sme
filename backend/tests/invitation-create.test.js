@@ -65,14 +65,19 @@ test('UTCID04: the last free seat can be invited', async () => {
   expect((await invite(company, owner, { email: newEmail(), role: 'staff' })).status).toBe(201);
 });
 
-test('UTCID05: a full organization is rejected; a pending invitation already reserves a seat', async () => {
+test('UTCID05: a full organization is rejected; pending invitations do not hold a seat', async () => {
   const { company, owner } = await ownerWithCompany();
+  // The Free plan has 3 seats: the Owner and one Staff leave one free seat, so more invitations are allowed.
   await account('staff', company._id);
   await seedInvitation(company, owner);
+  expect((await invite(company, owner, { email: newEmail(), role: 'staff' })).status).toBe(201);
+  sendInvitationEmail.mockClear();
+  // With the Owner and two Staff every seat is taken.
+  await account('staff', company._id);
   const response = await invite(company, owner, { email: newEmail(), role: 'staff' });
   expect(response.status).toBe(403);
   expect(errorOf(response)).toBe(LIMIT);
-  await expectNothingSent(company, 1);
+  await expectNothingSent(company, 2);
 });
 
 test('UTCID06: an invalid email is rejected', async () => {

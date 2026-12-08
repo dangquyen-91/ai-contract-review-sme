@@ -268,7 +268,7 @@ test('removal frees one paid seat while retaining the account, organization data
   expect((await getSubscription(owner.id, org.id)).members).toMatchObject({
     count: 4,
     pending: 1,
-    available: 0,
+    available: 1,
   });
   await acceptInvitation(replacement.id, token);
   expect((await getSubscription(owner.id, org.id)).members).toMatchObject({
