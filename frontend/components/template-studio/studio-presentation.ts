@@ -45,16 +45,14 @@ export function getStudioPresentation(
   const filledCount = fieldTotal.filter((field) => values.input[field.key]?.trim()).length;
   // An uploaded text with fields still empty: the AI can fill them from the text.
   const recognition = draft.recognition ?? { charged: false, remaining: 5 };
+  // An uploaded text (a restored LawScan file included) always shows the AI button; it is enabled
+  // while some field is still empty, whether or not it is placed in the text.
+  const showRecognize = uploaded && !readOnly;
+  const hasEmptyField = draft.template.fields.some(
+    (field) => field.kind !== "items" && !values.input[field.key]?.trim(),
+  );
   const canRecognize =
-    uploaded &&
-    editable &&
-    recognition.remaining > 0 &&
-    draft.template.fields.some(
-      (field) =>
-        field.kind !== "items" &&
-        !placed.has(field.key) &&
-        !values.input[field.key]?.trim(),
-    );
+    showRecognize && editable && recognition.remaining > 0 && hasEmptyField;
   const outline = values.document.content
     .filter((node) => node.type === "heading")
     .map((node) => ({
@@ -76,11 +74,16 @@ export function getStudioPresentation(
     missing,
     placed,
     uploaded,
+    showRecognize,
     canRecognize,
     // The first run that fills something uses one unit; later runs on the draft are free.
-    recognitionNote: recognition.charged
-      ? `Miễn phí · còn ${recognition.remaining} lần cho bản nháp này.`
-      : `1 lượt soạn cho lần đầu AI tìm thấy thông tin; các lần sau miễn phí (tối đa ${recognition.remaining} lần).`,
+    recognitionNote: !hasEmptyField
+      ? "Mọi mục thông tin đã có giá trị, không còn mục nào để AI nhận diện."
+      : recognition.remaining <= 0
+        ? "Bản nháp này đã dùng hết lần nhận diện bằng AI. Bạn vẫn tự điền được từng mục."
+        : recognition.charged
+          ? `Miễn phí · còn ${recognition.remaining} lần cho bản nháp này.`
+          : `1 lượt soạn cho lần đầu AI tìm thấy thông tin; các lần sau miễn phí (tối đa ${recognition.remaining} lần).`,
     filledCount,
     fieldCount: fieldTotal.length,
     outline,

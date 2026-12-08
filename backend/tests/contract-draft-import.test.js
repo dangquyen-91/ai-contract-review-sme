@@ -171,6 +171,8 @@ test('a Word file downloaded from LawScan restores the draft and the filled info
   expect(response.status).toBe(201);
   const draft = response.body.data;
   expect(draft.input).toMatchObject(values);
+  // Still an uploaded text, so the AI can fill the fields left empty in it.
+  expect(draft.uploaded).toBe(true);
   expect(draft.document.content.map(texts)).toEqual(document.content.map(texts));
   expect(draft.document.content.map((node) => [node.type, node.attrs?.textAlign ?? null])).toEqual(document.content.map((node) => [node.type, node.attrs?.textAlign ?? null]));
 });
