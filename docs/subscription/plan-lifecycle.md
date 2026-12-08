@@ -27,8 +27,8 @@ Danh mục gói không còn cố định trong code: ngoài 4 gói mặc định
 
 ## Dùng thử cho tổ chức
 
-- Tổ chức mới được tạo qua `createOrganization` nhận một kỳ **dùng thử**, mặc định **7 ngày** với **5 lượt rà soát, 30 lượt chat, 5 lượt soạn**, giới hạn 3 thành viên (gói `business_trial`, giá 0, không có trong danh mục `/plans`).
-- Cấu hình dùng thử lưu riêng ở `TrialPlan` (không nằm trong bảng gói nên không thể bị mua, báo giá hay chọn để hạ gói). Manager sửa tại thẻ "Dùng thử cho tổ chức" ở `/management/plans` (`PATCH /plan-catalog/trial`): **số ngày (1–30)**, lượt rà soát, soạn, chat (cần ít nhất 1 lượt) và số thành viên (1–1.000). Không sửa được giá, tên hay chuyên gia xác minh, và không bán hay ngừng bán. Thay đổi chỉ áp dụng cho tổ chức tạo sau đó; kỳ dùng thử đang chạy giữ số ngày và hạn mức lúc được cấp. Thao tác được ghi nhật ký `plan.update` (đích `business_trial`).
+- Tổ chức mới được tạo qua `createOrganization` nhận một kỳ **dùng thử 7 ngày** với **5 lượt rà soát, 30 lượt chat, 5 lượt soạn**, giới hạn 3 thành viên (gói `business_trial`, giá 0, không có trong danh mục `/plans`).
+- Thời hạn và hạn mức dùng thử là chính sách cố định trong code (`BUSINESS_TRIAL_PLAN`, `BUSINESS_TRIAL_DAYS`), Manager không chỉnh trong danh mục gói.
 - Mỗi tài khoản owner chỉ nhận **một lần** (khóa kỳ `trial:<userId>`): xóa tổ chức rồi tạo lại không được dùng thử thêm. Tổ chức tạo trước khi có tính năng này không được cấp bù.
 - Gói trả phí luôn được ưu tiên: mua gói trong lúc dùng thử thì gói mới có hiệu lực ngay. Không mua thêm lượt và không gia hạn được kỳ dùng thử.
 - `GET /organizations/:id/subscription` trả `trial: { endsAt, endingSoon }` khi đang dùng thử; trong 3 ngày cuối dashboard nhắc Owner chọn gói. Hết hạn thì trạng thái về `unsubscribed` và AI yêu cầu gói (`AI_PLAN_REQUIRED`).

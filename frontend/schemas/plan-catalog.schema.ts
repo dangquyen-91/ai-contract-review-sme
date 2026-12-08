@@ -122,34 +122,3 @@ export function createPlanErrorField(code: string | undefined, message: string):
   if (/mã gói/i.test(message)) return "code";
   return null;
 }
-
-// Same limits as the backend updateTrialBody (planCatalog.validation.ts).
-export const TRIAL_MAX_DAYS = 30;
-
-export const trialFormSchema = z
-  .object({
-    durationDays: wholeNumber("số ngày dùng thử", 1, TRIAL_MAX_DAYS, " ngày"),
-    analysisLimit: wholeNumber("lượt rà soát", 0, MAX_UNITS),
-    draftingLimit: wholeNumber("lượt soạn AI", 0, MAX_UNITS),
-    chatLimit: wholeNumber("lượt chat", 0, MAX_UNITS),
-    memberLimit: wholeNumber("số thành viên", 1, MAX_MEMBERS),
-  })
-  .superRefine((values, context) => {
-    const units = [values.analysisLimit, values.draftingLimit, values.chatLimit];
-    if (units.every((value) => /^\d+$/.test(value.trim())) && units.every((value) => Number(value) === 0)) {
-      context.addIssue({ code: "custom", path: ["analysisLimit"], message: "Gói dùng thử cần ít nhất 1 lượt rà soát, soạn hoặc chat." });
-    }
-  });
-
-export type TrialFormValues = z.infer<typeof trialFormSchema>;
-export const trialFormFields = ["durationDays", "analysisLimit", "draftingLimit", "chatLimit", "memberLimit"] as const;
-
-/** The fields the Manager changed, as numbers; empty when nothing changed. */
-export function trialChanges(values: TrialFormValues, current: Record<(typeof trialFormFields)[number], number>) {
-  const changes: Partial<Record<(typeof trialFormFields)[number], number>> = {};
-  for (const field of trialFormFields) {
-    const next = Number(values[field]);
-    if (next !== current[field]) changes[field] = next;
-  }
-  return changes;
-}

@@ -46,7 +46,7 @@ test('only a Manager reaches the plan catalog', async () => {
   }
 });
 
-test('the catalog is listed, edited, extended, put on or off sale and its trial edited through the known paths, uncached, with the Manager session', async () => {
+test('the catalog is listed, edited, extended, put on or off sale through the known paths, uncached, with the Manager session', async () => {
   const { route, calls } = proxy('manager');
   const listed = await route.GET(request(''), context(undefined));
   assert.equal(listed.status, 200);
@@ -58,15 +58,12 @@ test('the catalog is listed, edited, extended, put on or off sale and its trial 
   assert.equal((await route.POST(request('/plans', 'POST', plan), context(['plans']))).status, 200);
   const status = JSON.stringify({ updatedAt: '2026-11-30T00:00:00.000Z', isActive: false });
   assert.equal((await route.PATCH(request('/plans/business_pro/status', 'PATCH', status), context(['plans', 'business_pro', 'status']))).status, 200);
-  const trial = JSON.stringify({ updatedAt: '2026-11-30T00:00:00.000Z', durationDays: 14 });
-  assert.equal((await route.PATCH(request('/trial', 'PATCH', trial), context(['trial']))).status, 200);
   assert.deepEqual(calls.map((call) => [call.options.method, call.url]), [
     ['GET', 'http://backend.test/api/v1/plan-catalog'],
     ['PATCH', 'http://backend.test/api/v1/plan-catalog/plans/personal_pro'],
     ['PATCH', 'http://backend.test/api/v1/plan-catalog/top-up-packs/personal_chat_100'],
     ['POST', 'http://backend.test/api/v1/plan-catalog/plans'],
     ['PATCH', 'http://backend.test/api/v1/plan-catalog/plans/business_pro/status'],
-    ['PATCH', 'http://backend.test/api/v1/plan-catalog/trial'],
   ]);
   assert.equal(calls[3].options.body, plan);
   assert.equal(calls[1].options.body, body);
@@ -87,10 +84,8 @@ test('unknown paths, other methods and cross-site edits never reach the backend'
   assert.equal((await route.PATCH(request('/top-up-packs/personal_chat_100/status', 'PATCH', body), context(['top-up-packs', 'personal_chat_100', 'status']))).status, 404);
   assert.equal((await route.PATCH(request('/plans/Business/status', 'PATCH', body), context(['plans', 'Business', 'status']))).status, 404);
   assert.equal((await route.POST(request('/plans', 'POST', body, false), context(['plans']))).status, 403);
-  // The trial is only edited, never added, listed alone or put on sale.
-  assert.equal((await route.POST(request('/trial', 'POST', body), context(['trial']))).status, 404);
-  assert.equal((await route.GET(request('/trial'), context(['trial']))).status, 404);
-  assert.equal((await route.PATCH(request('/trial/status', 'PATCH', body), context(['trial', 'status']))).status, 404);
+  // The business trial is a fixed policy: it has no path in the catalog.
+  assert.equal((await route.PATCH(request('/trial', 'PATCH', body), context(['trial']))).status, 404);
   assert.equal(calls.length, 0);
 });
 

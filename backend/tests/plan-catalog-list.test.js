@@ -1,6 +1,6 @@
 // Unit test cases for SUB-16 listPlanCatalog (UTCID01–UTCID07 in the test-case sheet).
 const { start, stop, account, call } = require('./helpers/invitations');
-const { PlanModel, TopUpPackModel, TrialPlanModel } = require('../dist/models/subscription.model');
+const { PlanModel, TopUpPackModel } = require('../dist/models/subscription.model');
 const { PaymentModel } = require('../dist/models/payment.model');
 const { seedPlans } = require('../dist/services/billing/subscription.service');
 const { seedTopUpPacks } = require('../dist/services/billing/topUp.service');
@@ -25,10 +25,9 @@ const order = (fields) => PaymentModel.create({
 });
 const openOf = (items, code) => items.find((item) => item.code === code).openOrders;
 
-test('UTCID01: the four sellable plans and the six top-up packs are listed; the business trial is shown apart', async () => {
-  const { plans, topUpPacks, trial } = await listPlanCatalog();
+test('UTCID01: the four sellable plans and the six top-up packs are listed, without the business trial', async () => {
+  const { plans, topUpPacks } = await listPlanCatalog();
   expect(plans.map((plan) => plan.code).sort()).toEqual(['business_pro', 'business_starter', 'personal_free', 'personal_pro']);
-  expect(trial).toMatchObject({ code: 'business_trial', price: 0, durationDays: 7 });
   expect(topUpPacks).toHaveLength(6);
   expect(plans.every((plan) => plan.openOrders === 0 && plan.updatedAt instanceof Date)).toBe(true);
 });
@@ -55,13 +54,13 @@ test('UTCID04: an expired or closed order no longer locks anything', async () =>
   expect(openOf((await listPlanCatalog()).plans, 'business_starter')).toBe(0);
 });
 
-test('UTCID05: with no plan, pack or trial stored the catalog is empty', async () => {
-  const [plans, packs, trials] = await Promise.all([PlanModel.find().lean(), TopUpPackModel.find().lean(), TrialPlanModel.find().lean()]);
-  await Promise.all([PlanModel.deleteMany({}), TopUpPackModel.deleteMany({}), TrialPlanModel.deleteMany({})]);
+test('UTCID05: with no plan or pack stored the catalog is empty', async () => {
+  const [plans, packs] = await Promise.all([PlanModel.find().lean(), TopUpPackModel.find().lean()]);
+  await Promise.all([PlanModel.deleteMany({}), TopUpPackModel.deleteMany({})]);
   try {
-    expect(await listPlanCatalog()).toEqual({ plans: [], topUpPacks: [], trial: null });
+    expect(await listPlanCatalog()).toEqual({ plans: [], topUpPacks: [] });
   } finally {
-    await Promise.all([PlanModel.insertMany(plans), TopUpPackModel.insertMany(packs), TrialPlanModel.insertMany(trials)]);
+    await Promise.all([PlanModel.insertMany(plans), TopUpPackModel.insertMany(packs)]);
     await seedPlans();
   }
 });

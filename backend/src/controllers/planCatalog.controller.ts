@@ -50,19 +50,6 @@ export const setPlanStatusHandler = asyncHandler(async (req, res) => {
   ok(res, result.plan);
 });
 
-export const updateBusinessTrialHandler = asyncHandler(async (req, res) => {
-  const { updatedAt, ...changes } = req.body;
-  const result = await service.updateBusinessTrial(updatedAt, changes);
-  if (Object.keys(result.changes).length)
-    await recordAudit({
-      action: 'plan.update',
-      actor: requestActor(req.user),
-      target: { type: 'plan', id: result.trial.code, label: result.trial.name },
-      changes: result.changes,
-    });
-  ok(res, result.trial);
-});
-
 export const updateTopUpPackHandler = asyncHandler(async (req, res) => {
   const { updatedAt, ...changes } = req.body;
   const result = await service.updateTopUpPack(req.params.code as TopUpPackCode, updatedAt, changes);

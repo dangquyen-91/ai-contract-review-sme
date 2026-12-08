@@ -8,7 +8,6 @@ import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { ConfirmDialogProvider, useConfirm } from "@/components/ui/confirm-dialog";
 import { CreatePlanDialog } from "@/components/management/create-plan-dialog";
-import { BusinessTrialSection } from "@/components/management/business-trial-section";
 import { Limit, SectionTitle } from "@/components/management/plan-catalog-parts";
 import { usePlanCatalog, usePlanCatalogActions } from "@/hooks/subscription/use-plan-catalog";
 import { formatMoney, formatPlanNumber } from "@/lib/subscription/subscription-plans";
@@ -340,7 +339,6 @@ function PlanCatalogWorkspace() {
               ))}
             </div>
           </section>
-          {catalog.data.trial && <BusinessTrialSection trial={catalog.data.trial} />}
           <section aria-label="Gói mua thêm lượt">
             <SectionTitle title="Gói mua thêm lượt" description="Chỉ gói trả phí được mua thêm; lượt cộng vào kỳ hiện tại." />
             <div className="grid gap-4 lg:grid-cols-2">

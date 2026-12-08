@@ -40,20 +40,6 @@ planSchema.index({ code: 1 }, { unique: true });
 export const PlanModel = model('Plan', planSchema);
 export type Plan = InferSchemaType<typeof planSchema>;
 
-// The one-time business trial: granted to a new organization, never sold or listed, so it
-// lives apart from the plans that can be bought. Managers tune its length and limits; a
-// trial already granted keeps the snapshot it started with.
-export const TRIAL_MAX_DAYS = 30;
-const trialPlanSchema = new Schema(
-  {
-    ...planFields,
-    durationDays: { type: Number, required: true, min: 1, max: TRIAL_MAX_DAYS },
-  },
-  { timestamps: true },
-);
-trialPlanSchema.index({ code: 1 }, { unique: true });
-export const TrialPlanModel = model('TrialPlan', trialPlanSchema);
-
 export const SUBSCRIPTION_ACCOUNT_TYPES = ['organization', 'personal'] as const;
 
 const subscriptionSchema = new Schema(
@@ -185,7 +171,6 @@ export const UsageRunModel = model('UsageRun', usageRunSchema);
 export async function initializeSubscriptionModels() {
   await Promise.all([
     PlanModel.init(),
-    TrialPlanModel.init(),
     SubscriptionModel.init(),
     SubscriptionPeriodModel.init(),
     UsageRunModel.init(),

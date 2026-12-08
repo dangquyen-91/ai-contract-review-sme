@@ -5,10 +5,9 @@ import {
   PlanModel,
   TopUpPackCode,
   TopUpPackModel,
-  TrialPlanModel,
 } from '../../models/subscription.model';
 
-/** Granted by the system once per organization owner; never sold, but its length and limits are managed. */
+/** Granted by the system once per organization owner; never sold or managed in the catalog. */
 export const BUSINESS_TRIAL_CODE = 'business_trial';
 /** The free personal plan every personal account falls back to each month. */
 export const FREE_PLAN_CODE = 'personal_free';
@@ -17,7 +16,6 @@ export const FREE_PLAN_CODE = 'personal_free';
 export const MIN_PAID_PRICE = 2000;
 const PLAN_FIELDS = ['name', 'price', 'analysisLimit', 'draftingLimit', 'chatLimit', 'memberLimit', 'expertSupport'] as const;
 const PACK_FIELDS = ['name', 'units', 'price'] as const;
-const TRIAL_FIELDS = ['durationDays', 'analysisLimit', 'draftingLimit', 'chatLimit', 'memberLimit'] as const;
 
 export type NewPlan = {
   code: string;
@@ -40,13 +38,6 @@ export type PlanChanges = Partial<{
   expertSupport: boolean;
 }>;
 export type TopUpPackChanges = Partial<{ name: string; units: number; price: number }>;
-export type TrialChanges = Partial<{
-  durationDays: number;
-  analysisLimit: number;
-  draftingLimit: number;
-  chatLimit: number;
-  memberLimit: number;
-}>;
 type FieldChanges = Record<string, { from: unknown; to: unknown }>;
 
 /**
@@ -68,47 +59,21 @@ function diff<T extends Record<string, unknown>>(before: T, changes: Partial<T>,
   return result;
 }
 
-/** Every plan and top-up pack with the number of orders that currently lock it, and the business trial. */
+/** Every plan and top-up pack with the number of orders that currently lock it. */
 export async function listPlanCatalog(now = new Date()) {
-  const [plans, packs, locks, trial] = await Promise.all([
+  const [plans, packs, locks] = await Promise.all([
     PlanModel.find({ code: { $ne: BUSINESS_TRIAL_CODE } }).sort({ audience: 1, price: 1 }).select('-__v').lean(),
     TopUpPackModel.find().sort({ audience: 1, kind: 1, price: 1 }).select('-__v').lean(),
     PaymentModel.aggregate<{ _id: string; count: number }>([
       { $match: { isOpen: true, $or: [{ expiresAt: { $gt: now } }, { paidAt: { $ne: null } }] } },
       { $group: { _id: { $ifNull: ['$packCode', '$planCode'] }, count: { $sum: 1 } } },
     ]),
-    TrialPlanModel.findOne({ code: BUSINESS_TRIAL_CODE }).select('-__v').lean(),
   ]);
   const openCount = new Map(locks.map((row) => [row._id, row.count]));
   return {
     plans: plans.map((plan) => ({ ...plan, openOrders: openCount.get(plan.code) ?? 0 })),
     topUpPacks: packs.map((pack) => ({ ...pack, openOrders: openCount.get(pack.code) ?? 0 })),
-    trial,
   };
-}
-
-/**
- * Changes the length and limits of the business trial. Only organizations created afterwards
- * get the new values; a trial already running keeps the one it started with.
- */
-export async function updateBusinessTrial(updatedAt: Date, changes: TrialChanges) {
-  const trial = await TrialPlanModel.findOne({ code: BUSINESS_TRIAL_CODE }).lean();
-  if (!trial) throw AppError.notFound('Chưa khởi tạo gói dùng thử. Vui lòng khởi động lại máy chủ.');
-  const changed = diff(trial as Record<string, unknown>, changes, TRIAL_FIELDS);
-  if (!Object.keys(changed).length) return { trial, changes: changed };
-  const next = { ...trial, ...changes };
-  if (next.analysisLimit + (next.draftingLimit ?? 0) + next.chatLimit < 1)
-    throw AppError.badRequest('Gói dùng thử cần ít nhất 1 lượt rà soát, soạn hoặc chat.');
-  const set = Object.fromEntries(Object.keys(changed).map((field) => [field, (changes as Record<string, unknown>)[field]]));
-  const updated = await TrialPlanModel.findOneAndUpdate(
-    { code: BUSINESS_TRIAL_CODE, updatedAt },
-    { $set: set },
-    { new: true, runValidators: true },
-  )
-    .select('-__v')
-    .lean();
-  if (!updated) throw stalePlan();
-  return { trial: updated, changes: changed };
 }
 
 const SAME_PRICE = 'Mỗi gói cùng loại tài khoản phải có giá khác nhau, vì hệ thống dựa vào giá để xác định nâng hay hạ gói.';

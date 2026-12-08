@@ -16,7 +16,7 @@ function load() {
   return exports;
 }
 
-const { createPlanFormSchema, toNewPlan, createPlanErrorField, groupDigits, trialFormSchema, trialChanges } = load();
+const { createPlanFormSchema, toNewPlan, createPlanErrorField, groupDigits } = load();
 const plans = [
   { code: 'personal_free', name: 'Cá nhân Miễn phí', audience: 'personal', price: 0 },
   { code: 'personal_pro', name: 'Cá nhân Pro', audience: 'personal', price: 99000 },
@@ -102,33 +102,4 @@ test('amounts are shown grouped by thousands while typing', () => {
   assert.equal(groupDigits('0099a000'), '99.000');
   assert.equal(groupDigits('0'), '0');
   assert.equal(groupDigits(''), '');
-});
-
-const trial = { durationDays: '7', analysisLimit: '5', draftingLimit: '5', chatLimit: '30', memberLimit: '3' };
-function trialErrorsOf(values) {
-  const result = trialFormSchema.safeParse({ ...trial, ...values });
-  const errors = {};
-  for (const issue of result.success ? [] : result.error.issues) errors[issue.path.join('.')] ??= issue.message;
-  return errors;
-}
-
-test('the trial lasts 1 to 30 days and keeps its seats between 1 and 1.000', () => {
-  assert.deepEqual(trialErrorsOf({}), {});
-  assert.equal(trialErrorsOf({ durationDays: '1' }).durationDays, undefined);
-  assert.equal(trialErrorsOf({ durationDays: '30' }).durationDays, undefined);
-  assert.equal(trialErrorsOf({ durationDays: '0' }).durationDays, 'Số ngày dùng thử tối thiểu 1 ngày.');
-  assert.equal(trialErrorsOf({ durationDays: '31' }).durationDays, 'Số ngày dùng thử tối đa 30 ngày.');
-  assert.equal(trialErrorsOf({ durationDays: '' }).durationDays, 'Vui lòng nhập số ngày dùng thử.');
-  assert.equal(trialErrorsOf({ memberLimit: '0' }).memberLimit, 'Số thành viên tối thiểu 1.');
-});
-
-test('the trial needs at least one review, drafting or chat unit', () => {
-  assert.equal(trialErrorsOf({ analysisLimit: '0', draftingLimit: '0', chatLimit: '0' }).analysisLimit, 'Gói dùng thử cần ít nhất 1 lượt rà soát, soạn hoặc chat.');
-  assert.deepEqual(trialErrorsOf({ analysisLimit: '0', draftingLimit: '0', chatLimit: '1' }), {});
-});
-
-test('only the trial fields the Manager changed are sent, as numbers', () => {
-  const current = { durationDays: 7, analysisLimit: 5, draftingLimit: 5, chatLimit: 30, memberLimit: 3 };
-  assert.deepEqual(JSON.parse(JSON.stringify(trialChanges({ ...trial, durationDays: '14', memberLimit: '5' }, current))), { durationDays: 14, memberLimit: 5 });
-  assert.deepEqual(JSON.parse(JSON.stringify(trialChanges(trial, current))), {});
 });
