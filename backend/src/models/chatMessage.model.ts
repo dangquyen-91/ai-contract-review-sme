@@ -26,7 +26,7 @@ const chatMessageSchema = new Schema(
       required: true,
       index: true,
     },
-    orgId: { type: Types.ObjectId, ref: 'Organization', required: true, index: true },
+    orgId: { type: Types.ObjectId, required: true, index: true },
     userId: { type: Types.ObjectId, ref: 'User', required: true },
     role: { type: String, enum: CHAT_ROLES, required: true },
     content: { type: String, required: true, ...encryptedString },

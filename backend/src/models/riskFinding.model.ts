@@ -97,7 +97,7 @@ const riskFindingSchema = new Schema(
       index: true,
     },
     reviewId: { type: Types.ObjectId, ref: 'Review', required: true, index: true },
-    orgId: { type: Types.ObjectId, ref: 'Organization', required: true, index: true },
+    orgId: { type: Types.ObjectId, required: true, index: true },
     clauseId: { type: Types.ObjectId, ref: 'Clause', default: null },
     expectedClauseType: { type: String, enum: CLAUSE_CATEGORIES, default: null },
     findingType: { type: String, enum: RISK_FINDING_TYPES, required: true },
