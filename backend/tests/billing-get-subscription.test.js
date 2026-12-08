@@ -52,7 +52,7 @@ test('UTCID04: a trial with 3 days left is marked as ending soon', async () => {
   expect((await read(space)).trial.endingSoon).toBe(true);
 });
 
-test('UTCID05: a paid plan shows purchased units, usage and reserved seats', async () => {
+test('UTCID05: a paid plan shows purchased units, usage and pending invitations (which hold no seat)', async () => {
   const space = await business();
   await addPeriod(space, 'business_starter', { analysisBonus: 50, analysisUsed: 10, analysisReserved: 2 });
   await seedInvitation(space.company, space.owner);
@@ -61,7 +61,7 @@ test('UTCID05: a paid plan shows purchased units, usage and reserved seats', asy
     plan: { code: 'business_starter' },
     renewal: { status: 'not_open' },
     analysis: { planLimit: 200, bonus: 50, limit: 250, used: 10, reserved: 2, available: 238 },
-    members: { count: 1, pending: 1, limit: 5, available: 3 },
+    members: { count: 1, pending: 1, limit: 5, available: 4 },
   });
 });
 

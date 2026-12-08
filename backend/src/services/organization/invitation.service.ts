@@ -14,7 +14,6 @@ import {
 } from '../../validations/invitation.validation';
 import { accountDomainFor, internalEmail, temporaryPassword } from '../../utils/internalAccount';
 import {
-  assertInvitationCapacity,
   assertMemberCapacity,
   lockSubscriptionOrganization,
 } from '../billing/subscription.service';
@@ -111,7 +110,7 @@ export async function createInvitation(
         { $set: { status: 'expired' } },
         { session },
       );
-      await assertInvitationCapacity(orgId, session);
+      await assertMemberCapacity(orgId, session);
       const [created] = await OrganizationInvitationModel.create(
         [
           {
@@ -418,7 +417,7 @@ export async function createInternalMember(
           'USERNAME_TAKEN',
         );
       }
-      await assertInvitationCapacity(orgId, session);
+      await assertMemberCapacity(orgId, session);
       const now = new Date();
       const [created] = await UserModel.create(
         [
