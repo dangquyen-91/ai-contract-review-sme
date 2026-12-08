@@ -19,7 +19,7 @@ export function MemberCapacityDialog({ subscription, onClose, onManage }: {
         <span className="mb-2 grid size-12 place-items-center rounded-xl bg-amber-50 text-amber-700"><Icon name="team" className="size-6" /></span>
         <p className="text-ui-caption font-bold uppercase tracking-wide text-amber-700">Hạn mức thành viên</p>
         <DialogTitle className="text-ui-dialog font-bold">Tổ chức đã hết chỗ</DialogTitle>
-        <DialogDescription>{planName}{quota ? ` có ${quota.limit} chỗ, bao gồm Owner` : " đã hết chỗ dành cho thành viên"}. {pending > 0 ? "Thu hồi lời mời đang chờ không còn cần thiết để giải phóng chỗ." : "Bạn cần gói có hạn mức lớn hơn để mời thêm thành viên."}</DialogDescription>
+        <DialogDescription>{planName}{quota ? ` có ${quota.limit} chỗ, bao gồm chủ tổ chức` : " đã hết chỗ dành cho thành viên"}. {pending > 0 ? "Thu hồi lời mời đang chờ không còn cần thiết để giải phóng chỗ." : "Bạn cần gói có hạn mức lớn hơn để mời thêm thành viên."}</DialogDescription>
       </DialogHeader>
       {quota && <div className="grid gap-2 rounded-xl border border-amber-200 bg-amber-50 p-4">
         <strong className="text-ui-section text-amber-900">{quota.count + pending}/{quota.limit} chỗ đã sử dụng</strong>

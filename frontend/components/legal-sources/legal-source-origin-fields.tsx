@@ -1,4 +1,5 @@
 import { legalSourcePublishers } from "@/config/legal-source-display";
+import { LegalSourceFieldGroup } from "./legal-source-dialog-layout";
 import { legalSourceFieldClass as field } from "./legal-source-file-fields";
 
 type OriginDefaults = {
@@ -17,8 +18,10 @@ export function LegalSourceOriginFields({
   required?: boolean;
 }) {
   return (
-    <fieldset className="grid gap-4 sm:col-span-2 sm:grid-cols-2">
-      <legend className="mb-1 text-ui font-semibold">Nguồn văn bản</legend>
+    <LegalSourceFieldGroup
+      title="Nguồn văn bản"
+      description="Hiển thị kèm trích dẫn để người dùng mở và đối chiếu văn bản gốc."
+    >
       <label className="grid gap-2 text-ui">
         Nơi lấy văn bản{required ? " *" : ""}
         <select
@@ -56,7 +59,7 @@ export function LegalSourceOriginFields({
           className={field}
         />
         <span className="text-ui-meta text-muted-foreground">
-          Link tới văn bản gốc của luật hoặc nghị định, hiển thị kèm trích dẫn để người dùng đối chiếu.
+          Link tới văn bản gốc của luật hoặc nghị định.
         </span>
       </label>
       <label className="grid gap-2 text-ui sm:col-span-2">
@@ -66,6 +69,6 @@ export function LegalSourceOriginFields({
           Chỉ cần khi văn bản lấy từ Công báo bản in và không có đường link.
         </span>
       </label>
-    </fieldset>
+    </LegalSourceFieldGroup>
   );
 }

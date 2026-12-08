@@ -10,7 +10,6 @@ const navigationItems = [
   ["/#tinh-nang", "Tính năng"],
   ["/#quy-trinh", "Quy trình"],
   ["/#phan-tich", "Phân tích mẫu"],
-  ["/sample-report", "Báo cáo mẫu"],
   ["/pricing", "Gói dịch vụ"],
   ["/#cau-hoi", "FAQ"],
 ] as const;

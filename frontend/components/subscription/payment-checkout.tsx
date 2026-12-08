@@ -50,7 +50,7 @@ export function PaymentCheckout({
   if (!["owner", "user"].includes(user.role))
     return (
       <p role="alert" className="mt-6 text-sm text-[#61708b]">
-        Chỉ Owner có thể mua gói cho tổ chức. Hãy liên hệ Owner của bạn.
+        Chỉ chủ tổ chức có thể mua gói cho tổ chức. Hãy liên hệ chủ tổ chức của bạn.
       </p>
     );
   return (

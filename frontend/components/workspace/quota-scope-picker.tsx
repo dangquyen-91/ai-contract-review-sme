@@ -69,7 +69,7 @@ function QuotaAllowance({ workspace, kind, scope }: { workspace?: WorkspaceSumma
         ) : (
           <p className="mb-0 mt-1 text-xs text-amber-700">
             {workspaceQuotaLabel(workspace, kind)}
-            {scope === "organization" ? " · Liên hệ Owner để gia hạn." : "."}
+            {scope === "organization" ? " · Liên hệ chủ tổ chức để gia hạn." : "."}
           </p>
         )}
       </div>

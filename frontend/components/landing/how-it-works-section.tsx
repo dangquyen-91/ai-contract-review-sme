@@ -1,7 +1,7 @@
 const steps = [
-  { number: "01", title: "Tải hợp đồng", description: "Hỗ trợ các định dạng phổ biến." },
-  { number: "02", title: "Xem phân tích", description: "Phát hiện rủi ro, điểm cần làm rõ." },
-  { number: "03", title: "Kiểm tra và xuất báo cáo", description: "Tổng hợp rõ ràng, dễ chia sẻ." },
+  { number: "01", title: "Tải hợp đồng", description: "PDF, Word (.docx) hoặc ảnh chụp." },
+  { number: "02", title: "Xem phân tích", description: "Tóm tắt, rủi ro kèm căn cứ pháp lý." },
+  { number: "03", title: "Hỏi đáp và xác minh", description: "Hỏi AI, gửi chuyên gia, chia sẻ tóm tắt." },
 ];
 
 export function HowItWorksSection() {

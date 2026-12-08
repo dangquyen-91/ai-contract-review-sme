@@ -1,9 +1,9 @@
 import { Icon } from "@/components/ui/icon";
 
 const features = [
-  { title: "Hiểu nội dung", icon: "document", description: "Trích xuất văn bản, tóm tắt điều khoản và nêu rõ ý chính bằng ngôn ngữ dễ hiểu." },
-  { title: "Nhận diện rủi ro", icon: "search", description: "Phát hiện điều khoản chưa rõ ràng hoặc có rủi ro, kèm gợi ý chỉnh sửa." },
-  { title: "Xem căn cứ", icon: "scales", description: "Giải thích kèm nguồn tham chiếu để bạn kiểm tra và có thêm góc nhìn." },
+  { title: "Hiểu nội dung", icon: "document", description: "Trích xuất văn bản kể cả bản scan, tóm tắt hợp đồng và nêu các điều khoản chính bằng ngôn ngữ dễ hiểu." },
+  { title: "Nhận diện rủi ro", icon: "search", description: "Phát hiện điều khoản chưa rõ ràng hoặc bất lợi cho bên của bạn, xếp theo mức độ và kèm gợi ý chỉnh sửa." },
+  { title: "Xem căn cứ", icon: "scales", description: "Mỗi nhận định dẫn tới điều, khoản pháp luật liên quan; còn thắc mắc thì hỏi tiếp AI về chính hợp đồng đó." },
 ] as const;
 
 export function FeaturesSection() {

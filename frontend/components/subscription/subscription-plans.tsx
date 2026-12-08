@@ -19,7 +19,7 @@ const copy = {
   },
   business: {
     title: "Gói dành cho doanh nghiệp",
-    description: "Hạn mức dùng chung trong tổ chức; số thành viên bao gồm Owner.",
+    description: "Hạn mức dùng chung trong tổ chức; số thành viên bao gồm chủ tổ chức.",
     empty: "Chưa có gói doanh nghiệp để hiển thị.",
   },
 };

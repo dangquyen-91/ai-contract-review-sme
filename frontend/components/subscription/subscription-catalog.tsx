@@ -4,7 +4,7 @@ import type { PlanAudience } from "@/types/subscription";
 const faqs = [
   [
     "Gói cá nhân và tổ chức khác nhau thế nào?",
-    "Gói cá nhân dành cho một tài khoản. Gói tổ chức chia sẻ hạn mức phân tích và chat cho các thành viên; số thành viên tối đa đã bao gồm Owner.",
+    "Gói cá nhân dành cho một tài khoản. Gói tổ chức chia sẻ hạn mức phân tích và chat cho các thành viên; số thành viên tối đa đã bao gồm chủ tổ chức.",
   ],
   [
     "Gói miễn phí có những hạn mức nào?",
@@ -20,7 +20,7 @@ const faqs = [
   ],
   [
     "Tổ chức chưa mua gói có được mời thành viên không?",
-    "Tổ chức chưa mua gói có thể có tối đa 3 thành viên, bao gồm Owner. Đây là giới hạn thành viên mặc định, không phải gói phân tích miễn phí cho tổ chức.",
+    "Tổ chức chưa mua gói có thể có tối đa 3 thành viên, bao gồm chủ tổ chức. Đây là giới hạn thành viên mặc định, không phải gói phân tích miễn phí cho tổ chức.",
   ],
   [
     "Chọn gói ở đây có bị thu tiền không?",

@@ -21,9 +21,9 @@ export const AUDIENCE_SCOPE = {
   },
   business: {
     contracts: "Mua bán, dịch vụ, lao động, thuê văn phòng",
-    team: "Mời Staff vào tổ chức",
-    roles: "Owner quản lý gói, thành viên, thanh toán; Staff soạn và rà soát hợp đồng",
-    reports: "Báo cáo tổ chức theo kỳ; Staff xem công việc của mình",
+    team: "Mời nhân viên vào tổ chức",
+    roles: "Chủ tổ chức quản lý gói, thành viên, thanh toán; nhân viên soạn và rà soát hợp đồng",
+    reports: "Báo cáo tổ chức theo kỳ; nhân viên xem công việc của mình",
     trial: "Dùng thử 7 ngày khi tạo tổ chức",
   },
 } as const;
@@ -40,8 +40,8 @@ function features(plan: SubscriptionPlan, personal: boolean) {
     ["contracts", `Hợp đồng ${scope.contracts.charAt(0).toLowerCase()}${scope.contracts.slice(1)}`],
     personal
       ? ["members", `${formatPlanNumber(plan.memberLimit)} tài khoản cá nhân`]
-      : ["members", `Tối đa ${formatPlanNumber(plan.memberLimit)} thành viên, bao gồm Owner`],
-    ...(personal ? [] : [["team", "Mời Staff, phân quyền Owner – Staff, báo cáo tổ chức"] as [PlanFeatureKind, string]]),
+      : ["members", `Tối đa ${formatPlanNumber(plan.memberLimit)} thành viên, bao gồm chủ tổ chức`],
+    ...(personal ? [] : [["team", "Mời nhân viên, phân quyền chủ tổ chức – nhân viên, báo cáo tổ chức"] as [PlanFeatureKind, string]]),
     ["scope", personal ? "Hạn mức riêng cho không gian cá nhân" : "Hạn mức dùng chung trong tổ chức"],
     ...(plan.expertSupport ? [["expert", EXPERT_SUPPORT_FEATURE] as [PlanFeatureKind, string]] : []),
   ];

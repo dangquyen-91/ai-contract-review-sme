@@ -79,7 +79,7 @@ try {
           const r = figure.getBoundingClientRect();
           return { text: heading.textContent, figure: {left:r.left,right:r.right,height:r.height}, viewport:innerWidth,
             primary: section.querySelector('a[href="/dashboard"]')?.textContent,
-            sample: section.querySelector('a[href="/bao-cao-mau"]')?.textContent,
+            sample: section.querySelector('a[href="/#bao-cao"]')?.textContent,
             height: section.getBoundingClientRect().bottom + scrollY };
         })()`);
         assert.match(hero.text, /Nhìn rõ rủi ro\./); assert.match(hero.text, /Trước khi bạn ký\./);

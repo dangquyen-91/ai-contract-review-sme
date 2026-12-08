@@ -118,7 +118,7 @@ test('plan cards list expert verification only for plans that include it', () =>
   assert.equal(business.features.at(-1), plans.EXPERT_SUPPORT_FEATURE);
   // Beyond units, each kind of account has its own contracts; only businesses work as a team.
   assert.ok(pro.features.includes('Hợp đồng bảo hiểm nhân thọ, mua bán nhà ở, lao động (phía người lao động)'));
-  assert.equal(pro.features.some((text) => text.includes('Mời Staff')), false);
-  assert.ok(business.features.includes('Mời Staff, phân quyền Owner – Staff, báo cáo tổ chức'));
+  assert.equal(pro.features.some((text) => text.includes('Mời nhân viên')), false);
+  assert.ok(business.features.includes('Mời nhân viên, phân quyền chủ tổ chức – nhân viên, báo cáo tổ chức'));
   assert.equal(business.featureKinds.length, business.features.length);
 });

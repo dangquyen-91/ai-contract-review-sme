@@ -205,7 +205,7 @@ test('Homepage and catalog share the same modern plan cards, live data and selec
     // Review, chat, drafting, contract types, seats, team, quota scope and expert verification.
     assert.equal(catalogCard.querySelectorAll('ul svg').length, 8);
     assert.match(catalogCard.textContent, /Hợp đồng mua bán, dịch vụ, lao động, thuê văn phòng/);
-    assert.match(catalogCard.textContent, /Mời Staff, phân quyền Owner – Staff, báo cáo tổ chức/);
+    assert.match(catalogCard.textContent, /Mời nhân viên, phân quyền chủ tổ chức – nhân viên, báo cáo tổ chức/);
     assert.match(host.querySelector('table').textContent, /Báo cáo tổ chức theo kỳ/);
     assert.match(catalogCard.textContent, /Chuyên gia pháp lý xác minh kết quả rà soát/);
     assert.match(catalogCard.textContent, /301 lượt rà soát/);

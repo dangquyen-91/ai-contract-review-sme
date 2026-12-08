@@ -25,7 +25,7 @@ export function LegalSourceCodeField({ defaultCode = "" }: { defaultCode?: strin
   const [code, setCode] = useState(defaultCode);
   const hint = codeHint(code.trim().toLowerCase(), catalog.data);
   return (
-    <label className="grid gap-2 text-ui">
+    <label className="grid content-start gap-2 text-ui">
       Mã nguồn *
       <input
         name="code"
