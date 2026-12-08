@@ -40,6 +40,11 @@ const consolidatedThroughSchema = z
   .max(MAX_CONSOLIDATED_DOCUMENTS)
   .refine((numbers) => new Set(numbers).size === numbers.length, 'consolidatedThrough has duplicate entries');
 
+const contractTypesSchema = z
+  .array(z.string().trim().min(1).max(50))
+  .max(20)
+  .refine((codes) => new Set(codes).size === codes.length, 'contractTypes has duplicate entries');
+
 function parseFormJson(value: unknown) {
   if (typeof value !== 'string') return value;
   const trimmed = value.trim();
@@ -123,6 +128,7 @@ export const createLegalSourceSchema = z
     origin: z.preprocess(parseFormJson, originSchema.optional()),
     textKind: legalSourceFields.textKind.optional(),
     consolidatedThrough: z.preprocess(parseFormList, consolidatedThroughSchema.optional()),
+    contractTypes: z.preprocess(parseFormList, contractTypesSchema.optional()),
     issuedDate: legalSourceFields.issuedDate.optional(),
     effectiveDate: legalSourceFields.effectiveDate.optional(),
     expiryDate: legalSourceFields.expiryDate.optional(),
@@ -150,6 +156,7 @@ export const updateLegalSourceSchema = z
     origin: originSchema.nullable().optional(),
     textKind: legalSourceFields.textKind.nullable().optional(),
     consolidatedThrough: consolidatedThroughSchema.nullable().optional(),
+    contractTypes: contractTypesSchema.nullable().optional(),
     issuedDate: z.union([z.null(), legalSourceFields.issuedDate]).optional(),
     effectiveDate: z.union([z.null(), legalSourceFields.effectiveDate]).optional(),
     expiryDate: z.union([z.null(), legalSourceFields.expiryDate]).optional(),

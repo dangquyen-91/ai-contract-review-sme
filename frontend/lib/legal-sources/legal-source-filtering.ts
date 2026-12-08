@@ -1,4 +1,8 @@
-import type { LegalSource } from "@/types/legal-sources";
+import type { LegalCoverage, LegalSource } from "@/types/legal-sources";
+
+export function articlesBeyondExpected(coverage: LegalCoverage) {
+  return Boolean(coverage.expectedArticleCount && coverage.lastArticle && coverage.lastArticle > coverage.expectedArticleCount);
+}
 
 export type SourceGroup = "all" | "processing" | "failed" | "coverage";
 export type SourceFilters = { status: string; issuingBody: string; issuedFrom: string; issuedTo: string };
@@ -10,6 +14,6 @@ export function normalizeLegalSearch(value: string) {
 export function matchesSourceGroup(source: LegalSource, group: SourceGroup) {
   if (group === "processing") return ["queued", "running", "paused"].includes(source.ingestion?.status ?? "");
   if (group === "failed") return source.ingestion?.status === "failed";
-  if (group === "coverage") return Boolean(source.coverage && (!source.coverage.complete || !source.coverage.structured || source.coverage.warnings?.length));
+  if (group === "coverage") return Boolean(source.coverage && (!source.coverage.complete || !source.coverage.structured || articlesBeyondExpected(source.coverage)));
   return true;
 }

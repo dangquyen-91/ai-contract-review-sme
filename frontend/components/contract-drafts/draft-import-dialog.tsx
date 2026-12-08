@@ -34,8 +34,9 @@ export function DraftImportDialog({
   const [fileError, setFileError] = useState("");
   const [templateId, setTemplateId] = useState("");
   const [party, setParty] = useState("");
-  const template = templates.find((item) => templateKey(item) === templateId) ?? templates[0];
-  const ourParty = template?.parties.some((item) => item.code === party) ? party : template?.parties[0].code;
+  // Both are chosen by the user: they decide which fields the AI looks for and whose side the draft takes.
+  const template = templates.find((item) => templateKey(item) === templateId);
+  const ourParty = template?.parties.some((item) => item.code === party) ? party : undefined;
   const pending = importDraft.isPending || importDraft.isSuccess;
 
   function pick(next?: File) {
@@ -60,6 +61,8 @@ export function DraftImportDialog({
         if (!next) {
           setFile(null);
           setFileError("");
+          setTemplateId("");
+          setParty("");
           importDraft.reset();
         }
         onOpenChange(next);
@@ -133,13 +136,22 @@ export function DraftImportDialog({
           )}
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="grid gap-2 text-sm">
-              <span className="font-medium text-slate-700">Loại hợp đồng</span>
+              <span className="font-medium text-slate-700">
+                Loại hợp đồng <span className="text-red-500" aria-hidden="true">*</span>
+              </span>
               <select
                 className={selectClass}
+                required
                 disabled={pending || !templates.length}
                 value={template ? templateKey(template) : ""}
-                onChange={(event) => setTemplateId(event.target.value)}
+                onChange={(event) => {
+                  setTemplateId(event.target.value);
+                  setParty("");
+                }}
               >
+                <option value="" disabled>
+                  Chọn loại hợp đồng
+                </option>
                 {templates.map((item) => (
                   <option key={templateKey(item)} value={templateKey(item)}>
                     {item.name}
@@ -148,13 +160,19 @@ export function DraftImportDialog({
               </select>
             </label>
             <label className="grid gap-2 text-sm">
-              <span className="font-medium text-slate-700">Vai trò của bạn</span>
+              <span className="font-medium text-slate-700">
+                Vai trò của bạn <span className="text-red-500" aria-hidden="true">*</span>
+              </span>
               <select
                 className={selectClass}
+                required
                 disabled={pending || !template}
                 value={ourParty ?? ""}
                 onChange={(event) => setParty(event.target.value)}
               >
+                <option value="" disabled>
+                  {template ? "Chọn vai trò" : "Chọn loại hợp đồng trước"}
+                </option>
                 {template?.parties.map((item) => (
                   <option key={item.code} value={item.code}>
                     {item.name}
@@ -172,7 +190,7 @@ export function DraftImportDialog({
             <Button type="button" variant="outline" disabled={pending} onClick={() => onOpenChange(false)}>
               Hủy
             </Button>
-            <Button type="submit" disabled={pending || !file || !template}>
+            <Button type="submit" disabled={pending || !file || !template || !ourParty}>
               {pending ? "Đang mở tệp…" : "Mở để chỉnh sửa"}
             </Button>
           </DialogFooter>

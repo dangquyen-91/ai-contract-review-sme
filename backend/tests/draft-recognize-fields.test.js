@@ -116,6 +116,25 @@ test('a placed required field left empty blocks completion again', async () => {
   await expectError(decideDraft(ownerActor, draft.id, filled.revision, 'approve', ''), 'Vui lòng nhập số hợp đồng', 400);
 });
 
+test('in an uploaded text the AI also fills a field already placed but left empty, at its place', async () => {
+  const { ownerActor } = await business();
+  const draft = await imported(ownerActor);
+  const { ContractDraftModel } = require('./helpers/drafts');
+  const record = await ContractDraftModel.findById(draft.id);
+  const document = JSON.parse(record.documentJson);
+  document.content.push({ type: 'paragraph', content: [{ type: 'text', text: 'Số hợp đồng: ' }, { type: 'templateField', attrs: { key: 'reference', value: '' } }] });
+  record.documentJson = JSON.stringify(document);
+  await record.save();
+  llm.generateJson.mockResolvedValue({ fields: [{ key: 'reference', value: '12/2026/HĐDV', excerpt: '12/2026/HĐDV' }] });
+  const result = await recognizeDraftFields(ownerActor, draft.id, record.revision);
+  expect(result).toMatchObject({ recognized: 1, placed: 1 });
+  expect(result.draft.input.reference).toBe('12/2026/HĐDV');
+  expect(fieldsOf(result.draft)).toEqual([
+    { key: 'reference', value: '12/2026/HĐDV' },
+    { key: 'reference', value: '12/2026/HĐDV' },
+  ]);
+});
+
 test('a stale revision or a draft created from a template with every field already placed is rejected', async () => {
   const { ownerActor } = await business();
   const draft = await imported(ownerActor);

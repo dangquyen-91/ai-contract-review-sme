@@ -189,10 +189,10 @@ function Studio({ initial, user }: { initial: ContractDraft; user: AuthUser }) {
               <span className="hidden text-[11px] text-slate-400 lg:inline">
                 Nhấp ô để điền · Bôi đen để nhờ AI sửa
               </span>
-              {view.canRecognize && (
+              {view.showRecognize && (
                 <button
                   type="button"
-                  disabled={Boolean(busy)}
+                  disabled={Boolean(busy) || !view.canRecognize}
                   onClick={() => void studio.recognizeFields()}
                   title={`Điền các mục thông tin từ nội dung văn bản. ${view.recognitionNote}`}
                   className="ml-auto flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 font-semibold text-blue-700 hover:bg-blue-100 disabled:opacity-60"
@@ -204,7 +204,7 @@ function Studio({ initial, user }: { initial: ContractDraft; user: AuthUser }) {
               <button
                 type="button"
                 onClick={() => setInspector("outline")}
-                className={`${view.canRecognize ? "" : "ml-auto "}flex items-center gap-1.5 rounded-lg px-2 py-2 text-slate-500 hover:bg-slate-100`}
+                className={`${view.showRecognize ? "" : "ml-auto "}flex items-center gap-1.5 rounded-lg px-2 py-2 text-slate-500 hover:bg-slate-100`}
               >
                 <List size={14} />
                 Mục lục

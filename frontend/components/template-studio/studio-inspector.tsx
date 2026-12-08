@@ -25,7 +25,7 @@ export function StudioInspector({
   onRecognize: () => void;
   recognizing: boolean;
 }) {
-  const { missing, outline, editable, uploaded, canRecognize, recognitionNote } = view;
+  const { missing, outline, editable, uploaded, showRecognize, canRecognize, recognitionNote } = view;
   // Green only for a field that has a value; an empty optional field is neutral, not done.
   function status(key: string) {
     if (missing.some((item) => item.key === key)) return "missing" as const;
@@ -63,11 +63,11 @@ export function StudioInspector({
                 không bắt buộc và bạn vẫn hoàn tất được. Dùng AI để điền các mục này
                 từ văn bản, hoặc bấm từng mục để tự nhập.
               </p>
-              {canRecognize && (
+              {showRecognize && (
                 <>
                   <button
                     type="button"
-                    disabled={recognizing}
+                    disabled={recognizing || !canRecognize}
                     onClick={onRecognize}
                     className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-700 hover:bg-blue-100 disabled:opacity-60"
                   >
