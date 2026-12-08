@@ -86,7 +86,7 @@ export function SubscriptionPlanCard({
       <p className="text-[length:11px] text-[#758197] mt-auto pt-7">
         {plan.audience === "personal"
           ? "Dành cho không gian cá nhân."
-          : "Số thành viên đã bao gồm Owner."}
+          : "Số thành viên đã bao gồm chủ tổ chức."}
       </p>
     </article>
   );

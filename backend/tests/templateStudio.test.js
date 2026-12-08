@@ -483,7 +483,7 @@ test('labor reference follows the reference layout with complete parties, 12 art
   expect(draft.document.content.filter(node => node.type === 'heading' && node.content[0]?.text.startsWith('ĐIỀU '))).toHaveLength(12);
   expect(draft.document.content.some(node => node.type === 'bulletList')).toBe(true);
   for (const token of ['[SoHopDong]', '[TenNguoiLaoDong]', '[Ngay]', '[Thang]', '[Nam]', '[SoTienLuong]']) expect(draft.content).toContain(token);
-  expect(draft.content).toContain('74/2025/QH15'); expect(draft.template.reviewNotes.length).toBeGreaterThan(0);
+  expect(draft.content).toContain('45/2019/QH14'); expect(draft.content).not.toContain('74/2025/QH15'); expect(draft.template.reviewNotes.length).toBeGreaterThan(0);
   expect(draft.content).toContain('18/VBHN-VPQH');
   expect(draft.content).toContain('14 ngày làm việc');
   expect(draft.content).toContain('ngày làm việc kế tiếp');

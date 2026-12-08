@@ -42,7 +42,7 @@ export function SubscriptionPlanPicker({
         <p className="text-center text-[12px] text-[#63718a]">
           {audience === "personal"
             ? "Hạn mức riêng cho tài khoản cá nhân."
-            : "Hạn mức dùng chung trong tổ chức; số thành viên bao gồm Owner."}
+            : "Hạn mức dùng chung trong tổ chức; số thành viên bao gồm chủ tổ chức."}
         </p>
       </div>
       {query.isPending ? (

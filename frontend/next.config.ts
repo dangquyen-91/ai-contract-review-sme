@@ -41,7 +41,7 @@ const nextConfig: NextConfig = {
       { source: "/xac-minh-email", destination: "/verify-email", permanent: true },
       { source: "/loi-moi", destination: "/invitation", permanent: true },
       { source: "/ho-so", destination: "/profile", permanent: true },
-      { source: "/bao-cao-mau", destination: "/sample-report", permanent: true },
+      { source: "/:path(bao-cao-mau|sample-report)", destination: "/#bao-cao", permanent: false },
       { source: "/chon-to-chuc", destination: "/select-organization", permanent: true },
       { source: "/goi-dich-vu/xac-nhan", destination: "/pricing/confirm", permanent: true },
       { source: "/goi-dich-vu", destination: "/pricing", permanent: true },

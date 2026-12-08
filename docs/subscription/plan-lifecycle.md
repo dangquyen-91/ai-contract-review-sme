@@ -15,9 +15,20 @@ Server quyết định loại thanh toán và số tiền qua `GET /organization
 
 Kỳ đã trả trước khi áp dụng quy tắc này (có thể nhiều kỳ chồng nhau) vẫn được giữ nguyên; khi nâng cấp, tất cả đều được tính vào `credit`.
 
+## Manager thêm gói và ngừng bán gói
+
+Danh mục gói không còn cố định trong code: ngoài 4 gói mặc định (seed lúc khởi động), Manager thêm gói trả phí mới tại `/management/plans` (`POST /plan-catalog/plans`) và ngừng bán hoặc mở bán lại một gói (`PATCH /plan-catalog/plans/:code/status`). Mọi thao tác được ghi nhật ký quản trị (`plan.create`, `plan.deactivate`, `plan.activate`).
+
+- **Mã gói** do Manager tự đặt: 3–40 ký tự, bắt đầu bằng chữ thường, chỉ gồm chữ thường không dấu, số và dấu gạch dưới; không trùng mã đã có và không dùng `business_trial`. Mã không sửa được sau khi tạo.
+- **Giá**: gói mới phải là gói trả phí, tối thiểu 2.000đ. Hai gói cùng loại tài khoản (cá nhân hoặc doanh nghiệp) **không được trùng giá**, vì nâng hay hạ gói được xác định theo giá; quy tắc này thay cho thứ tự gói cố định trước đây và cũng áp dụng khi sửa gói.
+- **Tên gói** không trùng gói khác (không phân biệt hoa thường). Gói cá nhân có đúng 1 thành viên và ít nhất 1 lượt soạn hợp đồng.
+- **Ngừng bán** thay cho xóa, vì kỳ gói và đơn thanh toán cũ vẫn tham chiếu mã gói. Gói ngừng bán bị ẩn khỏi `/plans`, không mua, gia hạn hay chọn để hạ gói được (`PLAN_NOT_AVAILABLE`); tài khoản đang dùng giữ gói đến hết kỳ đã trả và `renewal.offSale = true` nhắc họ chọn gói khác. Lịch hạ gói đã đặt trước khi ngừng bán vẫn được thanh toán như lần gia hạn.
+- Không ngừng bán được gói `personal_free`, gói trả phí cuối cùng đang bán của một loại tài khoản (`LAST_PLAN_ON_SALE`), hay gói đang có đơn thanh toán chưa hoàn tất (`PLAN_PAYMENT_IN_PROGRESS`).
+
 ## Dùng thử cho tổ chức
 
 - Tổ chức mới được tạo qua `createOrganization` nhận một kỳ **dùng thử 7 ngày** với **5 lượt rà soát, 30 lượt chat, 5 lượt soạn**, giới hạn 3 thành viên (gói `business_trial`, giá 0, không có trong danh mục `/plans`).
+- Thời hạn và hạn mức dùng thử là chính sách cố định trong code (`BUSINESS_TRIAL_PLAN`, `BUSINESS_TRIAL_DAYS`), Manager không chỉnh trong danh mục gói.
 - Mỗi tài khoản owner chỉ nhận **một lần** (khóa kỳ `trial:<userId>`): xóa tổ chức rồi tạo lại không được dùng thử thêm. Tổ chức tạo trước khi có tính năng này không được cấp bù.
 - Gói trả phí luôn được ưu tiên: mua gói trong lúc dùng thử thì gói mới có hiệu lực ngay. Không mua thêm lượt và không gia hạn được kỳ dùng thử.
 - `GET /organizations/:id/subscription` trả `trial: { endsAt, endingSoon }` khi đang dùng thử; trong 3 ngày cuối dashboard nhắc Owner chọn gói. Hết hạn thì trạng thái về `unsubscribed` và AI yêu cầu gói (`AI_PLAN_REQUIRED`).

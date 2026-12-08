@@ -1,8 +1,9 @@
 const questions = [
-  { question: "Hỗ trợ loại hợp đồng nào?", answer: "Mua bán hàng hóa và cung cấp dịch vụ thông thường bằng tiếng Việt." },
-  { question: "Có đọc được PDF scan không?", answer: "PDF scan cần được nhận dạng ký tự (OCR) để trích xuất văn bản. Khả năng đọc phụ thuộc chất lượng bản quét; bạn cần kiểm tra lại nội dung được trích xuất." },
-  { question: "Kết quả AI có cần kiểm tra lại?", answer: "Có. AI hỗ trợ rà soát sơ bộ, giải thích và gợi ý chỉnh sửa. Bạn cần kiểm tra điều khoản, nguồn tham chiếu và tham khảo chuyên gia pháp lý khi cần trước khi quyết định." },
-  { question: "Hạn mức được chia sẻ thế nào?", answer: "Gói cá nhân có hạn mức riêng cho một tài khoản. Gói tổ chức dùng chung hạn mức phân tích và chat cho các thành viên; số thành viên đã bao gồm Owner. Xem hạn mức hiện tại trong mục Gói dịch vụ." },
+  { question: "Hỗ trợ loại hợp đồng nào?", answer: "Hợp đồng tiếng Việt. Tài khoản doanh nghiệp rà soát hợp đồng mua bán hàng hóa, cung ứng dịch vụ, lao động và thuê văn phòng, mặt bằng. Tài khoản cá nhân rà soát hợp đồng lao động (ở vai trò người lao động), đặt cọc hoặc mua bán nhà ở và bảo hiểm nhân thọ." },
+  { question: "Tải lên được những định dạng nào?", answer: "PDF, Word (.docx) và ảnh chụp PNG, JPG, tối đa 20 MB mỗi tệp. Bản scan và ảnh chụp được nhận dạng ký tự (OCR); chất lượng phụ thuộc bản quét nên bạn cần kiểm tra lại nội dung được trích xuất." },
+  { question: "Thông tin trong hợp đồng có được gửi nguyên văn cho AI?", answer: "Không. Họ tên, số giấy tờ tùy thân, số điện thoại, email, tài khoản ngân hàng, mã số thuế và địa chỉ được thay bằng ký hiệu trước khi gửi AI, rồi khôi phục khi hiển thị kết quả cho bạn." },
+  { question: "Kết quả AI có cần kiểm tra lại?", answer: "Có. AI hỗ trợ rà soát sơ bộ, giải thích và gợi ý chỉnh sửa. Với gói có hỗ trợ chuyên gia, bạn có thể gửi kết quả để chuyên gia pháp lý của LawScan xác minh trước khi quyết định." },
+  { question: "Hạn mức được chia sẻ thế nào?", answer: "Gói cá nhân có hạn mức riêng cho một tài khoản. Gói tổ chức dùng chung hạn mức phân tích và chat cho các thành viên; số thành viên đã bao gồm chủ tổ chức. Xem hạn mức hiện tại trong mục Gói dịch vụ." },
 ];
 
 export function FAQSection() {

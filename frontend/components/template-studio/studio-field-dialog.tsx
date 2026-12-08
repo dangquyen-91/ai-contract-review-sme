@@ -18,9 +18,17 @@ export function StudioFieldDialog({
   value,
   onClose,
   onSave,
+  unplaced = false,
+  canInsert = false,
+  onInsert,
 }: {
   field: TemplateField;
   value: string;
+  /** The field has no place in the text, so saving it does not change the contract. */
+  unplaced?: boolean;
+  /** The user has put the cursor in the text, so the field can be inserted there. */
+  canInsert?: boolean;
+  onInsert?: (value: string) => void;
   onClose: () => void;
   onSave: (value: string) => void;
 }) {
@@ -36,8 +44,9 @@ export function StudioFieldDialog({
         <DialogHeader>
           <DialogTitle>{field.label}</DialogTitle>
           <DialogDescription>
-            Thông tin này được cập nhật đồng thời ở những vị trí tương ứng trên
-            mẫu.
+            {unplaced
+              ? "Mục này chưa có trên văn bản. Bạn có thể chèn nó vào chỗ con trỏ đang đặt (hoặc thay cho đoạn chữ đang chọn), hoặc chỉ lưu giá trị mà không thay đổi nội dung hợp đồng."
+              : "Thông tin này được cập nhật đồng thời ở những vị trí tương ứng trên mẫu."}
           </DialogDescription>
         </DialogHeader>
         <form
@@ -92,11 +101,32 @@ export function StudioFieldDialog({
           {field.help && (
             <p className="text-xs leading-5 text-slate-500">{field.help}</p>
           )}
-          <div className="flex justify-end gap-2">
+          {unplaced && onInsert && !canInsert && (
+            <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-800">
+              Để chèn vào văn bản, hãy đóng hộp này, bấm vào chỗ muốn chèn trên
+              văn bản rồi mở lại mục này.
+            </p>
+          )}
+          <div className="flex flex-wrap justify-end gap-2">
             <Button type="button" variant="outline" onClick={onClose}>
               Hủy
             </Button>
-            <Button type="submit">Lưu thông tin</Button>
+            {unplaced && onInsert ? (
+              <>
+                <Button type="submit" variant="outline">
+                  Chỉ lưu giá trị
+                </Button>
+                <Button
+                  type="button"
+                  disabled={!canInsert || !text.trim()}
+                  onClick={() => onInsert(text.trim())}
+                >
+                  Chèn vào văn bản
+                </Button>
+              </>
+            ) : (
+              <Button type="submit">Lưu thông tin</Button>
+            )}
           </div>
         </form>
       </DialogContent>

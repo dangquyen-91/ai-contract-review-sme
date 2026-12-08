@@ -1,6 +1,7 @@
 "use client";
-import { Check, ChevronDown, CircleAlert, X } from "lucide-react";
+import { Check, ChevronDown, CircleAlert, Minus, Sparkles, X } from "lucide-react";
 import type { ContractTemplate } from "@/types/contract-drafts";
+import { studioFieldText } from "@/lib/contract-drafts/studio-document";
 import type { StudioPresentation } from "./studio-presentation";
 
 export function StudioInspector({
@@ -11,6 +12,8 @@ export function StudioInspector({
   onClose,
   onJump,
   onChooseField,
+  onRecognize,
+  recognizing,
 }: {
   mode: "fields" | "outline" | null;
   template: ContractTemplate;
@@ -19,8 +22,15 @@ export function StudioInspector({
   onClose: () => void;
   onJump: (id: string) => void;
   onChooseField: (key: string) => void;
+  onRecognize: () => void;
+  recognizing: boolean;
 }) {
-  const { missing, outline, editable } = view;
+  const { missing, outline, editable, uploaded, canRecognize, recognitionNote } = view;
+  // Green only for a field that has a value; an empty optional field is neutral, not done.
+  function status(key: string) {
+    if (missing.some((item) => item.key === key)) return "missing" as const;
+    return input[key]?.trim() ? ("done" as const) : ("absent" as const);
+  }
   return (
     <>
       {inspector && (
@@ -46,6 +56,31 @@ export function StudioInspector({
               <X size={17} className="text-slate-400" />
             </button>
           </header>
+          {inspector === "fields" && uploaded && (
+            <div className="border-b border-slate-100 p-4">
+              <p className="text-xs leading-5 text-slate-500">
+                Văn bản tải lên đã có thông tin trong lời văn, nên các mục chưa điền
+                không bắt buộc và bạn vẫn hoàn tất được. Dùng AI để điền các mục này
+                từ văn bản, hoặc bấm từng mục để tự nhập.
+              </p>
+              {canRecognize && (
+                <>
+                  <button
+                    type="button"
+                    disabled={recognizing}
+                    onClick={onRecognize}
+                    className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-700 hover:bg-blue-100 disabled:opacity-60"
+                  >
+                    <Sparkles size={14} />
+                    {recognizing ? "AI đang nhận diện…" : "Nhận diện thông tin bằng AI"}
+                  </button>
+                  <p className="mt-1.5 text-center text-[11px] text-slate-400">
+                    {recognitionNote}
+                  </p>
+                </>
+              )}
+            </div>
+          )}
           <div className="flex-1 space-y-1 overflow-y-auto p-3">
             {inspector === "outline"
               ? outline.map((item) => (
@@ -58,7 +93,9 @@ export function StudioInspector({
                     {item.text}
                   </button>
                 ))
-              : template.fields.map((field) => (
+              : template.fields.map((field) => {
+                  const state = status(field.key);
+                  return (
                   <button
                     type="button"
                     key={field.key}
@@ -67,10 +104,12 @@ export function StudioInspector({
                     className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left hover:bg-slate-50 disabled:opacity-60"
                   >
                     <span
-                      className={`grid size-5 shrink-0 place-items-center rounded-full ${missing.some((item) => item.key === field.key) ? "bg-amber-50 text-amber-500" : "bg-emerald-50 text-emerald-600"}`}
+                      className={`grid size-5 shrink-0 place-items-center rounded-full ${state === "missing" ? "bg-amber-50 text-amber-500" : state === "absent" ? "bg-slate-100 text-slate-400" : "bg-emerald-50 text-emerald-600"}`}
                     >
-                      {missing.some((item) => item.key === field.key) ? (
+                      {state === "missing" ? (
                         <CircleAlert size={12} />
+                      ) : state === "absent" ? (
+                        <Minus size={12} />
                       ) : (
                         <Check size={12} />
                       )}
@@ -80,8 +119,14 @@ export function StudioInspector({
                         {field.label}
                       </span>
                       <span className="mt-1 block truncate text-[11px] text-slate-400">
-                        {input[field.key]?.slice(0, 80) ||
-                          (field.required ? "Cần bổ sung" : "Không bắt buộc")}
+                        {/* Shown as the text shows it: 01/12/2026, 18.000.000, "Xác định thời hạn". */}
+                        {(input[field.key]?.trim() &&
+                          (field.kind === "items"
+                            ? "Đã có bảng hạng mục"
+                            : studioFieldText(field.key, input[field.key], template).slice(0, 80))) ||
+                          (state === "missing"
+                            ? "Cần bổ sung"
+                            : "Chưa điền · không bắt buộc")}
                       </span>
                     </span>
                     <ChevronDown
@@ -89,7 +134,8 @@ export function StudioInspector({
                       className="ml-auto -rotate-90 text-slate-300"
                     />
                   </button>
-                ))}
+                  );
+                })}
           </div>
         </div>
       )}

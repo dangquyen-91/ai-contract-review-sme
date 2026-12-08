@@ -47,7 +47,10 @@ const actionLabels: Record<string, string> = {
   "payment.activation_failed": "Kích hoạt thanh toán thất bại",
   "account.password_change": "Đổi mật khẩu",
   "ai_job.cancel": "Hủy tác vụ AI",
+  "plan.create": "Thêm gói dịch vụ",
   "plan.update": "Sửa gói dịch vụ",
+  "plan.activate": "Mở bán lại gói dịch vụ",
+  "plan.deactivate": "Ngừng bán gói dịch vụ",
   "payment.invoice_requested": "Yêu cầu xuất hóa đơn",
   "payment.invoice_issued": "Đã xuất hóa đơn",
   "contract.upload": "Tải lên hợp đồng",
@@ -140,7 +143,15 @@ const planFieldLabels: Record<string, string> = {
   draftingLimit: "Lượt soạn AI",
   chatLimit: "Lượt chat",
   memberLimit: "Số thành viên",
+  expertSupport: "Chuyên gia xác minh",
+  audience: "Loại tài khoản",
+  isActive: "Trạng thái bán",
   units: "Số lượt",
+  durationDays: "Số ngày dùng thử",
+};
+const planValueLabels: Record<string, (value: unknown) => string | undefined> = {
+  isActive: (value) => (value ? "Đang bán" : "Ngừng bán"),
+  audience: (value) => ({ personal: "Cá nhân", business: "Doanh nghiệp" })[String(value)],
 };
 // Fields a Manager can edit on a legal source, listed under "Trường đã sửa".
 const legalSourceFieldLabels: Record<string, string> = {
@@ -200,15 +211,18 @@ const isChange = (value: unknown): value is { from: unknown; to: unknown } =>
  * `after` apart; `value` is the one-line form, `from → to` for edits.
  */
 export function describeAuditChanges(changes: AuditEvent["changes"], action = "") {
-  const labels = action.startsWith("plan.") ? { ...fieldLabels, ...planFieldLabels } : fieldLabels;
+  const plan = action.startsWith("plan.");
+  const labels = plan ? { ...fieldLabels, ...planFieldLabels } : fieldLabels;
+  const format = (field: string, value: unknown) =>
+    (plan && value !== null && value !== undefined ? planValueLabels[field]?.(value) : undefined) ?? formatValue(field, value);
   return Object.entries(changes ?? {}).map(([field, value]) => {
-    const edit = isChange(value) ? { before: formatValue(field, value.from), after: formatValue(field, value.to) } : null;
+    const edit = isChange(value) ? { before: format(field, value.from), after: format(field, value.to) } : null;
     return {
       field,
       label: labels[field] ?? field,
       before: edit?.before ?? null,
-      after: edit?.after ?? formatValue(field, value),
-      value: edit ? `${edit.before} → ${edit.after}` : formatValue(field, value),
+      after: edit?.after ?? format(field, value),
+      value: edit ? `${edit.before} → ${edit.after}` : format(field, value),
     };
   });
 }

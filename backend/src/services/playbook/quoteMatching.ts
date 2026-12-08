@@ -44,6 +44,19 @@ export function foldText(text: string): FoldedText {
 
 export const foldForMatch = (text: string) => foldText(text).folded;
 
+const TONE_MARKS = '̣̀́̃̉';
+const OLD_STYLE_OA_OE = new RegExp(`o([${TONE_MARKS}])([ae])`, 'g');
+const OLD_STYLE_UY = new RegExp(`u([${TONE_MARKS}])y`, 'g');
+
+export const normalizeLegalPhrase = (value: string) =>
+  value
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(OLD_STYLE_OA_OE, 'o$2$1')
+    .replace(OLD_STYLE_UY, 'uy$1')
+    .normalize('NFC')
+    .replace(/\s+/g, ' ');
+
 export interface QuoteLocation {
   start: number;
   end: number;

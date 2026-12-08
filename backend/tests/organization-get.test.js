@@ -7,6 +7,7 @@ process.env.DATA_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString('base64');
 const mongoose = require('mongoose');
 const { MongoMemoryReplSet } = require('mongodb-memory-server');
 const request = require('supertest');
+const jwt = require('jsonwebtoken');
 const { createApp } = require('../dist/app');
 const { logger } = require('../dist/config/logger');
 logger.silent = true;
@@ -83,6 +84,18 @@ test('UTCID05: a system account (Manager) is rejected', async () => {
   const response = await get(company.id, manager.testSession.accessToken);
   expect(response.status).toBe(403);
   expect(errorOf(response)).toBe('Vui lòng tạo hoặc tham gia tổ chức trước.');
+});
+
+test('UTCID06: an old Owner token that asks for the personal workspace still reads the organization', async () => {
+  const stored = await UserModel.findById(owner.id);
+  const old = jwt.sign(
+    { sub: owner.id, role: 'owner', orgId: company.id, permissionsVersion: stored.permissionsVersion ?? 0, workspace: 'personal' },
+    process.env.JWT_ACCESS_SECRET,
+    { expiresIn: '15m' },
+  );
+  const response = await get(company.id, old);
+  expect(response.status).toBe(200);
+  expect(response.body.data).toMatchObject({ id: company.id, name: 'Công ty Minh Tâm' });
 });
 
 test('UTCID07: an invalid organization ID is rejected', async () => {

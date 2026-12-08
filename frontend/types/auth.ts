@@ -18,7 +18,7 @@ export type AuthUser = {
   role: UserRole;
   orgId: string | null;
   hasCompletedOnboarding: boolean;
-  /** Chosen once at sign-up; null for accounts that have not chosen yet. */
+  /** Chosen once during onboarding; null for accounts that have not chosen yet. */
   accountType?: AccountType | null;
   avatarUrl?: string | null;
   organizationMembership?: { orgId: string; role: "owner" | "staff" } | null;
@@ -34,10 +34,8 @@ export type AuthFormValues = z.infer<typeof authFormSchema>;
 
 export type LoginInput = LoginFormValues & { invitationToken?: string };
 export type AccountType = "personal" | "organization";
-export type RegisterInput = Omit<RegisterFormValues, "confirmPassword" | "accountType"> & {
+export type RegisterInput = Omit<RegisterFormValues, "confirmPassword"> & {
   invitationToken?: string;
-  /** Left out for invited accounts: they join the inviting organization. */
-  accountType?: AccountType;
 };
 
 export type AuthSession = {

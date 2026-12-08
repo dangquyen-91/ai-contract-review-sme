@@ -137,7 +137,7 @@ export function SubscriptionConfirmation({
               />
               <p>
                 {plan.audience === "business"
-                  ? "Hạn mức dùng chung trong tổ chức. Giới hạn thành viên đã bao gồm Owner."
+                  ? "Hạn mức dùng chung trong tổ chức. Giới hạn thành viên đã bao gồm chủ tổ chức."
                   : "Hạn mức dành riêng cho tài khoản. Gói miễn phí được cấp theo tháng dương lịch, giờ Việt Nam."}
               </p>
             </div>

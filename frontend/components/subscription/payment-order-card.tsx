@@ -7,7 +7,7 @@ import {
   topUpKindLabel,
 } from "@/lib/subscription/payment-state";
 import { formatMoney } from "@/lib/subscription/subscription-plans";
-import { paymentActionNames as actionNames, paymentPlanNames as planNames, paymentStatusBadge } from "@/lib/subscription/payment-labels";
+import { paymentActionNames as actionNames, paymentPlanName, paymentStatusBadge } from "@/lib/subscription/payment-labels";
 import type { PaymentOrder } from "@/types/payment";
 
 export type PaymentOrderView = "detail" | "receipt";
@@ -58,7 +58,7 @@ export function PaymentOrderCard({
                 : order.purpose === "top_up"
                   ? `Mua thêm ${order.topUpUnits ?? ""} lượt ${topUpKindLabel(order)}`
                   : order.planCode
-                  ? planNames[order.planCode]
+                  ? paymentPlanName(order.planCode)
                   : "Gói dịch vụ"}{" "}
               <span className="mx-1.5 text-[#c3cddd]">·</span>{" "}
               {order.purpose === "contract_review" || order.purpose === "top_up"

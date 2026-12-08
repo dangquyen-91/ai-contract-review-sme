@@ -1,5 +1,6 @@
 import { Schema, model, InferSchemaType } from 'mongoose';
 
+/** Plans seeded on every boot; Managers can add more plans with codes of their own. */
 export const PLAN_CODES = [
   'personal_free',
   'personal_pro',
@@ -8,10 +9,13 @@ export const PLAN_CODES = [
   // Granted once per organization owner; never sold or listed in the catalog.
   'business_trial',
 ] as const;
-export type PlanCode = (typeof PLAN_CODES)[number];
+export type DefaultPlanCode = (typeof PLAN_CODES)[number];
+export type PlanCode = string;
+// Lower-case letters, digits and underscores, starting with a letter.
+export const PLAN_CODE_PATTERN = /^[a-z][a-z0-9_]{2,39}$/;
 
 export const planFields = {
-  code: { type: String, enum: PLAN_CODES, required: true },
+  code: { type: String, match: PLAN_CODE_PATTERN, required: true },
   name: { type: String, required: true },
   audience: { type: String, enum: ['personal', 'business'], required: true },
   price: { type: Number, required: true, min: 0 },
@@ -23,7 +27,15 @@ export const planFields = {
   // A legal expert can verify the AI review results of accounts on this plan.
   expertSupport: { type: Boolean, default: false },
 } as const;
-const planSchema = new Schema(planFields, { timestamps: true });
+const planSchema = new Schema(
+  {
+    ...planFields,
+    // A plan taken off sale is hidden from the price list and cannot be bought or chosen
+    // for a downgrade; periods already paid keep it until they end.
+    isActive: { type: Boolean, default: true, required: true },
+  },
+  { timestamps: true },
+);
 planSchema.index({ code: 1 }, { unique: true });
 export const PlanModel = model('Plan', planSchema);
 export type Plan = InferSchemaType<typeof planSchema>;
@@ -44,7 +56,7 @@ const subscriptionSchema = new Schema(
     scheduledDowngrade: {
       type: new Schema(
         {
-          planCode: { type: String, enum: PLAN_CODES, required: true },
+          planCode: { type: String, required: true },
           effectiveAt: { type: Date, required: true },
         },
         { _id: false },
@@ -58,7 +70,7 @@ export const SubscriptionModel = model('Subscription', subscriptionSchema);
 
 const periodSchema = new Schema(
   {
-    orgId: { type: Schema.Types.ObjectId, ref: 'Organization', required: true, index: true },
+    orgId: { type: Schema.Types.ObjectId, required: true, index: true },
     key: { type: String, required: true, unique: true },
     plan: { type: new Schema(planFields, { _id: false }), required: true },
     startsAt: { type: Date, required: true },
@@ -113,7 +125,7 @@ export const TopUpPackModel = model('TopUpPack', topUpPackSchema);
 
 const usageRunSchema = new Schema(
   {
-    orgId: { type: Schema.Types.ObjectId, ref: 'Organization', required: true, index: true },
+    orgId: { type: Schema.Types.ObjectId, required: true, index: true },
     userId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     contractId: { type: Schema.Types.ObjectId, ref: 'Contract' },
     draftId: { type: Schema.Types.ObjectId, ref: 'ContractDraft' },

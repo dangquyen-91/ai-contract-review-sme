@@ -17,7 +17,7 @@ const { OrganizationModel } = require('../dist/models/organization.model');
 const { sessionFor } = require('../dist/services/identity/auth.service');
 const { getTemplate } = require('../dist/services/drafting/templates');
 let app, repl, manager, personal;
-const base = '/api/v1/manager/contract-templates';
+const base = '/api/v1/contract-templates';
 async function member(role) {
   const user = await UserModel.create({ name: 'Template tester', email: `${role}-${new mongoose.Types.ObjectId()}@example.com`, passwordHash: 'unused', emailVerifiedAt: new Date(), ...(['manager', 'administrator', 'expert'].includes(role) ? { platformRole: role } : {}) });
   if (['owner', 'staff'].includes(role)) {

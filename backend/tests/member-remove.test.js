@@ -110,17 +110,17 @@ test('UTCID11: removing the same member twice at the same time frees one seat on
   expect((await getSubscription(owner.id, company.id)).members).toMatchObject({ count: 1, available: 2 });
 });
 
-test('UTCID12: a removed member who joins again needs the new session; the old token stays invalid', async () => {
+test('UTCID12: a removed member becomes a personal account that cannot be invited again; the old token stays invalid', async () => {
   const { company, owner, staff } = await team();
   const old = staff.testSession;
   expect((await remove(company.id, staff.id, owner)).status).toBe(204);
-  staff.testSession = await sessionOf(staff);
-  const { token } = await seedInvitation(company, owner, { email: staff.email });
-  const accepted = await call('post', '/invitations/accept', staff, { token });
-  expect(accepted.status).toBe(200);
-  expect(accepted.body.data.user).toMatchObject({ orgId: company.id, role: 'staff' });
-  staff.testSession = old;
   expect((await call('get', `/organizations/${company.id}`, staff)).status).toBe(401);
-  staff.testSession = { accessToken: accepted.body.data.accessToken };
-  expect((await call('get', `/organizations/${company.id}`, staff)).status).toBe(200);
+  staff.testSession = await sessionOf(staff);
+  const items = (await call('get', '/auth/workspaces', staff)).body.data.items;
+  expect(items.map((item) => item.key)).toEqual(['personal']);
+  const again = await call('post', `/organizations/${company.id}/invitations`, owner, { email: staff.email, role: 'staff' });
+  expect(again.status).toBe(409);
+  expect(again.body.error.code).toBe('EMAIL_ALREADY_REGISTERED');
+  staff.testSession = old;
+  expect((await call('get', '/auth/workspaces', staff)).status).toBe(401);
 });

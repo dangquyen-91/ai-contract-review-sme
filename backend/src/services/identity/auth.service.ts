@@ -53,8 +53,6 @@ export async function register(input: RegisterInput) {
     name: input.name,
     passwordHash: await bcrypt.hash(input.password, 10),
     invitationToken: input.invitationToken,
-    // Invited accounts join the inviting organization, so they make no choice of their own.
-    accountType: input.invitationToken ? undefined : input.accountType,
   });
 }
 

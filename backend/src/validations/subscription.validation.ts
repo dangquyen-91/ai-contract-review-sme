@@ -1,10 +1,12 @@
 import { z } from 'zod';
-import { PLAN_CODES } from '../models/subscription.model';
+import { PLAN_CODE_PATTERN } from '../models/subscription.model';
 import { AppError } from '../errors/AppError';
 import { Request } from 'express';
 
-export const downgradeSchema = z.object({ planCode: z.enum(PLAN_CODES) });
-export const planQuoteSchema = z.object({ planCode: z.enum(PLAN_CODES) });
+// The plan itself is looked up by the service: Managers can add plans at any time.
+const planCode = z.string().regex(PLAN_CODE_PATTERN, 'Mã gói không hợp lệ.');
+export const downgradeSchema = z.object({ planCode });
+export const planQuoteSchema = z.object({ planCode });
 
 export function getIdempotencyKey(req: Request) {
   const key = req.get('Idempotency-Key');

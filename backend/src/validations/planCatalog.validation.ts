@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { TOP_UP_PACK_CODES } from '../models/subscription.model';
-import { MANAGED_PLAN_CODES } from '../services/billing/planCatalog.service';
+import { PLAN_CODE_PATTERN, TOP_UP_PACK_CODES } from '../models/subscription.model';
+import { BUSINESS_TRIAL_CODE } from '../services/billing/planCatalog.service';
 
 const MAX_PRICE = 100_000_000;
 const MAX_UNITS = 1_000_000;
@@ -12,7 +12,13 @@ const atLeastOneChange = (value: Record<string, unknown>) =>
   Object.keys(value).some((key) => key !== 'updatedAt' && value[key] !== undefined);
 const CHANGE_REQUIRED = 'Vui lòng cập nhật ít nhất một trường.';
 
-export const planCodeParams = z.object({ code: z.enum(MANAGED_PLAN_CODES) });
+const PLAN_CODE_RULE = 'Mã gói dài 3–40 ký tự, bắt đầu bằng chữ thường, chỉ gồm chữ thường không dấu, số và dấu gạch dưới.';
+// The business trial is granted by the system and never managed in the catalog.
+const planCode = z
+  .string()
+  .regex(PLAN_CODE_PATTERN, PLAN_CODE_RULE)
+  .refine((code) => code !== BUSINESS_TRIAL_CODE, 'Gói dùng thử được hệ thống cấp và không thể quản lý tại đây.');
+export const planCodeParams = z.object({ code: planCode });
 export const topUpPackCodeParams = z.object({ code: z.enum(TOP_UP_PACK_CODES) });
 
 export const updatePlanBody = z
@@ -38,3 +44,19 @@ export const updateTopUpPackBody = z
   })
   .strict()
   .refine(atLeastOneChange, CHANGE_REQUIRED);
+
+export const createPlanBody = z
+  .object({
+    code: z.string().trim().pipe(planCode),
+    name,
+    audience: z.enum(['personal', 'business']),
+    price: count(0, MAX_PRICE),
+    analysisLimit: count(0),
+    draftingLimit: count(0),
+    chatLimit: count(0),
+    memberLimit: count(1, 1000),
+    expertSupport: z.boolean().default(false),
+  })
+  .strict();
+
+export const planStatusBody = z.object({ updatedAt, isActive: z.boolean() }).strict();

@@ -182,7 +182,7 @@ export function SubscriptionCatalogCard({
         {note ??
           (personal
             ? "Hạn mức được tính riêng trong mỗi kỳ tháng."
-            : "Hạn mức chia sẻ cho tổ chức. Số thành viên đã bao gồm Owner.")}
+            : "Hạn mức chia sẻ cho tổ chức. Số thành viên đã bao gồm chủ tổ chức.")}
       </p>
     </article>
   );

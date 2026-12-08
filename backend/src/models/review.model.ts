@@ -60,7 +60,7 @@ const reviewSchema = new Schema(
   {
     contractId: { type: Types.ObjectId, ref: 'Contract', required: true },
     versionId: { type: Types.ObjectId, ref: 'ContractVersion', required: true },
-    orgId: { type: Types.ObjectId, ref: 'Organization', required: true, index: true },
+    orgId: { type: Types.ObjectId, required: true, index: true },
     requestedBy: { type: Types.ObjectId, ref: 'User', required: true },
     idempotencyKey: { type: String, required: true },
     usageRunId: { type: Types.ObjectId, ref: 'UsageRun', required: true },

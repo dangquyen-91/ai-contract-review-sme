@@ -3,11 +3,49 @@
 import { useState } from "react";
 import { FilePlus2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { cn } from "@/lib/utils";
 import { useCreateLegalSourceMutation } from "@/hooks/legal-sources/use-legal-sources";
 import { useLegalSourceUpload } from "@/hooks/legal-sources/use-legal-source-upload";
 import { LegalSourceForm } from "./legal-source-form";
+import { LegalSourceDialogBody, LegalSourceDialogHeader, legalSourceDialogClass, legalSourceTallDialogClass } from "./legal-source-dialog-layout";
 import type { LegalSource } from "@/types/legal-sources";
+
+const steps = ["Thông tin & tải tệp", "Xem trước & xác nhận"];
+
+function CreateSteps({ current }: { current: number }) {
+  return (
+    <ol aria-label="Các bước thêm nguồn" className="flex flex-wrap gap-2 text-ui-meta">
+      {steps.map((label, index) => (
+        <li
+          key={label}
+          aria-current={current === index ? "step" : undefined}
+          className={cn(
+            "rounded-full border px-3 py-1",
+            current === index ? "border-primary/30 bg-accent font-semibold text-primary" : "border-border text-muted-foreground",
+          )}
+        >
+          {index + 1}. {label}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function DiscardNotice({ onKeep, onDiscard }: { onKeep: () => void; onDiscard: () => void }) {
+  return (
+    <LegalSourceDialogBody>
+      <div role="alert" className="rounded-xl border border-border bg-muted p-4">
+        <p className="text-ui font-medium">Bỏ thông tin đang nhập?</p>
+        <p className="mt-1 text-ui-meta text-muted-foreground">Thông tin và tệp đã chọn sẽ không được lưu.</p>
+        <div className="mt-3 flex flex-wrap gap-3">
+          <Button size="sm" variant="outline" onClick={onKeep} ref={(node) => { node?.focus(); }}>Tiếp tục nhập</Button>
+          <Button size="sm" variant="destructive" onClick={onDiscard}>Bỏ thay đổi</Button>
+        </div>
+      </div>
+    </LegalSourceDialogBody>
+  );
+}
 
 export function LegalSourceCreateDialog({ initialCode, onSaved, onClose }: { initialCode?: string; onSaved: (source: LegalSource) => void; onClose: () => void }) {
   const mutation = useCreateLegalSourceMutation();
@@ -19,27 +57,22 @@ export function LegalSourceCreateDialog({ initialCode, onSaved, onClose }: { ini
     if (dirty) setDiscard(true);
     else onClose();
   }
-  return <Dialog open onOpenChange={(open) => { if (!open) requestClose(); }}>
-    <DialogContent busy={upload.pending} className="flex h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 sm:h-auto sm:max-w-3xl">
-      <DialogHeader className="shrink-0 p-5 pr-12 text-left sm:p-6 sm:pr-12">
-        <span className="grid size-10 place-items-center rounded-xl bg-accent text-primary"><FilePlus2 aria-hidden="true" className="size-5" /></span>
-        <DialogTitle>Thêm nguồn pháp lý</DialogTitle>
-        <DialogDescription>Nhập thông tin và kiểm tra tài liệu trước khi thêm vào kho.</DialogDescription>
-        <ol aria-label="Các bước thêm nguồn" className="mt-2 flex flex-wrap gap-x-5 gap-y-2 text-ui-meta">
-          {["Thông tin & tải tệp", "Xem trước & xác nhận"].map((label, index) => <li key={label} aria-current={Number(Boolean(upload.preview)) === index ? "step" : undefined} className={Number(Boolean(upload.preview)) === index ? "font-semibold text-primary" : "text-muted-foreground"}>{index + 1}. {label}</li>)}
-        </ol>
-      </DialogHeader>
-      {discard && <div role="alert" className="mx-5 mb-4 shrink-0 rounded-xl border border-border bg-muted p-4 sm:mx-6">
-        <p className="text-ui font-medium">Bỏ thông tin đang nhập?</p>
-        <p className="mt-1 text-ui-meta text-muted-foreground">Thông tin và tệp đã chọn sẽ không được lưu.</p>
-        <div className="mt-3 flex flex-wrap gap-3">
-          <Button size="sm" variant="outline" onClick={() => setDiscard(false)} ref={(node) => { node?.focus(); }}>Tiếp tục nhập</Button>
-          <Button size="sm" variant="destructive" onClick={onClose}>Bỏ thay đổi</Button>
+  return (
+    <Dialog open onOpenChange={(open) => { if (!open) requestClose(); }}>
+      <DialogContent busy={upload.pending} className={cn(legalSourceDialogClass, legalSourceTallDialogClass, "sm:max-w-3xl")}>
+        <LegalSourceDialogHeader
+          icon={FilePlus2}
+          title="Thêm nguồn pháp lý"
+          description="Nhập thông tin và kiểm tra tài liệu trước khi thêm vào kho."
+        >
+          <CreateSteps current={upload.preview ? 1 : 0} />
+        </LegalSourceDialogHeader>
+        {discard && <DiscardNotice onKeep={() => setDiscard(false)} onDiscard={onClose} />}
+        {/* Kept mounted while the discard notice shows so the typed values and chosen file survive. */}
+        <div hidden={discard} className={discard ? "hidden" : "flex min-h-0 flex-1 flex-col"}>
+          <LegalSourceForm upload={upload} defaultCode={initialCode} onCancel={requestClose} onChange={() => setDirty(true)} />
         </div>
-      </div>}
-      <div hidden={discard} className={discard ? "hidden" : "flex min-h-0 flex-1 flex-col"}>
-        <LegalSourceForm upload={upload} defaultCode={initialCode} onCancel={requestClose} onChange={() => setDirty(true)} />
-      </div>
-    </DialogContent>
-  </Dialog>;
+      </DialogContent>
+    </Dialog>
+  );
 }

@@ -4,9 +4,7 @@ const segmented = require('./segmented');
 const { randomUUID } = require('crypto');
 const { UserModel } = require('../../dist/models/user.model');
 const { ExpertReviewModel } = require('../../dist/models/expertReview.model');
-const { ExpertActionModel } = require('../../dist/models/expertAction.model');
 const { ExpertWorkRecordModel } = require('../../dist/models/expertWorkRecord.model');
-const { ExpertChatMessageModel } = require('../../dist/models/expertChatMessage.model');
 const verification = require('../../dist/services/review/verification.service');
 const { PlanModel, SubscriptionPeriodModel } = require('../../dist/models/subscription.model');
 
@@ -60,8 +58,22 @@ const confirmAll = (ctx) =>
   Promise.all(ctx.findings.map((finding) => verification.decideFinding(ctx.expert.id, ctx.review, finding.id, { verdict: 'confirmed' })));
 const sessionOf = (ctx) => ExpertReviewModel.findOne({ reviewId: ctx.reviewId }).lean();
 const message = (content, attempt = 1, clientMessageId = randomUUID()) => ({ attempt, clientMessageId, content });
+/** The expert actions recorded on a finding, oldest first (stored on the verification session). */
+async function actionsOf(finding) {
+  const id = String(finding._id ?? finding);
+  const sessions = await ExpertReviewModel.find({ 'actions.riskFindingId': id }).select('+actions').lean();
+  return sessions
+    .flatMap((session) => session.actions)
+    .filter((action) => String(action.riskFindingId) === id)
+    .sort((a, b) => a.createdAt - b.createdAt);
+}
+/** The chat messages of a contract's verification sessions, in sending order. */
+async function messagesOf(contractId) {
+  const sessions = await ExpertReviewModel.find({ contractId }).select('+messages').lean();
+  return sessions.flatMap((session) => session.messages ?? []).sort((a, b) => a.attempt - b.attempt || a.sequence - b.sequence);
+}
 
 module.exports = {
-  ...segmented, ...verification, addAiFinding: segmented.addFinding, UserModel, ExpertReviewModel, ExpertActionModel, ExpertWorkRecordModel, ExpertChatMessageModel,
-  expert, actorOf, subscribe, reviewed, request, requested, claimed, confirmAll, sessionOf, message, randomUUID,
+  ...segmented, ...verification, addAiFinding: segmented.addFinding, UserModel, ExpertReviewModel, ExpertWorkRecordModel,
+  expert, actorOf, subscribe, reviewed, request, requested, claimed, confirmAll, sessionOf, message, actionsOf, messagesOf, randomUUID,
 };

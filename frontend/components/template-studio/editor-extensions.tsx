@@ -65,13 +65,23 @@ function TemplateFieldView({ node }: NodeViewProps) {
       className={styles.fieldWrap}
       contentEditable={false}
     >
-      <button
-        type="button"
+      {/* A span, not a <button>: a button is always laid out as one block, so a long value
+          could not wrap and pushed the line before it apart in justified text. */}
+      <span
+        role="button"
+        tabIndex={context.readOnly ? -1 : 0}
         data-field-key={key}
-        className={`${styles.field} ${value ? styles.fieldFilled : styles.fieldEmpty}`}
-        disabled={context.readOnly}
+        className={`${styles.field} ${context.readOnly ? styles.fieldReadOnly : value ? styles.fieldFilled : styles.fieldEmpty}`}
+        aria-disabled={context.readOnly || undefined}
         onMouseDown={(event) => event.preventDefault()}
-        onClick={() => context.onEdit(key)}
+        onClick={() => {
+          if (!context.readOnly) context.onEdit(key);
+        }}
+        onKeyDown={(event) => {
+          if (context.readOnly || (event.key !== "Enter" && event.key !== " ")) return;
+          event.preventDefault();
+          context.onEdit(key);
+        }}
         title={field?.label}
         aria-label={`Điền ${field?.label ?? key}`}
       >
@@ -83,7 +93,7 @@ function TemplateFieldView({ node }: NodeViewProps) {
               context.template,
               node.attrs.format ?? undefined,
             )}
-      </button>
+      </span>
     </NodeViewWrapper>
   );
 }

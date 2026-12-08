@@ -6,7 +6,7 @@ const clauseSchema = new Schema(
   {
     contractVersionId: { type: Types.ObjectId, ref: 'ContractVersion', required: true, index: true },
     reviewId: { type: Types.ObjectId, ref: 'Review', required: true },
-    orgId: { type: Types.ObjectId, ref: 'Organization', required: true, index: true },
+    orgId: { type: Types.ObjectId, required: true, index: true },
     index: { type: Number, required: true },
     title: { type: String },
     text: { type: String, required: true, ...encryptedString },

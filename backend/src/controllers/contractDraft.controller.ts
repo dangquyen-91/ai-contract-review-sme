@@ -8,6 +8,7 @@ import { listStudioLaws, previewStudioLaw } from '../services/drafting/studioLeg
 import { studioLawQuerySchema } from '../validations/studio.validation';
 
 import { recordActivity } from '../services/audit/activity.service';
+import { recognizeDraftFields } from '../services/drafting/fieldRecognition.service';
 
 const draftTarget = (draft: { id?: unknown; _id?: unknown; title?: string | null }) => ({ type: 'draft', id: String(draft.id ?? draft._id), label: draft.title ?? null });
 
@@ -62,6 +63,10 @@ export const updateDraftHandler = asyncHandler(async (req, res) => {
 
 export const generateDraftHandler = asyncHandler(async (req, res) => {
   ok(res, await service.generateDraft(req.user!, req.params.id, req.body.revision));
+});
+
+export const recognizeFieldsHandler = asyncHandler(async (req, res) => {
+  ok(res, await recognizeDraftFields(req.user!, req.params.id, req.body.revision));
 });
 
 export const copyToLatestTemplateHandler = asyncHandler(async (req, res) => {

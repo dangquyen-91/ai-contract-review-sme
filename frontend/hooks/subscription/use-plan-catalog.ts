@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { planCatalogApi } from "@/lib/api/plan-catalog";
 import { planKeys } from "@/lib/query-keys/plans";
-import type { CatalogPlan, CatalogTopUpPack, PlanChanges, TopUpPackChanges } from "@/types/plan-catalog";
+import type { CatalogPlan, CatalogTopUpPack, NewPlan, PlanChanges, TopUpPackChanges } from "@/types/plan-catalog";
 
 export function usePlanCatalog() {
   return useQuery({
@@ -26,9 +26,17 @@ export function usePlanCatalogActions() {
     mutationFn: ({ plan, changes }: { plan: CatalogPlan; changes: PlanChanges }) => planCatalogApi.updatePlan(plan, changes),
     onSettled: refresh,
   });
+  const createPlan = useMutation({
+    mutationFn: (plan: NewPlan) => planCatalogApi.createPlan(plan),
+    onSettled: refresh,
+  });
+  const setPlanStatus = useMutation({
+    mutationFn: ({ plan, isActive }: { plan: CatalogPlan; isActive: boolean }) => planCatalogApi.setPlanStatus(plan, isActive),
+    onSettled: refresh,
+  });
   const updateTopUpPack = useMutation({
     mutationFn: ({ pack, changes }: { pack: CatalogTopUpPack; changes: TopUpPackChanges }) => planCatalogApi.updateTopUpPack(pack, changes),
     onSettled: refresh,
   });
-  return { updatePlan, updateTopUpPack };
+  return { updatePlan, createPlan, setPlanStatus, updateTopUpPack };
 }

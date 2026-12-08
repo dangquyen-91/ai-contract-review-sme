@@ -1,29 +1,34 @@
 // Unit test cases for SUB-09 activateTopUp (UTCID01–UTCID10 in the test-case sheet).
-const { start, stop, nextNumber, business, addPeriod, periodById, expectError, UsageTopUpModel } = require('./helpers/billing');
+const { start, stop, business, addPeriod, periodById, expectError, openOrder, PaymentModel } = require('./helpers/billing');
 const { activateTopUp } = require('../dist/services/billing/topUp.service');
 
-const activate = (space, fields = {}) =>
-  activateTopUp({
-    orgId: space.id, packCode: 'business_analysis_50', amount: 199000, paymentReference: `topup-${nextNumber()}`, ...fields,
-  });
+/** A paid top-up order of the organization, as the payment adapter settles it. */
+const topUpOrder = (space, packCode = 'business_analysis_50') =>
+  openOrder(space, { purpose: 'top_up', planCode: undefined, packCode, action: 'purchase', amount: 199000, status: 'paid', isOpen: false });
+const activate = async (space, fields = {}) => {
+  const order = fields.order ?? (await topUpOrder(space));
+  return activateTopUp({ paymentId: order.id, orgId: space.id, packCode: order.packCode, ...fields });
+};
 async function paidCompany(options) {
   const space = await business();
   return { space, period: await addPeriod(space, 'business_starter', options) };
 }
-const creditsOf = (space) => UsageTopUpModel.countDocuments({ orgId: space.id });
+const creditsOf = (space) => PaymentModel.countDocuments({ orgId: space.id, topUpCredit: { $exists: true } });
 const bonusOf = async (period) => (await periodById(period)).analysisBonus;
-const REUSED = 'Mã tham chiếu thanh toán đã được dùng cho giao dịch khác.';
+const NO_ORDER = 'Không tìm thấy đơn mua thêm lượt tương ứng.';
 const NO_PERIOD = 'Không tìm thấy kỳ gói để cộng lượt mua thêm.';
 
 beforeAll(start);
 afterAll(stop);
 
-test('UTCID01: the units are added to the active paid period and recorded', async () => {
+test('UTCID01: the units are added to the active paid period and recorded on the payment', async () => {
   const { space, period } = await paidCompany();
-  const credit = await activate(space);
-  expect(credit).toMatchObject({ kind: 'analysis', units: 50, amount: 199000, packCode: 'business_analysis_50' });
+  const order = await topUpOrder(space);
+  const credit = await activate(space, { order });
+  expect(credit).toMatchObject({ units: 50 });
   expect(String(credit.periodId)).toBe(period.id);
   expect(await bonusOf(period)).toBe(50);
+  expect((await PaymentModel.findById(order.id)).topUpCredit).toMatchObject({ units: 50 });
 });
 
 test('UTCID02: a second purchase adds to the first', async () => {
@@ -36,9 +41,11 @@ test('UTCID02: a second purchase adds to the first', async () => {
 
 test('UTCID03: the same payment activated twice is credited once', async () => {
   const { space, period } = await paidCompany();
-  const first = await activate(space, { paymentReference: 'topup-twice' });
-  const second = await activate(space, { paymentReference: 'topup-twice' });
-  expect(second.id).toBe(first.id);
+  const order = await topUpOrder(space);
+  const first = await activate(space, { order });
+  const second = await activate(space, { order });
+  expect(String(second.periodId)).toBe(String(first.periodId));
+  expect(second.creditedAt).toEqual(first.creditedAt);
   expect(await bonusOf(period)).toBe(50);
 });
 
@@ -56,23 +63,26 @@ test('UTCID05: a late payment without an active period is credited to the period
   expect(await bonusOf(ended)).toBe(50);
 });
 
-test('UTCID06: a payment reference used for another pack is rejected', async () => {
+test('UTCID06: a payment settled for another pack is rejected', async () => {
   const { space, period } = await paidCompany();
-  await activate(space, { paymentReference: 'topup-other-pack' });
-  await expectError(activate(space, { paymentReference: 'topup-other-pack', packCode: 'business_chat_300' }), REUSED, 409);
+  const order = await topUpOrder(space);
+  await expectError(activate(space, { order, packCode: 'business_chat_300' }), NO_ORDER, 409);
   expect((await periodById(period)).chatBonus).toBe(0);
+  expect(await creditsOf(space)).toBe(0);
 });
 
-test('UTCID07: a payment reference used by another organization is rejected', async () => {
+test('UTCID07: a payment of another organization is rejected', async () => {
   const [first, second] = [await paidCompany(), await paidCompany()];
-  await activate(first.space, { paymentReference: 'topup-other-org' });
-  await expectError(activate(second.space, { paymentReference: 'topup-other-org' }), REUSED, 409);
+  const order = await topUpOrder(first.space);
+  await expectError(activate(second.space, { order }), NO_ORDER, 409);
   expect(await bonusOf(second.period)).toBe(0);
 });
 
 test('UTCID08: a pack that no longer exists is rejected', async () => {
   const { space, period } = await paidCompany();
-  await expectError(activate(space, { packCode: 'gold' }), 'Gói mua thêm lượt không còn tồn tại.', 409);
+  const order = await topUpOrder(space);
+  await PaymentModel.collection.updateOne({ _id: order._id }, { $set: { packCode: 'gold' } });
+  await expectError(activate(space, { order, packCode: 'gold' }), 'Gói mua thêm lượt không còn tồn tại.', 409);
   expect(await bonusOf(period)).toBe(0);
 });
 

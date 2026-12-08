@@ -26,8 +26,7 @@ const adminNavigation: NavigationItem[] = [
 ];
 
 const supportNavigation: NavigationItem[] = [
-  { key: "sample-report", href: "/sample-report", label: "Báo cáo mẫu", icon: "search", group: "Hỗ trợ" },
-  { key: "plans", href: "/pricing", label: "Gói dịch vụ", icon: "sparkle" },
+  { key: "plans", href: "/pricing", label: "Gói dịch vụ", icon: "sparkle", group: "Hỗ trợ" },
 ];
 
 export function getDashboardNavigation(role: DashboardRole): NavigationItem[] {

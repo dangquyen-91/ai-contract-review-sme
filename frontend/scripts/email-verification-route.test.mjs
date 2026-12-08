@@ -20,7 +20,7 @@ function load(file, deps = {}, globals = {}) {
 const storage = load('../lib/auth/email-verification-session.ts');
 const navigation = load('../lib/auth/auth-return.ts', {
   '@/lib/routing/workspace-path': { workspacePath: () => '/dashboard/user' },
-  '@/types/subscription': { planCodes: ['personal_pro'] },
+  '@/types/subscription': { PLAN_CODE_PATTERN: /^[a-z][a-z0-9_]{2,39}$/ },
 });
 const challenge = {
   verificationRequired: true, challengeId: 'a'.repeat(64), email: 'member@example.com',

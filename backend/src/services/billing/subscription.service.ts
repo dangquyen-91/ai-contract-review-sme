@@ -228,7 +228,9 @@ export async function migratePersonalDraftingBenefits(now = new Date()) {
   return { plans, periods };
 }
 
-export const listPlans = () => PlanModel.find().sort({ price: 1 }).select('-__v').lean();
+/** The plans on sale, cheapest first. */
+export const listPlans = () =>
+  PlanModel.find({ isActive: { $ne: false } }).sort({ price: 1 }).select('-__v').lean();
 
 // Shared organization lock: payments, downgrade changes and invitation acceptance serialize here.
 export async function lockSubscriptionOrganization(orgId: string, session: ClientSession) {
@@ -377,9 +379,11 @@ async function renewalState(
   })
     .sort({ endsAt: -1 })
     .session(session);
-  if (!latest) return { status: 'none' as const, planCode: null, payable: false, dueAt: null, opensAt: null, graceUntil: null };
+  if (!latest)
+    return { status: 'none' as const, planCode: null, payable: false, offSale: false, dueAt: null, opensAt: null, graceUntil: null };
   const planCode = scheduled?.planCode ?? latest.plan.code;
-  const next = await PlanModel.findOne({ code: planCode }).select('price').session(session).lean();
+  const next = await PlanModel.findOne({ code: planCode }).select('price isActive').session(session).lean();
+  const offSale = next?.isActive === false && scheduled?.planCode !== planCode;
   const status =
     latest.startsAt > now
       ? ('renewed' as const)
@@ -392,7 +396,9 @@ async function renewalState(
     status,
     planCode,
     // A downgrade to a free plan simply lapses; there is nothing to pay.
-    payable: (next?.price ?? 0) > 0,
+    // A plan taken off sale cannot be renewed, unless the renewal was already scheduled.
+    payable: (next?.price ?? 0) > 0 && !offSale,
+    offSale,
     dueAt: latest.endsAt,
     opensAt: renewalOpensAt(latest.endsAt),
     graceUntil: new Date(latest.endsAt.getTime() + RENEWAL_GRACE_MS),
@@ -490,6 +496,9 @@ export async function assertInvitationCapacity(orgId: string, session: ClientSes
     );
 }
 
+const planOffSale = () =>
+  AppError.conflict('Gói này đã ngừng bán. Vui lòng chọn gói khác.', 'PLAN_NOT_AVAILABLE');
+
 export async function scheduleDowngrade(userId: string, orgId: string, planCode: PlanCode) {
   await requireSubscriptionAccess(userId, orgId, true);
   return mongoose.connection.transaction(async (session) => {
@@ -509,6 +518,8 @@ export async function scheduleDowngrade(userId: string, orgId: string, planCode:
       throw AppError.conflict('Lịch hạ gói đã được thanh toán nên không thể thay thế.');
     }
     const target = await PlanModel.findOne({ code: planCode }).session(session);
+    if (!target) throw AppError.notFound('Không tìm thấy gói dịch vụ.');
+    if (target.isActive === false) throw planOffSale();
     if (
       !period ||
       !target ||
@@ -602,13 +613,14 @@ export async function quotePlanCheckout(
   await requireSubscriptionAccess(userId, orgId, true);
   const plan = await PlanModel.findOne({ code: planCode }).lean();
   if (!plan) throw AppError.notFound('Không tìm thấy gói dịch vụ.');
-  const quote = await mongoose.connection.transaction(async (session) => {
+  const { scheduledRenewal, ...quote } = await mongoose.connection.transaction(async (session) => {
     await lockSubscriptionOrganization(orgId, session);
     const { period, subscription } = await resolveSubscription(orgId, session, now);
     const scheduled = subscription.scheduledDowngrade;
     const paid = period && period.plan.price > 0 ? period : null;
     let action: PlanCheckoutQuote['action'];
-    if (scheduled?.planCode === plan.code) action = 'renew';
+    const scheduledRenewal = scheduled?.planCode === plan.code;
+    if (scheduledRenewal) action = 'renew';
     else if (!paid) {
       // Within the grace period the lapsed plan is still renewed, not bought anew.
       const lapsed = await SubscriptionPeriodModel.findOne({
@@ -633,12 +645,19 @@ export async function quotePlanCheckout(
       credit,
       amount: action === 'downgrade' ? null : action === 'upgrade' ? upgradeAmount(plan.price, credit) : plan.price,
       quotedAt: now,
+      scheduledRenewal,
       blockReason: null as string | null,
       blockCode: null as string | null,
       blockStatus: null as number | null,
     };
   });
-  if (quote.amount !== null) {
+  // A plan taken off sale can only still be paid for as a downgrade already scheduled.
+  if (plan.isActive === false && !scheduledRenewal) {
+    const offSale = planOffSale();
+    quote.blockReason = offSale.message;
+    quote.blockCode = offSale.code ?? null;
+    quote.blockStatus = offSale.statusCode;
+  } else if (quote.amount !== null) {
     try {
       await validatePaidSubscriptionPurchase(
         { orgId, planCode, action: quote.action, amount: quote.amount, paymentReference: 'quote', orderedAt: now },

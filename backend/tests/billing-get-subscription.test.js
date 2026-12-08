@@ -1,4 +1,4 @@
-// Unit test cases for SUB-02 getSubscription (UTCID01–UTCID14 in the test-case sheet).
+// Unit test cases for SUB-02 getSubscription (UTCID01–UTCID15 in the test-case sheet).
 const {
   start, stop, call, errorOf, account, business, personal, addPeriod, schedule, seedInvitation,
 } = require('./helpers/billing');
@@ -130,4 +130,13 @@ test('UTCID14: a request without a token is rejected', async () => {
   const response = await get((await business()).id);
   expect(response.status).toBe(401);
   expect(errorOf(response)).toBe('Vui lòng đăng nhập để tiếp tục.');
+});
+
+test('UTCID15: Staff have no personal plan: their own account ID is refused', async () => {
+  const space = await business();
+  const staff = await account('staff', space.company._id);
+  const response = await get(staff.id, staff);
+  expect(response.status).toBe(403);
+  expect(errorOf(response)).toBe('Tài khoản thành viên tổ chức không có gói cá nhân.');
+  expect(response.body.data).toBeUndefined();
 });

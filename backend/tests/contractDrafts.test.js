@@ -439,7 +439,9 @@ test('labor v5 contains current legal references, required terms and guarded ter
   const labor = CONTRACT_TEMPLATES.find(template => template.code === 'labor');
   const content = labor.sections.map(section => section.body).join('\n');
   expect(labor.version).toBe(5);
-  expect(labor.legalBasis).toContain('74/2025/QH15');
+  expect(labor.legalBasis).toContain('45/2019/QH14');
+  expect(labor.legalBasis).toContain('145/2020/NĐ-CP');
+  expect(labor.legalBasis).not.toContain('74/2025/QH15');
   expect(labor.legalBasis).not.toContain('38/2013/QH13');
   for (const key of ['partnerGender', 'workplace', 'allowances', 'salaryReview', 'insurance', 'protection', 'training', 'weeklyRest']) {
     expect(labor.fields.find(field => field.key === key)?.required).toBe(true);

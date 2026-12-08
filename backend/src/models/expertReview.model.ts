@@ -52,7 +52,7 @@ const expertReviewSchema = new Schema(
   {
     reviewId: { type: Types.ObjectId, ref: 'Review', required: true, unique: true },
     contractId: { type: Types.ObjectId, ref: 'Contract', required: true },
-    orgId: { type: Types.ObjectId, ref: 'Organization', required: true },
+    orgId: { type: Types.ObjectId, required: true },
     status: { type: String, enum: EXPERT_REVIEW_STATUSES, required: true },
     attempt: { type: Number, required: true, default: 1 },
     chatSequence: { type: Number, default: 0 },

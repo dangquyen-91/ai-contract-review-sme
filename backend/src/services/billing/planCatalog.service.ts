@@ -1,4 +1,5 @@
 import { AppError } from '../../errors/AppError';
+import { escapeRegExp } from '../../utils/regex';
 import { PaymentModel } from '../../models/payment.model';
 import {
   PlanModel,
@@ -6,20 +7,27 @@ import {
   TopUpPackModel,
 } from '../../models/subscription.model';
 
-/** Plans a Manager can edit. The business trial is granted from code and never sold. */
-export const MANAGED_PLAN_CODES = ['personal_free', 'personal_pro', 'business_starter', 'business_pro'] as const;
-export type ManagedPlanCode = (typeof MANAGED_PLAN_CODES)[number];
+/** Granted by the system once per organization owner; never sold or managed in the catalog. */
+export const BUSINESS_TRIAL_CODE = 'business_trial';
+/** The free personal plan every personal account falls back to each month. */
+export const FREE_PLAN_CODE = 'personal_free';
 
 // payOS needs a positive amount; this matches the smallest upgrade charge.
 export const MIN_PAID_PRICE = 2000;
-// Upgrades and downgrades compare prices, so each audience keeps its plans in this order.
-const PLAN_TIERS: Record<'personal' | 'business', ManagedPlanCode[]> = {
-  personal: ['personal_free', 'personal_pro'],
-  business: ['business_starter', 'business_pro'],
-};
 const PLAN_FIELDS = ['name', 'price', 'analysisLimit', 'draftingLimit', 'chatLimit', 'memberLimit', 'expertSupport'] as const;
 const PACK_FIELDS = ['name', 'units', 'price'] as const;
 
+export type NewPlan = {
+  code: string;
+  name: string;
+  audience: 'personal' | 'business';
+  price: number;
+  analysisLimit: number;
+  draftingLimit: number;
+  chatLimit: number;
+  memberLimit: number;
+  expertSupport: boolean;
+};
 export type PlanChanges = Partial<{
   name: string;
   price: number;
@@ -54,7 +62,7 @@ function diff<T extends Record<string, unknown>>(before: T, changes: Partial<T>,
 /** Every plan and top-up pack with the number of orders that currently lock it. */
 export async function listPlanCatalog(now = new Date()) {
   const [plans, packs, locks] = await Promise.all([
-    PlanModel.find({ code: { $in: MANAGED_PLAN_CODES } }).sort({ audience: 1, price: 1 }).select('-__v').lean(),
+    PlanModel.find({ code: { $ne: BUSINESS_TRIAL_CODE } }).sort({ audience: 1, price: 1 }).select('-__v').lean(),
     TopUpPackModel.find().sort({ audience: 1, kind: 1, price: 1 }).select('-__v').lean(),
     PaymentModel.aggregate<{ _id: string; count: number }>([
       { $match: { isOpen: true, $or: [{ expiresAt: { $gt: now } }, { paidAt: { $ne: null } }] } },
@@ -68,8 +76,13 @@ export async function listPlanCatalog(now = new Date()) {
   };
 }
 
-function assertPlanRules(code: ManagedPlanCode, next: Required<PlanChanges> & { audience: string }, others: { code: string; price: number }[]) {
-  if (code === 'personal_free') {
+const SAME_PRICE = 'Mỗi gói cùng loại tài khoản phải có giá khác nhau, vì hệ thống dựa vào giá để xác định nâng hay hạ gói.';
+const NAME_TAKEN = 'Tên gói này đã được dùng. Vui lòng chọn tên khác.';
+const sameName = (name: string) => new RegExp(`^${escapeRegExp(name.trim())}$`, 'i');
+
+/** Price and limit rules shared by new and edited plans. */
+async function assertPlanRules(code: string, next: Required<PlanChanges> & { audience: string }) {
+  if (code === FREE_PLAN_CODE) {
     if (next.price !== 0) throw AppError.badRequest('Gói miễn phí phải giữ giá 0 đồng.');
   } else if (next.price < MIN_PAID_PRICE) {
     throw AppError.badRequest(`Giá gói trả phí tối thiểu ${MIN_PAID_PRICE.toLocaleString('vi-VN')} đồng.`);
@@ -79,36 +92,78 @@ function assertPlanRules(code: ManagedPlanCode, next: Required<PlanChanges> & { 
     // The startup seed restores a personal drafting limit of 0 to the default.
     if (next.draftingLimit < 1) throw AppError.badRequest('Gói cá nhân cần ít nhất 1 lượt soạn hợp đồng.');
   }
-  const tier = PLAN_TIERS[next.audience as 'personal' | 'business'];
-  const prices = new Map(others.map((plan) => [plan.code, plan.price]));
-  prices.set(code, next.price);
-  const ordered = tier.filter((item) => prices.has(item));
-  for (let index = 1; index < ordered.length; index++) {
-    if (prices.get(ordered[index])! <= prices.get(ordered[index - 1])!)
-      throw AppError.badRequest('Giá gói cao hơn phải lớn hơn giá gói thấp hơn cùng loại tài khoản.');
+  // Upgrades, downgrades and the upgrade credit compare plan prices within one audience.
+  if (await PlanModel.exists({ audience: next.audience, price: next.price, code: { $ne: code } }))
+    throw AppError.badRequest(SAME_PRICE);
+  if (await PlanModel.exists({ name: sameName(next.name), code: { $ne: code } })) throw AppError.conflict(NAME_TAKEN, 'PLAN_NAME_TAKEN');
+}
+
+const lockedPlan = () =>
+  AppError.conflict(
+    'Đang có đơn thanh toán chưa hoàn tất cho gói này. Vui lòng thử lại khi đơn đã được thanh toán hoặc hết hạn.',
+    'PLAN_PAYMENT_IN_PROGRESS',
+  );
+const stalePlan = () => AppError.conflict('Gói vừa được cập nhật. Vui lòng tải lại trước khi sửa.');
+
+/** Adds a paid plan to the price list; it is on sale at once. */
+export async function createPlan(input: NewPlan) {
+  if (input.code === BUSINESS_TRIAL_CODE || (await PlanModel.exists({ code: input.code })))
+    throw AppError.conflict('Mã gói này đã tồn tại. Vui lòng chọn mã khác.', 'PLAN_CODE_TAKEN');
+  if (input.price <= 0)
+    throw AppError.badRequest(`Giá gói trả phí tối thiểu ${MIN_PAID_PRICE.toLocaleString('vi-VN')} đồng.`);
+  await assertPlanRules(input.code, input);
+  try {
+    const created = await PlanModel.create({ ...input, currency: 'VND', isActive: true });
+    return created.toObject({ versionKey: false });
+  } catch (error) {
+    if ((error as { code?: number }).code === 11000)
+      throw AppError.conflict('Mã gói này đã tồn tại. Vui lòng chọn mã khác.', 'PLAN_CODE_TAKEN');
+    throw error;
   }
 }
 
 /** Changes the price, limits or name of a plan; paid periods keep the plan they bought. */
-export async function updatePlan(code: ManagedPlanCode, updatedAt: Date, changes: PlanChanges, now = new Date()) {
+export async function updatePlan(code: string, updatedAt: Date, changes: PlanChanges, now = new Date()) {
   const plan = await PlanModel.findOne({ code }).lean();
   if (!plan) throw AppError.notFound('Không tìm thấy gói dịch vụ.');
   const changed = diff(plan as Record<string, unknown>, changes, PLAN_FIELDS);
   if (!Object.keys(changed).length) return { plan, changes: changed };
   const next = { ...plan, ...changes } as Required<PlanChanges> & { audience: string };
-  const others = await PlanModel.find({ audience: plan.audience, code: { $ne: code } }).select('code price').lean();
-  assertPlanRules(code, next, others);
-  if (await PaymentModel.exists(openOrders('planCode', code, now)))
-    throw AppError.conflict(
-      'Đang có đơn thanh toán chưa hoàn tất cho gói này. Vui lòng thử lại khi đơn đã được thanh toán hoặc hết hạn.',
-      'PLAN_PAYMENT_IN_PROGRESS',
-    );
+  await assertPlanRules(code, next);
+  if (await PaymentModel.exists(openOrders('planCode', code, now))) throw lockedPlan();
   const set = Object.fromEntries(Object.keys(changed).map((field) => [field, (changes as Record<string, unknown>)[field]]));
   const updated = await PlanModel.findOneAndUpdate({ code, updatedAt }, { $set: set }, { new: true, runValidators: true })
     .select('-__v')
     .lean();
-  if (!updated) throw AppError.conflict('Gói vừa được cập nhật. Vui lòng tải lại trước khi sửa.');
+  if (!updated) throw stalePlan();
   return { plan: updated, changes: changed };
+}
+
+/**
+ * Takes a plan off sale or puts it back. The free personal plan stays on sale, and each
+ * audience keeps at least one paid plan on sale so accounts can still buy one.
+ */
+export async function setPlanStatus(code: string, updatedAt: Date, isActive: boolean, now = new Date()) {
+  const plan = await PlanModel.findOne({ code }).lean();
+  if (!plan) throw AppError.notFound('Không tìm thấy gói dịch vụ.');
+  if ((plan.isActive !== false) === isActive) return { plan, changed: false };
+  if (!isActive) {
+    if (code === FREE_PLAN_CODE) throw AppError.badRequest('Gói miễn phí cá nhân không thể ngừng bán.');
+    const onSale = await PlanModel.exists({
+      audience: plan.audience,
+      code: { $ne: code },
+      price: { $gt: 0 },
+      isActive: { $ne: false },
+    });
+    if (!onSale)
+      throw AppError.conflict('Cần giữ ít nhất một gói trả phí đang bán cho loại tài khoản này.', 'LAST_PLAN_ON_SALE');
+    if (await PaymentModel.exists(openOrders('planCode', code, now))) throw lockedPlan();
+  }
+  const updated = await PlanModel.findOneAndUpdate({ code, updatedAt }, { $set: { isActive } }, { new: true, runValidators: true })
+    .select('-__v')
+    .lean();
+  if (!updated) throw stalePlan();
+  return { plan: updated, changed: true };
 }
 
 /** Changes the price, units or name of a top-up pack. */

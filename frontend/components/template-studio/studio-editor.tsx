@@ -30,6 +30,9 @@ export function StudioEditor({
   onSelection,
   requestedField,
   onFieldHandled,
+  input,
+  unplaced,
+  onSaveInput,
 }: {
   document: StudioDocument;
   epoch: number;
@@ -39,8 +42,15 @@ export function StudioEditor({
   onSelection: (value: StudioSelection) => void;
   requestedField: string | null;
   onFieldHandled: () => void;
+  /** Values of the template fields, including those with no place in the text. */
+  input: Record<string, string>;
+  /** For an uploaded text: whether a field has no place in it yet. */
+  unplaced?: (key: string) => boolean;
+  onSaveInput: (key: string, value: string) => void;
 }) {
   const [fieldKey, setFieldKey] = useState<string | null>(null);
+  // Whether the user has put the cursor in the text: an unplaced field is inserted there.
+  const [cursorSet, setCursorSet] = useState(false);
   const changeRef = useRef(onChange);
   const selectionRef = useRef(onSelection);
   const [initial] = useState(document);
@@ -77,6 +87,7 @@ export function StudioEditor({
         spellcheck: "false",
       },
     },
+    onFocus: () => setCursorSet(true),
     onUpdate: ({ editor }) =>
       changeRef.current(editor.getJSON() as StudioDocument),
     onSelectionUpdate: ({ editor }) => {
@@ -159,12 +170,21 @@ export function StudioEditor({
         <StudioFieldDialog
           key={field.key}
           field={field}
-          value={values[field.key] ?? ""}
+          value={values[field.key] ?? input[field.key] ?? ""}
+          unplaced={Boolean(unplaced?.(field.key))}
+          canInsert={cursorSet}
           onClose={() => {
             setFieldKey(null);
             onFieldHandled();
           }}
           onSave={(value) => {
+            if (unplaced?.(field.key)) onSaveInput(field.key, value);
+            else if (editor) updateStudioFields(editor, { [field.key]: value });
+            setFieldKey(null);
+            onFieldHandled();
+          }}
+          onInsert={(value) => {
+            // Puts the field at the cursor, or in place of the selected words.
             if (editor) updateStudioFields(editor, { [field.key]: value });
             setFieldKey(null);
             onFieldHandled();
