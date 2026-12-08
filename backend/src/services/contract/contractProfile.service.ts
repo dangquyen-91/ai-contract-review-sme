@@ -8,7 +8,7 @@ import { getTaxonomyByCodes } from '../analysis/clauseTypeTaxonomy.service';
 import type { SensitiveDataType } from '../ai/redaction.service';
 import { DEFAULT_INDUSTRIES, DEFAULT_PROFILES, DefaultProfile } from './contractProfile.data';
 import { LEGAL_SOURCE_CATALOG, LegalSourceCode } from '../legal/legalSourceCatalog.data';
-import { legalSourceAvailability } from '../legal/legalSourceAvailability';
+import { inForceSourceFilter, legalSourceAvailability } from '../legal/legalSourceAvailability';
 import { applicableChecks } from '../playbook/playbook.service';
 import { getActivePlaybook } from '../playbook/playbookRelease.service';
 
@@ -103,12 +103,17 @@ export async function buildReviewContext(contract: {
   const industry = industryCode ? findIndustry(industryCode) : undefined;
   // An organization may describe its industry in its own words instead of a catalog code.
   const industryName = industry?.name ?? (industryCode && !contract.industry ? industryCode : undefined);
+  const linkedSources = await LegalSourceModel.find({
+    $and: [inForceSourceFilter(), { contractTypes: profile.code }, { code: { $nin: profile.legalSourceCodes } }],
+  })
+    .select('code')
+    .lean();
 
   return {
     profileCode: profile.code,
     contractLabel: profile.promptLabel,
     governingLaws: profile.governingLaws,
-    legalSourceCodes: profile.legalSourceCodes,
+    legalSourceCodes: [...profile.legalSourceCodes, ...linkedSources.map((source) => source.code)],
     partyCode: contract.ourParty ?? undefined,
     partyName: profile.parties.find((p) => p.code === contract.ourParty)?.name,
     industryName,
@@ -158,22 +163,27 @@ export async function listContractProfiles() {
     code,
     name: taxonomy.find((t) => t.code === code)?.name ?? code,
   });
-  const codes = [...new Set(profiles.flatMap((p) => p.legalSourceCodes))];
-  const [sources, availability] = await Promise.all([
-    LegalSourceModel.find({ code: { $in: codes } }).select('code title status ingestion.status ingestion.embeddedChunks'),
-    legalSourceAvailability(codes),
-  ]);
-  const legalSource = (code: string) => {
+  const catalogCodes = profiles.flatMap((p) => p.legalSourceCodes);
+  const sources = await LegalSourceModel.find({
+    $or: [{ code: { $in: catalogCodes } }, { contractTypes: { $in: profiles.map((p) => p.code) } }],
+  }).select('code title status contractTypes ingestion.status ingestion.embeddedChunks');
+  const availability = await legalSourceAvailability([...catalogCodes, ...sources.map((s) => s.code)]);
+  const legalSource = (code: string, linked = false) => {
     const source = sources.find((s) => s.code === code);
     return {
       code,
       name: source?.title ?? LEGAL_SOURCE_CATALOG[code as LegalSourceCode] ?? code,
+      linked,
       inKnowledgeBase: Boolean(source),
       inForce: availability.get(code) === 'in_force',
       searchable: Boolean(source && availability.get(code) === 'in_force' && (source.ingestion?.embeddedChunks ?? 0) > 0),
       ingestionStatus: source?.ingestion?.status,
     };
   };
+  const linkedSources = (profile: ProfileDocument) =>
+    sources
+      .filter((s) => s.contractTypes?.includes(profile.code) && !profile.legalSourceCodes.includes(s.code))
+      .map((s) => legalSource(s.code, true));
 
   return profiles.map((profile) => ({
     code: profile.code,
@@ -182,7 +192,7 @@ export async function listContractProfiles() {
     segment: profile.segment,
     parties: profile.parties.map(({ code, name }) => ({ code, name })),
     governingLaws: profile.governingLaws,
-    legalSources: profile.legalSourceCodes.map(legalSource),
+    legalSources: [...profile.legalSourceCodes.map((code) => legalSource(code)), ...linkedSources(profile)],
     expectedClauses: (expectedByProfile.get(profile.code) ?? []).map((item) => ({
       ...clauseName(item.code),
       checkCode: item.checkCode,

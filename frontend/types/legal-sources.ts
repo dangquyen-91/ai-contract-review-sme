@@ -8,6 +8,7 @@ export type LegalSource = {
   chunkCount: number;
   code?: string;
   inCatalog?: boolean;
+  contractTypes?: string[];
   documentNumber?: string;
   status?: "in_force" | "amended" | "repealed" | "not_yet_effective";
   issuedDate?: string;
@@ -37,6 +38,7 @@ export type LegalSourceUpdate = Partial<{
   expiryDate: string | null;
   gazette: string | null;
   origin: LegalSourceOrigin | null;
+  contractTypes: string[] | null;
   expectedArticleCount: number | null;
 }>;
 

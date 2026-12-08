@@ -26,21 +26,21 @@ const metadata = {
 };
 async function templateLawFilter(templateCode?: string) {
   if (templateCode === 'sales') {
-    return { code: { $in: SALES_LEGAL_SOURCE_CODES } };
+    return { $or: [{ code: { $in: SALES_LEGAL_SOURCE_CODES } }, { contractTypes: templateCode }] };
   }
   if (!templateCode || !['labor', 'office_lease', 'housing_purchase', 'life_insurance'].includes(templateCode)) return {};
   const profile = await ContractProfileModel.findOne({ code: templateCode }).select('legalSourceCodes').lean();
   const codes = profile?.legalSourceCodes ?? DEFAULT_PROFILES.find(item => item.code === templateCode)?.legalSources ?? [];
-  return { code: { $in: codes } };
+  return { $or: [{ code: { $in: codes } }, { contractTypes: templateCode }] };
 }
 export async function listStudioLaws(query: z.infer<typeof studioLawQuerySchema>) {
   const search = query.q ? searchPattern(query.q) : null;
   const lawFilter = await templateLawFilter(query.templateCode);
   const [result] = await LegalSourceModel.aggregate([
-    { $match: { ...availableSources(), ...lawFilter,
-      ...(query.ids ? { _id: { $in: query.ids.map(id => new Types.ObjectId(id)) } } : {}),
-      ...(search ? { $or: [{ title: search }, { documentNumber: search }, { citationLabel: search }, { code: search }] } : {}),
-    } },
+    { $match: { $and: [availableSources(), lawFilter,
+      ...(query.ids ? [{ _id: { $in: query.ids.map(id => new Types.ObjectId(id)) } }] : []),
+      ...(search ? [{ $or: [{ title: search }, { documentNumber: search }, { citationLabel: search }, { code: search }] }] : []),
+    ] } },
     { $lookup: { from: LegalKnowledgeChunkModel.collection.name, localField: '_id', foreignField: 'legalSourceId',
       pipeline: [{ $limit: 1 }, { $project: { _id: 1 } }], as: 'chunks' } },
     { $match: { 'chunks.0': { $exists: true } } },

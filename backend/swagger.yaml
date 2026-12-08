@@ -1235,7 +1235,7 @@ components:
           example: [Bộ luật Dân sự 2015, Luật Kinh doanh bất động sản 2023]
         legalSources:
           type: array
-          description: The governing laws as legal source codes. Expert referral hints and chat only search these sources, among those in force; when none of them is in force they search every source in force (see ChatReply.legalScope).
+          description: The governing laws as legal source codes, followed by the uploaded sources a manager linked to this contract type (LegalSource.contractTypes, linked true). Expert referral hints and chat only search these sources, among those in force; when none of them is in force they search every source in force (see ChatReply.legalScope).
           items:
             type: object
             properties:
@@ -1245,6 +1245,9 @@ components:
               name:
                 type: string
                 example: Bộ luật Dân sự 2015
+              linked:
+                type: boolean
+                description: True for a source added through LegalSource.contractTypes rather than the contract type's built-in governing laws
               inKnowledgeBase:
                 type: boolean
                 description: A legal source with this code has been uploaded
@@ -2074,7 +2077,13 @@ components:
           example: commercial_law_2005
         inCatalog:
           type: boolean
-          description: True when code is one of GET /kb/legal-sources/catalog. False means no contract profile scopes to this source and no legal rule cites it.
+          description: True when code is one of GET /kb/legal-sources/catalog. False means no contract profile has it as a built-in governing law and no legal rule cites it; reviews and chat still search it for the contract types in contractTypes.
+        contractTypes:
+          type: array
+          description: Contract profile codes (GET /contract-profiles) this source applies to. While the source is in force, reviews, chat and the drafting studio of those contract types search it together with the contract type's built-in governing laws. Absent when none was chosen.
+          items:
+            type: string
+          example: [sales, service]
         title:
           type: string
           example: Luật Thương mại 2005
@@ -2675,6 +2684,14 @@ components:
             type: string
             maxLength: 60
           description: Only with textKind consolidated. Repeat the field, or send one value as a JSON array or a comma-separated list.
+        contractTypes:
+          type: array
+          maxItems: 20
+          items:
+            type: string
+            maxLength: 50
+          description: Optional contract profile codes (GET /contract-profiles) this source applies to. Repeat the field, or send one value as a JSON array or a comma-separated list. An unknown code returns 400 LEGAL_CONTRACT_TYPE_UNKNOWN (meta.unknown).
+          example: [sales]
         issuedDate:
           type: string
           format: date
@@ -6533,7 +6550,7 @@ paths:
       tags: [LegalKB]
       summary: Update a legal source's metadata or legal status without re-uploading it
       description: |
-        Manager only. JSON body; send at least one field. null clears an optional field (documentNumber, issuingBody, signer, legalField, issuingPlace, gazette, origin, textKind, consolidatedThrough, issuedDate, effectiveDate, expiryDate, expectedArticleCount). origin is replaced as a whole. code cannot be changed because contract profiles and legal rules reference it.
+        Manager only. JSON body; send at least one field. null clears an optional field (documentNumber, issuingBody, signer, legalField, issuingPlace, gazette, origin, textKind, consolidatedThrough, contractTypes, issuedDate, effectiveDate, expiryDate, expectedArticleCount). origin is replaced as a whole. code cannot be changed because contract profiles and legal rules reference it.
         consolidatedThrough is only allowed while textKind (sent or stored) is consolidated.
         Setting status to repealed removes the source from legal search and from citation checks of new reviews right away; earlier reviews keep the excerpts they cited. A new citationLabel is used for new citations, but the stored embeddings keep the old label until the source is uploaded again.
         expectedArticleCount recomputes the coverage report.
@@ -6599,6 +6616,14 @@ paths:
                   items:
                     type: string
                     maxLength: 60
+                contractTypes:
+                  type: array
+                  nullable: true
+                  maxItems: 20
+                  items:
+                    type: string
+                    maxLength: 50
+                  description: Contract profile codes this source applies to; replaces the stored list
                 issuedDate:
                   type: string
                   format: date
@@ -6628,7 +6653,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/LegalSource'
         '400':
-          description: Validation failed (unknown field, empty body, expiryDate not after effectiveDate, or consolidatedThrough without textKind consolidated)
+          description: Validation failed (unknown field, empty body, expiryDate not after effectiveDate, consolidatedThrough without textKind consolidated, or LEGAL_CONTRACT_TYPE_UNKNOWN with meta.unknown)
           content:
             application/json:
               schema:
