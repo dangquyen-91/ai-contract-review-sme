@@ -514,8 +514,9 @@ test('unpaid business blocks AI but has two invitation seats and can read contra
     email: 'unpaid@example.com',
     role: 'staff',
   });
+  // A pending invitation holds no seat; it is checked when accepted.
   expect((await getSubscription(w.owner.id, w.org.id)).members).toMatchObject({
-    count: 1, pending: 1, limit: 3, available: 1,
+    count: 1, pending: 1, limit: 3, available: 2,
   });
   const response = await request(app)
     .get(`/api/v1/contracts/${w.contract.id}`)
@@ -664,25 +665,24 @@ test('expired business retains members and data but has no AI allowance', async 
   expect(await ContractModel.exists({ _id: w.contract._id })).toBeTruthy();
 });
 
-test('pending invitation reserves the final paid seat', async () => {
+test('pending invitations do not hold the final paid seat; the first to accept takes it', async () => {
   const w = await workspace();
   await pay(w, 'business_starter');
   for (let i = 0; i < 3; i++) await user('staff', w.org._id);
-  const aEmail = `seat-${randomUUID()}@example.com`;
-  await invitations.createInvitation(w.owner.id, w.org.id, {
-    email: aEmail,
-    role: 'staff',
-  });
-  const token = sendInvitationEmail.mock.calls.at(-1)[0].token;
-  const a = await user('user', undefined, aEmail);
-  await expect(invitations.createInvitation(w.owner.id, w.org.id, {
-    email: `seat-${randomUUID()}@example.com`,
-    role: 'staff',
-  })).rejects.toMatchObject({ statusCode: 403 });
+  const invite = async () => {
+    const email = `seat-${randomUUID()}@example.com`;
+    await invitations.createInvitation(w.owner.id, w.org.id, { email, role: 'staff' });
+    return { token: sendInvitationEmail.mock.calls.at(-1)[0].token, account: await user('user', undefined, email) };
+  };
+  const a = await invite();
+  const b = await invite();
   expect((await getSubscription(w.owner.id, w.org.id)).members).toMatchObject({
-    count: 4, pending: 1, limit: 5, available: 0,
+    count: 4, pending: 2, limit: 5, available: 1,
   });
-  await invitations.acceptInvitation(a.id, token);
+  await invitations.acceptInvitation(a.account.id, a.token);
+  expect(await MembershipModel.countDocuments({ orgId: w.org._id })).toBe(5);
+  await expect(invitations.acceptInvitation(b.account.id, b.token)).rejects.toMatchObject({ statusCode: 403 });
+  await expect(invite()).rejects.toMatchObject({ statusCode: 403 });
   expect(await MembershipModel.countDocuments({ orgId: w.org._id })).toBe(5);
 });
 

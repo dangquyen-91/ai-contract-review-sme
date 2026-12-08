@@ -455,7 +455,8 @@ export async function getSubscription(userId: string, orgId: string) {
         count: memberCount,
         pending: pendingInvitations,
         limit: state.memberLimit,
-        available: Math.max(0, state.memberLimit - memberCount - pendingInvitations),
+        // Pending invitations do not hold a seat: the seat is checked when one is accepted.
+        available: Math.max(0, state.memberLimit - memberCount),
       },
       analysis: readUsageCounter(period, 'analysis'),
       chat: readUsageCounter(period, 'chat'),
@@ -479,22 +480,6 @@ export async function assertMemberCapacity(orgId: string, session: ClientSession
     );
 }
 
-// Call after locking the organization; pending invitations reserve seats until accepted,
-// revoked, expired, or marked delivery_failed.
-export async function assertInvitationCapacity(orgId: string, session: ClientSession) {
-  const state = await resolveSubscription(orgId, session);
-  const members = await countMembers(orgId, session);
-  const pending = await OrganizationInvitationModel.countDocuments({
-    orgId,
-    status: 'pending',
-    expiresAt: { $gt: new Date() },
-  }).session(session);
-  if (members + pending >= state.memberLimit)
-    throw AppError.forbidden(
-      'Đã đạt giới hạn thành viên. Vui lòng nâng cấp gói hoặc xóa bớt thành viên.',
-      'MEMBER_LIMIT_REACHED',
-    );
-}
 
 const planOffSale = () =>
   AppError.conflict('Gói này đã ngừng bán. Vui lòng chọn gói khác.', 'PLAN_NOT_AVAILABLE');

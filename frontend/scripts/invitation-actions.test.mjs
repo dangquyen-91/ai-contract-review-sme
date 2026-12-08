@@ -32,6 +32,10 @@ function harness(file, mutations) {
     'next/navigation': { useRouter: () => ({ replace: (url) => calls.push(url), refresh: () => calls.push('refresh') }) },
     '@tanstack/react-query': { useQueryClient: () => ({ cancelQueries: async () => {}, clear: () => calls.push('clear') }) },
     sonner: { toast: { success: () => {}, error: () => {} } },
+    '@/components/ui/confirm-dialog': {
+      ConfirmDialogProvider: ({ children }) => children,
+      useConfirm: () => async (options) => { calls.push(['confirm', options.title]); return mutations.confirmed ?? true; },
+    },
     '@/lib/api/client': { isApiClientError: () => false },
     '@/lib/routing/workspace-path': { workspacePath: () => '/dashboard/staff' },
     '@/hooks/auth/use-auth': { useLogoutMutation: () => mutations.logout },
@@ -209,6 +213,22 @@ test('Revoking uses mutation variables for the busy row and rejects concurrent r
   assert.equal(find(ctx.render(props), (node) => Boolean(node.props?.onRevoke))[0].props.revoking, 'invitation-1');
   request.resolve(); await first; revoke.isPending = false;
   assert.equal(find(ctx.render(props), (node) => Boolean(node.props?.onRevoke))[0].props.revoking, null);
+});
+
+test('Revoking asks in a confirm dialog; cancelling sends nothing and keeps revoke available', async () => {
+  let count = 0;
+  const revoke = { isPending: false, variables: undefined, mutateAsync: async () => { count++; } };
+  const mutations = { create: {}, revoke, confirmed: false };
+  const ctx = harness('../components/members/members-workspace.tsx', mutations);
+  const props = { orgId: 'org-1', organizationName: 'Test' };
+  find(ctx.render(props), (node) => node.props?.role === 'tab' && !node.props['aria-selected'])[0].props.onClick();
+  const table = () => find(ctx.render(props), (node) => Boolean(node.props?.onRevoke))[0];
+  await table().props.onRevoke('invitation-1');
+  assert.equal(count, 0);
+  mutations.confirmed = true;
+  await table().props.onRevoke('invitation-1');
+  assert.equal(count, 1);
+  assert.deepEqual(plain(ctx.calls), [['confirm', 'Thu hồi lời mời này?'], ['confirm', 'Thu hồi lời mời này?']]);
 });
 
 const removableMember = { id: 'member-1', name: 'Staff Member', email: 'staff@example.com', role: 'staff', isActive: true };

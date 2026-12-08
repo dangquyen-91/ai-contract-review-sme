@@ -10,6 +10,7 @@ import { MemberTable } from "@/components/members/member-table";
 import { RemoveMemberDialog } from "@/components/members/remove-member-dialog";
 import { InvitationTable } from "@/components/invitations/invitation-table";
 import { InvitationFormDialog } from "@/components/invitations/invitation-form-dialog";
+import { ConfirmDialogProvider, useConfirm } from "@/components/ui/confirm-dialog";
 import { Icon } from "@/components/ui/icon";
 import { MemberCapacityDialog } from "@/components/members/member-capacity-dialog";
 import { InternalMemberDialog } from "@/components/members/internal-member-dialog";
@@ -21,7 +22,18 @@ import type { InternalMemberCredentials, OrganizationMember } from "@/types/invi
 
 const errorMessage = (error: unknown) => isApiClientError(error) ? error.message : "Không thể xử lý yêu cầu. Vui lòng thử lại.";
 
-export function MembersWorkspace({ orgId, organizationName }: { orgId: string; organizationName: string }) {
+type MembersWorkspaceProps = { orgId: string; organizationName: string };
+
+export function MembersWorkspace(props: MembersWorkspaceProps) {
+  return (
+    <ConfirmDialogProvider>
+      <MembersWorkspaceContent {...props} />
+    </ConfirmDialogProvider>
+  );
+}
+
+function MembersWorkspaceContent({ orgId, organizationName }: MembersWorkspaceProps) {
+  const confirm = useConfirm();
   const createInvitation = useCreateInvitationMutation(orgId);
   const revokeInvitation = useRevokeInvitationMutation(orgId);
   const removeMember = useRemoveMemberMutation(orgId);
@@ -55,7 +67,8 @@ export function MembersWorkspace({ orgId, organizationName }: { orgId: string; o
     return text.toLocaleLowerCase("vi-VN").includes(search.toLocaleLowerCase("vi-VN"));
   });
   const quota = subscription.data?.members;
-  const usedSeats = quota ? quota.count + (quota.pending ?? 0) : 0;
+  // Only members take a seat; pending invitations are checked when accepted.
+  const usedSeats = quota?.count ?? 0;
   const isFull = Boolean(quota && quota.available <= 0);
   const planName = subscription.data?.plan?.name ?? subscription.data?.plan?.code ?? "Gói miễn phí";
 
@@ -94,8 +107,18 @@ export function MembersWorkspace({ orgId, organizationName }: { orgId: string; o
 
   async function revoke(id: string) {
     if (revokeInvitation.isPending || actionLocks.current.revoke) return;
-    if (!window.confirm("Thu hồi lời mời này? Người nhận sẽ không thể dùng liên kết trong email nữa.")) return;
     actionLocks.current.revoke = true;
+    const accepted = await confirm({
+      title: "Thu hồi lời mời này?",
+      description: "Người nhận sẽ không thể dùng liên kết trong email nữa.",
+      confirmLabel: "Thu hồi",
+      cancelLabel: "Giữ lời mời",
+      destructive: true,
+    });
+    if (!accepted) {
+      actionLocks.current.revoke = false;
+      return;
+    }
     try {
       await revokeInvitation.mutateAsync(id);
       toast.success("Đã thu hồi lời mời");
@@ -199,9 +222,9 @@ export function MembersWorkspace({ orgId, organizationName }: { orgId: string; o
     <section className="grid gap-3 md:grid-cols-3" aria-label="Tổng quan thành viên">
       <div className="rounded-2xl border border-[#dfe7f2] bg-white p-5 shadow-[0_16px_38px_-32px_#213b6d]"><span className="text-[13px] text-[#64748b]">Thành viên</span><strong className="mt-2 block text-[30px] leading-none">{members.data?.total ?? "—"}</strong><p className="mb-0 mt-2 text-[12px] text-[#8190a4]">Đang thuộc tổ chức</p></div>
       <div className="rounded-2xl border border-[#f1e5ca] bg-[#fffbf3] p-5"><span className="text-[13px] text-[#876936]">Lời mời</span><strong className="mt-2 block text-[30px] leading-none">{invitations.data?.total ?? "—"}</strong><p className="mb-0 mt-2 text-[12px] text-[#947b53]">Tổng lời mời đã tạo</p></div>
-      <div className="rounded-2xl border border-[#dce7f9] bg-[#f5f9ff] p-5"><span className="text-[13px] text-[#51709e]">Chỗ trong gói</span><strong className="mt-2 block text-[30px] leading-none">{quota ? `${usedSeats}/${quota.limit}` : "—"}</strong><div className="mt-3 h-1.5 overflow-hidden rounded-full bg-[#dce8f8]"><div className={`h-full rounded-full ${isFull ? "bg-[#d99a2b]" : "bg-[#2864dc]"}`} style={{ width: quota ? `${Math.min(100, usedSeats / Math.max(1, quota.limit) * 100)}%` : "0%" }} /></div>{quota && <p className="mb-0 mt-2 text-[12px] text-[#64748b]">{quota.count} thành viên (gồm Owner) + {quota.pending ?? 0} lời mời đang chờ</p>}</div>
+      <div className="rounded-2xl border border-[#dce7f9] bg-[#f5f9ff] p-5"><span className="text-[13px] text-[#51709e]">Chỗ trong gói</span><strong className="mt-2 block text-[30px] leading-none">{quota ? `${usedSeats}/${quota.limit}` : "—"}</strong><div className="mt-3 h-1.5 overflow-hidden rounded-full bg-[#dce8f8]"><div className={`h-full rounded-full ${isFull ? "bg-[#d99a2b]" : "bg-[#2864dc]"}`} style={{ width: quota ? `${Math.min(100, usedSeats / Math.max(1, quota.limit) * 100)}%` : "0%" }} /></div>{quota && <p className="mb-0 mt-2 text-[12px] text-[#64748b]">{quota.count} thành viên (gồm Owner) · {quota.pending ?? 0} lời mời đang chờ, chỉ tính chỗ khi được chấp nhận</p>}</div>
     </section>
-    {isFull && <p className="rounded-xl border border-[#f1dfb5] bg-[#fff9e9] px-4 py-3 text-[13px] text-[#765b28]">Tổ chức đã hết chỗ. {(quota?.pending ?? 0) > 0 ? "Thu hồi lời mời đang chờ không còn cần thiết để giải phóng chỗ, hoặc " : "Bạn có thể "}<Link href="/pricing" className="font-semibold underline">xem các gói dịch vụ</Link> để tăng hạn mức.</p>}
+    {isFull && <p className="rounded-xl border border-[#f1dfb5] bg-[#fff9e9] px-4 py-3 text-[13px] text-[#765b28]">Tổ chức đã hết chỗ. {(quota?.pending ?? 0) > 0 ? "Các lời mời đang chờ chỉ nhận được khi có chỗ trống. Xóa bớt thành viên hoặc " : "Bạn có thể "}<Link href="/pricing" className="font-semibold underline">xem các gói dịch vụ</Link> để tăng hạn mức.</p>}
     {showCapacity && <MemberCapacityDialog subscription={subscription.data} onClose={() => setShowCapacity(false)} onManage={(next) => { setShowCapacity(false); changeTab(next); }} />}
 
     <section className="overflow-hidden rounded-2xl border border-[#e1e7f0] bg-white shadow-[0_24px_55px_-48px_#17335f]">

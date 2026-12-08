@@ -698,7 +698,7 @@ test('Custom UI font sizes preserve the white primary-button text and responsive
   assert.equal(cn('text-ui-dialog', 'text-ui-meta', 'text-primary'), 'text-ui-meta text-primary');
 });
 
-test('Capacity Dialog offers the correct action for pending invitations and restores the opener', async () => {
+test('Capacity Dialog counts only members, offers plans and member management, and restores the opener', async () => {
   const host = document.createElement('div'); document.body.append(host);
   const root = createRoot(host);
   const managed = [];
@@ -707,7 +707,8 @@ test('Capacity Dialog offers the correct action for pending invitations and rest
     return React.createElement(React.Fragment, null,
       React.createElement('button', { id: 'capacity-opener', onClick: () => setOpen(true) }, 'Invite'),
       open && React.createElement(MemberCapacityDialog, {
-        subscription: { status: 'active', plan: null, members: { count: 3 - pending, pending, limit: 3, available: 0 } },
+        // Pending invitations hold no seat: the organization is full when its members fill the plan.
+        subscription: { status: 'active', plan: null, members: { count: 3, pending, limit: 3, available: 0 } },
         onClose: () => setOpen(false), onManage: (tab) => { managed.push(tab); setOpen(false); },
       }),
     );
@@ -717,13 +718,17 @@ test('Capacity Dialog offers the correct action for pending invitations and rest
     const opener = document.getElementById('capacity-opener'); opener.focus();
     await React.act(async () => { opener.click(); }); await flush();
     let dialog = document.querySelector('[role="dialog"]');
-    assert.equal(dialog.querySelector('a[href="/goi-dich-vu"]').textContent, 'Xem các gói dịch vụ');
-    await React.act(async () => { root.render(React.createElement(App, { pending: 1 })); });
+    assert.equal(dialog.querySelector('a[href="/pricing"]').textContent, 'Xem các gói dịch vụ');
+    assert.ok(dialog.textContent.includes('3/3 chỗ đã sử dụng'));
+    assert.ok(!dialog.textContent.includes('lời mời đang chờ chỉ nhận được'));
+    await React.act(async () => { root.render(React.createElement(App, { pending: 2 })); });
     dialog = document.querySelector('[role="dialog"]');
-    const manage = [...dialog.querySelectorAll('button')].find((button) => button.textContent === 'Quản lý lời mời');
+    assert.ok(dialog.textContent.includes('3/3 chỗ đã sử dụng'));
+    assert.ok(dialog.textContent.includes('Các lời mời đang chờ chỉ nhận được khi tổ chức còn chỗ.'));
+    const manage = [...dialog.querySelectorAll('button')].find((button) => button.textContent === 'Quản lý thành viên');
     assert.ok(manage);
     await React.act(async () => { manage.click(); }); await flush();
-    assert.deepEqual(managed, ['invitations']);
+    assert.deepEqual(managed, ['members']);
     assert.equal(document.querySelector('[role="dialog"]'), null);
     assert.equal(document.activeElement.id, opener.id);
   } finally { await React.act(async () => { root.unmount(); }); await flush(); host.remove(); }
