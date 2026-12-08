@@ -1,15 +1,15 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId } from "react";
 import { useLegalSourceCatalog } from "@/hooks/legal-sources/use-legal-sources";
 import type { LegalSourceCatalogEntry } from "@/types/legal-sources";
 import { legalSourceFieldClass as field } from "./legal-source-file-fields";
 
 function codeHint(code: string, catalog?: LegalSourceCatalogEntry[]) {
   if (!catalog) return { warning: false, text: "Mã duy nhất gồm chữ thường, số và dấu gạch dưới." };
-  if (!code) return { warning: false, text: "Chọn mã trong danh mục để văn bản được dùng khi rà soát hợp đồng." };
+  if (!code) return { warning: false, text: "Chọn mã trong danh mục, hoặc tự đặt mã mới cho luật bổ sung." };
   const entry = catalog.find((item) => item.code === code);
-  if (!entry) return { warning: true, text: "Mã ngoài danh mục: nguồn này chưa gắn với loại hợp đồng hoặc phép kiểm đã cấu hình." };
+  if (!entry) return { warning: false, text: "Mã mới cho luật bổ sung. Chọn loại hợp đồng áp dụng bên dưới để văn bản được dùng khi rà soát." };
   if (entry.legalSource) return { warning: true, text: `Mã này đã có nguồn “${entry.legalSource.title}” trong kho.` };
   const profiles = entry.usedByProfiles.map((profile) => profile.name).join(", ");
   const usage = [
@@ -19,10 +19,9 @@ function codeHint(code: string, catalog?: LegalSourceCatalogEntry[]) {
   return { warning: false, text: `${entry.label}. ${usage || "Chưa gắn với loại hợp đồng hay phép kiểm nào."}` };
 }
 
-export function LegalSourceCodeField({ defaultCode = "" }: { defaultCode?: string }) {
+export function LegalSourceCodeField({ code, onCodeChange }: { code: string; onCodeChange: (code: string) => void }) {
   const catalog = useLegalSourceCatalog();
   const listId = useId();
-  const [code, setCode] = useState(defaultCode);
   const hint = codeHint(code.trim().toLowerCase(), catalog.data);
   return (
     <label className="grid content-start gap-2 text-ui">
@@ -37,7 +36,7 @@ export function LegalSourceCodeField({ defaultCode = "" }: { defaultCode?: strin
         list={listId}
         autoComplete="off"
         value={code}
-        onChange={(event) => setCode(event.target.value)}
+        onChange={(event) => onCodeChange(event.target.value)}
         className={field}
       />
       <datalist id={listId}>

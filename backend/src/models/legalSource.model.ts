@@ -162,6 +162,7 @@ const legalSourceSchema = new Schema(
     origin: { type: legalSourceOriginSchema },
     textKind: { type: String, enum: LEGAL_TEXT_KINDS },
     consolidatedThrough: { type: [String], default: undefined },
+    contractTypes: { type: [String], default: undefined, index: true },
     coverage: { type: legalCoverageSchema },
     ingestion: { type: legalIngestionSchema },
     parts: { type: [legalSourcePartSchema], default: [] },

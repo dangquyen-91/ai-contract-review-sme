@@ -10,6 +10,7 @@ import { legalSourceFormValues } from "@/schemas/legal-source.schema";
 import type { LegalSource } from "@/types/legal-sources";
 import { legalSourceFieldClass as field } from "./legal-source-file-fields";
 import { LegalSourceOriginFields } from "./legal-source-origin-fields";
+import { LegalSourceContractTypesField } from "./legal-source-contract-types-field";
 import {
   LegalSourceDialogBody,
   LegalSourceDialogFooter,
@@ -26,7 +27,11 @@ function EditDetailsFields({ values }: { values: FormValues }) {
   return (
     <LegalSourceFieldGroup title="Thông tin văn bản">
       <label className="grid gap-2 text-ui sm:col-span-2">Tên nguồn *<input name="title" required minLength={2} maxLength={300} defaultValue={values.title} className={field} /></label>
-      <label className="grid gap-2 text-ui">Mã trích dẫn *<input name="citationLabel" required maxLength={100} defaultValue={values.citationLabel} className={field} /></label>
+      <label className="grid content-start gap-2 text-ui">
+        Tên viết tắt khi trích dẫn *
+        <input name="citationLabel" required maxLength={100} defaultValue={values.citationLabel} placeholder="BLDS 2015" className={field} />
+        <span className="text-ui-meta text-muted-foreground">Hiện trong trích dẫn, ví dụ “BLDS 2015, Điều 385”.</span>
+      </label>
       <label className="grid gap-2 text-ui">Loại nguồn<select name="sourceType" defaultValue={values.sourceType} className={field}>{Object.entries(legalSourceTypes).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
       <label className="grid gap-2 text-ui">Số hiệu văn bản<input name="documentNumber" maxLength={60} defaultValue={values.documentNumber} className={field} /></label>
       <label className="grid gap-2 text-ui">Cơ quan ban hành<input name="issuingBody" maxLength={200} defaultValue={values.issuingBody} className={field} /></label>
@@ -71,6 +76,7 @@ export function LegalSourceEditDialog({ source, onClose }: { source: LegalSource
             <fieldset disabled={edit.pending} className="min-w-0 disabled:opacity-60">
               <LegalSourceFieldGroups>
                 <EditDetailsFields values={values} />
+                <LegalSourceContractTypesField sourceCode={source.code} defaultValues={source.contractTypes} />
                 <EditValidityFields values={values} />
                 <LegalSourceOriginFields defaults={values} required={Boolean(source.origin?.publisher)} />
               </LegalSourceFieldGroups>

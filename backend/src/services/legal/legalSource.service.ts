@@ -390,10 +390,24 @@ interface CreateLegalSourceParams {
 
 const duplicateCode = (code: string) => AppError.conflict(`Văn bản pháp luật có mã "${code}" đã tồn tại.`);
 
+async function assertContractTypes(codes: string[] | null | undefined) {
+  if (!codes?.length) return;
+  const known = new Set(
+    (await ContractProfileModel.find({ code: { $in: codes } }).select('code').lean()).map((p) => p.code),
+  );
+  const unknown = codes.filter((code) => !known.has(code));
+  if (unknown.length) {
+    throw new AppError(`Loại hợp đồng không hợp lệ: ${unknown.join(', ')}.`, 400, true, 'LEGAL_CONTRACT_TYPE_UNKNOWN', {
+      unknown,
+    });
+  }
+}
+
 export async function createLegalSource({ input, file, referenceFile, actor }: CreateLegalSourceParams) {
   const { expectedArticleCount, documentNumber, referenceOrigin, acknowledgeDifferences, ...metadata } = input;
   assertLlmConfigured();
   assertOrigin(checkOrigin(metadata.origin, metadata.gazette));
+  await assertContractTypes(metadata.contractTypes);
   if (await LegalSourceModel.exists({ code: metadata.code })) throw duplicateCode(metadata.code);
   const analyzed = await analyzeLegalFile(file, expectedArticleCount);
   const numberCheck = checkDocumentNumber(documentNumber, analyzed.documentNumber, metadata.textKind);
@@ -453,6 +467,7 @@ export async function createLegalSource({ input, file, referenceFile, actor }: C
       fileHash,
       origin: metadata.origin,
       textKind: metadata.textKind,
+      contractTypes: metadata.contractTypes,
       documentNumber: source.documentNumber,
       chunkCount: analyzed.chunks.length,
       crossCheck: crossCheck.result,
@@ -754,6 +769,7 @@ export async function updateLegalSource(id: string, actor: LegalActor, input: Up
   if (consolidatedThrough?.length && textKind !== 'consolidated') {
     throw AppError.badRequest(CONSOLIDATED_ONLY_MESSAGE);
   }
+  await assertContractTypes(fields.contractTypes);
 
   const set: Record<string, unknown> = {};
   const unset: Record<string, ''> = {};

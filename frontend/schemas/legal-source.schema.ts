@@ -103,6 +103,9 @@ export function prepareLegalUpload(form: HTMLFormElement, metadata: boolean) {
     ].includes(file.type)
   )
     throw new Error("Vui lòng chọn PDF, DOCX hoặc TXT.");
+  const contractTypes = readContractTypes(body);
+  body.delete("contractTypes");
+  if (metadata && contractTypes.length) body.set("contractTypes", JSON.stringify(contractTypes));
   for (const [key, value] of [...body.entries()]) {
     if (typeof value === "string") {
       if (!value.trim()) body.delete(key);
@@ -131,6 +134,14 @@ export function prepareLegalUpload(form: HTMLFormElement, metadata: boolean) {
 }
 
 const dateInput = (value?: string) => value?.slice(0, 10) ?? "";
+
+function readContractTypes(body: FormData) {
+  return [...new Set(body.getAll("contractTypes").map(String).filter(Boolean))].sort();
+}
+
+function sameCodes(left: string[], right: string[]) {
+  return left.length === right.length && left.every((code, index) => code === right[index]);
+}
 
 export function legalSourceFormValues(source: LegalSource) {
   return {
@@ -198,6 +209,9 @@ export function prepareLegalSourceUpdate(
       update[key] = next[key] ? Number(next[key]) : null;
     else update[key] = next[key] || null;
   }
+  const contractTypes = readContractTypes(body);
+  if (!sameCodes(contractTypes, [...(source.contractTypes ?? [])].sort()))
+    update.contractTypes = contractTypes.length ? contractTypes : null;
   if (!Object.keys(update).length)
     throw new Error("Chưa có thay đổi nào để lưu.");
   return update as LegalSourceUpdate;
