@@ -7,7 +7,7 @@ export type PaymentAction = (typeof PAYMENT_ACTIONS)[number];
 const schema = new Schema(
   {
     orderCode: { type: Number, required: true, unique: true },
-    orgId: { type: Schema.Types.ObjectId, ref: 'Organization', required: true },
+    orgId: { type: Schema.Types.ObjectId, required: true },
     createdBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     idempotencyKey: { type: String, required: true },
     purpose: {

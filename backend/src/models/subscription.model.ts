@@ -70,7 +70,7 @@ export const SubscriptionModel = model('Subscription', subscriptionSchema);
 
 const periodSchema = new Schema(
   {
-    orgId: { type: Schema.Types.ObjectId, ref: 'Organization', required: true, index: true },
+    orgId: { type: Schema.Types.ObjectId, required: true, index: true },
     key: { type: String, required: true, unique: true },
     plan: { type: new Schema(planFields, { _id: false }), required: true },
     startsAt: { type: Date, required: true },
@@ -125,7 +125,7 @@ export const TopUpPackModel = model('TopUpPack', topUpPackSchema);
 
 const usageRunSchema = new Schema(
   {
-    orgId: { type: Schema.Types.ObjectId, ref: 'Organization', required: true, index: true },
+    orgId: { type: Schema.Types.ObjectId, required: true, index: true },
     userId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     contractId: { type: Schema.Types.ObjectId, ref: 'Contract' },
     draftId: { type: Schema.Types.ObjectId, ref: 'ContractDraft' },
