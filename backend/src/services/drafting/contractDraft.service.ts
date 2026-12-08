@@ -164,7 +164,8 @@ export async function createDraft(actor: AccessTokenPayload, input: DraftInput, 
     ownerType: actor.orgId ? 'organization' : 'personal', orgId: actor.orgId ?? null, createdBy: actor.sub, title: input.title,
     templateCode: input.templateCode, templateVersion: template.version, ourParty: input.ourParty,
     templateJson: JSON.stringify(template),
-    ...(document ? { source: imported && !restored ? 'import' : 'template' } : {}),
+    // A restored LawScan file is still an uploaded text: the AI can fill the fields left empty in it.
+    ...(document ? { source: imported ? 'import' : 'template' } : {}),
     inputJson: JSON.stringify(values), organizationJson: JSON.stringify({ name: organization.name, taxCode: organization.taxCode ?? '', address: organization.address ?? '' }),
     ...(document ? { documentJson: JSON.stringify(document), content: studioText(document, template) } : {}),
   });

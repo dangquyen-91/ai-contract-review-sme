@@ -11,7 +11,7 @@ import { generateJson, isLlmConfigured } from '../ai/llm.service';
 import { reserveUsage, finishUsage } from '../billing/usage.service';
 import { inputErrors } from './draftInputRules';
 import { RECOGNITION_RUN_LIMIT, findDraft, getDraft, requireDraftAccess, scope } from './contractDraft.service';
-import { linkedFieldKeys } from './draftFieldRules';
+import { isUploadedDraft, linkedFieldKeys } from './draftFieldRules';
 import { draftingError } from './draftingErrors';
 import {
   fieldDisplay,
@@ -88,6 +88,20 @@ function placeField(document: StudioDocument, field: TemplateField, item: Recogn
   };
   visit(document);
   return placed;
+}
+
+/** Writes the value into the field where it is already placed in the text; returns how many places. */
+function fillPlacedField(document: StudioDocument, item: Recognized) {
+  let filled = 0;
+  const visit = (node: StudioNode) => {
+    if (node.type === 'templateField' && node.attrs?.key === item.key) {
+      node.attrs = { ...node.attrs, value: item.value };
+      filled += 1;
+    }
+    node.content?.forEach(visit);
+  };
+  visit(document);
+  return filled;
 }
 
 /** Asks the AI which template fields the text states, with their values written the way the template stores them. */
@@ -191,7 +205,11 @@ export async function recognizeDraftFields(actor: AccessTokenPayload, id: string
   const document = JSON.parse(draft.documentJson) as StudioDocument;
   const input = JSON.parse(draft.inputJson) as Record<string, string>;
   const linked = linkedFieldKeys(document);
-  const fields = template.fields.filter((field) => field.kind !== 'items' && !linked.has(field.key) && !input[field.key]?.trim());
+  // An uploaded text (a restored LawScan file included) also asks for the empty fields already placed in it.
+  const uploaded = isUploadedDraft(draft);
+  const fields = template.fields.filter(
+    (field) => field.kind !== 'items' && (uploaded || !linked.has(field.key)) && !input[field.key]?.trim(),
+  );
   if (!fields.length) throw AppError.badRequest('Các mục thông tin trên mẫu đã có giá trị.');
   if ((draft.recognitionRuns ?? 0) >= RECOGNITION_RUN_LIMIT)
     throw AppError.badRequest(`Bản nháp này đã dùng hết ${RECOGNITION_RUN_LIMIT} lần nhận diện bằng AI. Vui lòng tự điền các mục còn lại.`);
@@ -229,7 +247,11 @@ export async function recognizeDraftFields(actor: AccessTokenPayload, id: string
       return { draft: await getDraft(actor, id), recognized: 0, placed: 0, charged: false };
     }
     let placed = 0;
-    for (const item of accepted) placed += placeField(document, fields.find((field) => field.key === item.key)!, item, template) ? 1 : 0;
+    for (const item of accepted) {
+      const filled = fillPlacedField(document, item);
+      const found = placeField(document, fields.find((field) => field.key === item.key)!, item, template);
+      placed += filled || found ? 1 : 0;
+    }
     const next = normalizeStudioDocument(document, template);
     await requireDraftAccess(actor);
     const save = async (session?: ClientSession) => {
