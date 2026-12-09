@@ -20,6 +20,10 @@ import {
 
 const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
 
+/** The account finished setup as personal (or is already set up), so it can no longer join an organization. */
+const isSetUpPersonal = (user: { accountType?: string | null; hasCompletedOnboarding?: boolean | null }) =>
+  user.accountType === 'personal' || Boolean(user.hasCompletedOnboarding);
+
 async function assertCanJoinOrganization(
   user: { _id: unknown; platformRole?: string | null } | null,
   targetOrgId: string,
@@ -271,6 +275,8 @@ async function detachMember(
 export async function listReceivedInvitations(userId: string) {
   const user = await UserModel.findOne({ _id: userId, isActive: true });
   if (!user) throw AppError.unauthorized();
+  // A personal account cannot join an organization, so it is offered no invitation.
+  if (isSetUpPersonal(user)) return [];
   const invitations = await OrganizationInvitationModel.find({
     email: user.email,
     role: 'staff',
@@ -315,8 +321,9 @@ export async function acceptInvitation(userId: string, token?: string, invitatio
     if (!invitation || invitation.role !== 'staff')
       throw AppError.badRequest('Lời mời không còn hiệu lực.');
     await assertCanJoinOrganization(user, invitation.orgId.toString(), session);
-    // Only an account created after the invitation was sent may join; personal accounts never do.
-    if (user.createdAt < invitation.createdAt) {
+    // Only a new account that signed up through the invitation, created after it was sent and not yet
+    // set up, may join; an account set up as personal never does.
+    if (isSetUpPersonal(user) || user.createdAt < invitation.createdAt) {
       throw AppError.conflict(
         'Lời mời chỉ dành cho tài khoản mới đăng ký bằng email được mời. Tài khoản cá nhân đã có không thể tham gia tổ chức.',
         'PERSONAL_ACCOUNT_CANNOT_JOIN',

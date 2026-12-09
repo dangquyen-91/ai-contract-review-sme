@@ -7,35 +7,6 @@ import type { CreateInternalMemberInput, CreateInvitationInput } from "@/types/i
 import { invitationKeys } from "@/lib/query-keys/invitations";
 import { isApiClientError } from "@/lib/api/client";
 import { dashboardKeys } from "@/lib/query-keys/dashboard";
-import { clearSessionCache } from "@/lib/auth/session-cache";
-
-export function useReceivedInvitations() {
-  return useQuery({
-    queryKey: invitationKeys.received,
-    queryFn: ({ signal }) => invitationsApi.received(signal),
-    retry: false,
-    refetchInterval: 60_000,
-  });
-}
-
-export function useAcceptReceivedInvitationMutation() {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: invitationsApi.acceptReceived,
-    retry: false,
-    onSuccess: () => clearSessionCache(client),
-  });
-}
-
-export function useDeclineReceivedInvitationMutation() {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: invitationsApi.declineReceived,
-    retry: false,
-    onSuccess: () => client.invalidateQueries({ queryKey: invitationKeys.received }),
-  });
-}
-
 
 export function useOrganizationMembers(orgId: string, page: number) {
   return useQuery({ queryKey: invitationKeys.members(orgId, page), queryFn: () => invitationsApi.members(orgId, page), retry: false });
