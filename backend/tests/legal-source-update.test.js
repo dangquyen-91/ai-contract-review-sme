@@ -1,4 +1,4 @@
-// Unit test cases for LEG-08 updateLegalSource (UTCID01–UTCID08 in the test-case sheet).
+// Unit test cases for LEG-08 updateLegalSource (UTCID01–UTCID09 in the test-case sheet).
 const {
   start, stop, manager, created, updateLegalSource, expectError, missingId, eventsOf, LegalSourceModel,
 } = require('./helpers/legal');
@@ -65,4 +65,15 @@ test('UTCID07: a new expected article count recomputes the coverage', async () =
 test('UTCID08: an unknown source is not found', async () => {
   const { actor } = await manager();
   await expectError(updateLegalSource(missingId(), actor, { title: 'Không có' }), 'Không tìm thấy văn bản pháp luật.', 404);
+});
+
+test('UTCID09: the contract types can be changed or cleared; an unknown type is rejected and nothing changes', async () => {
+  const { actor } = await manager();
+  const source = await created(actor);
+  await update(actor, source, { contractTypes: ['sales'] });
+  expect((await LegalSourceModel.findById(source._id).lean()).contractTypes).toEqual(['sales']);
+  await expectError(update(actor, source, { contractTypes: ['zz_unknown'] }), 'Loại hợp đồng không hợp lệ: zz_unknown.', 400);
+  expect((await LegalSourceModel.findById(source._id).lean()).contractTypes).toEqual(['sales']);
+  await update(actor, source, { contractTypes: null });
+  expect((await LegalSourceModel.findById(source._id).lean()).contractTypes).toBeUndefined();
 });

@@ -1,4 +1,4 @@
-// Unit test cases for PROF-01 listContractProfiles (UTCID01–UTCID08 in the test-case sheet).
+// Unit test cases for PROF-01 listContractProfiles (UTCID01–UTCID09 in the test-case sheet).
 const { start, stop } = require('./helpers/segmented');
 const { LegalSourceModel } = require('../dist/models/legalSource.model');
 const { ContractProfileModel } = require('../dist/models/contractProfile.model');
@@ -40,14 +40,14 @@ test('UTCID03: the clauses a contract must contain come from the playbook, named
 
 test('UTCID04: a legal source missing from the knowledge base is named from the catalog and not searchable', async () => {
   expect(await sourceOf('labor', 'decree_145_2020')).toEqual({
-    code: 'decree_145_2020', name: 'Nghị định 145/2020/NĐ-CP', inKnowledgeBase: false, inForce: false, searchable: false,
+    code: 'decree_145_2020', name: 'Nghị định 145/2020/NĐ-CP', linked: false, inKnowledgeBase: false, inForce: false, searchable: false,
   });
 });
 
 test('UTCID05: an ingested legal source in force is searchable and shows its stored title', async () => {
   await addSource('labor_code_2019', { title: 'Bộ luật Lao động số 45/2019/QH14', ingestion: { status: 'completed', totalChunks: 300, embeddedChunks: 300 } });
   expect(await sourceOf('labor', 'labor_code_2019')).toEqual({
-    code: 'labor_code_2019', name: 'Bộ luật Lao động số 45/2019/QH14', inKnowledgeBase: true, inForce: true, searchable: true, ingestionStatus: 'completed',
+    code: 'labor_code_2019', name: 'Bộ luật Lao động số 45/2019/QH14', linked: false, inKnowledgeBase: true, inForce: true, searchable: true, ingestionStatus: 'completed',
   });
 });
 
@@ -70,4 +70,16 @@ test('UTCID08: a contract type without a playbook has no expected clauses', asyn
     parties: [{ code: 'party_a', name: 'Bên A' }], clauseCategories: ['other'], redactionPolicy: [], governingLaws: [], legalSourceCodes: [],
   });
   expect(await profileOf('zz_custom')).toMatchObject({ expectedClauses: [], legalSources: [], parties: [{ code: 'party_a', name: 'Bên A' }] });
+});
+
+test('UTCID09: a legal source linked to a contract type is listed after its catalog sources, once, marked as linked', async () => {
+  const ingested = { ingestion: { status: 'completed', totalChunks: 10, embeddedChunks: 10 } };
+  await addSource('insurance_decree_2023', { title: 'Nghị định 46/2023/NĐ-CP', contractTypes: ['life_insurance'], ...ingested });
+  await addSource('labor_code_2019_linked', { contractTypes: ['labor'], ...ingested });
+  const insurance = await profileOf('life_insurance');
+  expect(insurance.legalSources.at(-1)).toEqual({
+    code: 'insurance_decree_2023', name: 'Nghị định 46/2023/NĐ-CP', linked: true, inKnowledgeBase: true, inForce: true, searchable: true, ingestionStatus: 'completed',
+  });
+  expect(insurance.legalSources.filter((source) => source.code === 'insurance_decree_2023')).toHaveLength(1);
+  expect((await profileOf('sales')).legalSources.some((source) => source.linked)).toBe(false);
 });
