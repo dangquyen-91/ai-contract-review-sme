@@ -198,3 +198,24 @@ test('a packed draft of another contract type is not restored', async () => {
   expect(response.body.data.input.partnerName).toBeUndefined();
   expect(response.body.data.content).toContain('Công ty Đối Tác Quảng Cáo');
 });
+
+test('an uploaded contract is not filled with the account organization details', async () => {
+  // The organization's own address is malformed; it must not leak into an uploaded text.
+  await OrganizationModel.updateOne({ _id: org._id }, { $set: { address: 'jjjj, Hà Nội' } });
+  const response = await upload(staff, Buffer.from(CONTRACT), 'Hợp đồng bên ngoài.txt');
+  expect(response.status).toBe(201);
+  const { input } = response.body.data;
+  for (const key of ['companyName', 'companyTaxCode', 'companyAddress']) expect(input[key]).toBeUndefined();
+  await OrganizationModel.updateOne({ _id: org._id }, { $set: { address: 'Hà Nội' } });
+});
+
+test('an uploaded contract is completed even when a value not shown in its text is malformed', async () => {
+  const longContract = `${CONTRACT}\n${'Các bên cam kết thực hiện đúng nội dung đã thỏa thuận trong hợp đồng này. '.repeat(4)}`;
+  const created = (await upload(staff, Buffer.from(longContract), 'Hợp đồng dài.txt')).body.data;
+  await ContractDraftModel.updateOne({ _id: created.id }, { $set: { inputJson: JSON.stringify({ companyAddress: 'jjjj, Hà Nội' }) } });
+  const response = await request(app).post(`/api/v1/contract-drafts/${created.id}/decision`)
+    .set('Authorization', `Bearer ${staff.testSession.accessToken}`)
+    .send({ revision: created.revision, action: 'approve' });
+  expect(response.status).toBe(200);
+  expect(response.body.data.status).toBe('approved');
+});
