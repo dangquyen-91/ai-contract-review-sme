@@ -46,8 +46,8 @@ export function getDashboardNavigation(role: DashboardRole): NavigationItem[] {
     { key: "legal-sources", href: "/management/legal-sources", label: "Kho pháp lý", icon: "scales", mobile: true },
     { key: "contract-templates", href: "/management/contract-templates", label: "Mẫu hợp đồng", icon: "document", mobile: true },
     { key: "playbooks", href: "/management/playbooks", label: "Bộ tiêu chí rà soát", icon: "shield", mobile: true },
+    // Managers run the plan catalog from "Quản lý gói"; they do not buy plans themselves.
     ...reports,
-    ...supportNavigation,
   ];
   if (role === "user") return [
     { key: "overview", href: "/dashboard", label: "Tổng quan", icon: "chart", group: "Không gian làm việc", mobile: true },

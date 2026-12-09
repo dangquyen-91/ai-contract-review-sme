@@ -37,6 +37,7 @@ const { uploadContractFile } = require('../dist/services/contract/storage.servic
 const { createDraftDocx } = require('../dist/services/drafting/docx.service');
 const { seedPlans, activatePaidSubscription, getSubscription } = require('../dist/services/billing/subscription.service');
 const { PlanModel, SubscriptionPeriodModel, initializeSubscriptionModels } = require('../dist/models/subscription.model');
+const { sampleText } = require('./helpers/draftSamples');
 let repl, app, org, owner, staff, otherStaff, otherOwner, sequence = 0;
 const user = (role, orgId) => createAccount({ role, orgId, name: `Draft ${role}`, email: `draft-${++sequence}@example.com` });
 const bearer = member => `Bearer ${member.testSession.accessToken}`;
@@ -44,7 +45,7 @@ const call = (member, method, suffix = '') => request(app)[method](`/api/v1/cont
 function values(code) {
   const template = CONTRACT_TEMPLATES.find(item => item.code === code);
   const input = Object.fromEntries(template.fields.filter(field => field.required).map(field => [field.key,
-    field.kind === 'items' ? JSON.stringify([{ name: 'Máy tính', unit: 'cái', quantity: '1', unitPrice: '30000000' }]) : field.kind === 'date' ? field.key === 'partnerBirthDate' ? '1990-01-01' : '2026-10-25' : field.kind === 'number' ? '30000000' : field.kind === 'select' ? field.options[0].value : field.key === 'partnerName' ? 'Nguyễn Văn Kiểm Thử' : field.key === 'partnerIdentifier' ? '012345678901' : field.key === 'partnerAddress' ? '123 Đường Riêng, Hà Nội' : 'Thông tin kiểm thử',
+    field.kind === 'items' ? JSON.stringify([{ name: 'Máy tính', unit: 'cái', quantity: '1', unitPrice: '30000000' }]) : field.kind === 'date' ? field.key === 'partnerBirthDate' ? '1990-01-01' : '2026-10-25' : field.kind === 'number' ? '30000000' : field.kind === 'select' ? field.options[0].value : field.key === 'partnerName' ? 'Nguyễn Văn Kiểm Thử' : field.key === 'partnerIdentifier' ? '012345678901' : field.key === 'partnerAddress' ? '123 Đường Riêng, Hà Nội' : sampleText(field.key, 'Thông tin kiểm thử'),
   ]).concat(template.fields.some(field => field.key === 'endDate') ? [['endDate', '2027-10-25']] : []));
   if (code === 'housing_purchase') input.transactionStage = 'purchase';
   if (code === 'sales') Object.assign(input, {

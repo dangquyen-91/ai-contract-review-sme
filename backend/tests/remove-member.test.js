@@ -265,6 +265,8 @@ test('removal frees one paid seat while retaining the account, organization data
   const replacementEmail = `replacement-${++serial}@example.com`;
   const token = await invitation(owner, org, replacementEmail);
   const replacement = await user('user', undefined, replacementEmail);
+  // Signed up through the invitation: the account is not set up as personal yet.
+  await UserModel.updateOne({ _id: replacement._id }, { $set: { hasCompletedOnboarding: false, accountType: null } });
   expect((await getSubscription(owner.id, org.id)).members).toMatchObject({
     count: 4,
     pending: 1,

@@ -11,6 +11,7 @@ import { createRedactor } from '../ai/redaction.service';
 import { generateJson, isLlmConfigured } from '../ai/llm.service';
 import { reserveUsage, finishUsage } from '../billing/usage.service';
 import { inputErrors } from './draftInputRules';
+import { fieldFormatError } from './draftFieldFormats';
 import { requireDraftAccess, findDraft, scope, getDraft } from './contractDraft.service';
 import type { ContractTemplate, TemplateCode } from './templates';
 import { studioInput, studioText, type StudioDocument } from './studioDocument';
@@ -196,6 +197,11 @@ DATA: ${mask(source)}`;
     }
     const preview = applyStudioChanges(document, changes, template);
     const errors = inputErrors(template.code as TemplateCode, preview.input, false, template);
+    for (const change of changes.fields) {
+      const field = template.fields.find((item) => item.key === change.key);
+      const formatError = field && fieldFormatError(field, change.after);
+      if (formatError) errors.push(formatError);
+    }
     if (errors.length || studioText(preview.document, template).length > 80000)
       throw new AppError(
         `Đề xuất chưa thể áp dụng: ${errors.join('. ') || 'Nội dung quá dài.'}`,

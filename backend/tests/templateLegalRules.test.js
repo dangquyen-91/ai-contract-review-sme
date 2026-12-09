@@ -4,13 +4,14 @@ const { inputErrors } = require('../dist/services/drafting/draftInputRules');
 const { buildStudioTemplate } = require('../dist/services/drafting/studioTemplate');
 const { studioText, studioInput } = require('../dist/services/drafting/studioDocument');
 const { createStudioDocx } = require('../dist/services/drafting/studioDocx.service');
+const { sampleText } = require('./helpers/draftSamples');
 
 function completeInput(code) {
   const template = getTemplate(code);
   const input = Object.fromEntries(template.fields.filter(field => field.required).map(field => [field.key,
     field.options ? field.options[0].value : field.kind === 'date' ? '2026-11-15' :
       field.kind === 'number' ? '10000000' : field.kind === 'items' ?
-        JSON.stringify([{ name: 'Hàng hóa', unit: 'cái', quantity: '1', unitPrice: '10000000' }]) : 'Nội dung đã thống nhất',
+        JSON.stringify([{ name: 'Hàng hóa', unit: 'cái', quantity: '1', unitPrice: '10000000' }]) : sampleText(field.key, 'Nội dung đã thống nhất'),
   ]));
   if (template.fields.some(field => field.key === 'endDate')) input.endDate = '2027-11-15';
   if (code === 'sales') Object.assign(input, {

@@ -10,6 +10,7 @@ import { createRedactor, placeholderInstruction } from '../ai/redaction.service'
 import { generateJson, isLlmConfigured } from '../ai/llm.service';
 import { reserveUsage, finishUsage } from '../billing/usage.service';
 import { inputErrors } from './draftInputRules';
+import { fieldFormatError } from './draftFieldFormats';
 import { RECOGNITION_RUN_LIMIT, findDraft, getDraft, requireDraftAccess, scope } from './contractDraft.service';
 import { isUploadedDraft, linkedFieldKeys } from './draftFieldRules';
 import { draftingError } from './draftingErrors';
@@ -182,6 +183,7 @@ function acceptedValues(code: TemplateCode, template: ContractTemplate, input: R
     const own = ownPart(found, field);
     const item = { ...own, value: storedValue(field, own.value) };
     if (!item.value) continue;
+    if (fieldFormatError(field, item.value)) continue;
     if (inputErrors(code, { ...values, [item.key]: item.value }, false, template).length) continue;
     values[item.key] = item.value;
     accepted.push(item);

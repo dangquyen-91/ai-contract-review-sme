@@ -111,10 +111,18 @@ export function StudioEditor({
     editor?.setEditable(!disabled, false);
   }, [editor, disabled]);
   useEffect(() => {
-    if (editor && appliedEpoch.current !== epoch) {
+    if (!editor || appliedEpoch.current === epoch) return;
+    // The fields are React node views, which Tiptap renders with flushSync; React refuses that
+    // while it is still committing, so the new text is applied right after the commit instead.
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled || editor.isDestroyed || appliedEpoch.current === epoch) return;
       editor.commands.setContent(document, { emitUpdate: false });
       appliedEpoch.current = epoch;
-    }
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [editor, document, epoch]);
   const context = useMemo(
     () => ({ template, readOnly: disabled, onEdit: setFieldKey }),

@@ -1,4 +1,4 @@
-// Unit test cases for MEM-07 acceptInvitation (UTCID01–UTCID21 in the test-case sheet).
+// Unit test cases for MEM-07 acceptInvitation (UTCID01–UTCID22 in the test-case sheet).
 const {
   DAY, start, stop, account, ownerWithCompany, seedInvitation, call, errorOf, statusOf, membershipOf,
   UserModel, OrganizationModel, OrganizationInvitationModel,
@@ -209,6 +209,18 @@ test('UTCID21: a personal account created before the invitation cannot join, by 
   for (const response of [await byToken(token, person), await byId(invitation, person)]) {
     expect(response.status).toBe(409);
     expect(errorOf(response)).toBe(PERSONAL);
+  }
+  expect(await membershipOf(person)).toBeNull();
+  expect(await statusOf(invitation)).toBe('pending');
+});
+
+test('UTCID22: an account that signed up on its own after the invitation and was set up as personal cannot join', async () => {
+  const { company, owner } = await ownerWithCompany();
+  const { token, invitation } = await seedInvitation(company, owner);
+  const person = await account('user', undefined, { email: invitation.email, hasCompletedOnboarding: true, accountType: 'personal' });
+  for (const response of [await byToken(token, person), await byId(invitation, person)]) {
+    expect(response.status).toBe(409);
+    expect(response.body.error.code).toBe('PERSONAL_ACCOUNT_CANNOT_JOIN');
   }
   expect(await membershipOf(person)).toBeNull();
   expect(await statusOf(invitation)).toBe('pending');

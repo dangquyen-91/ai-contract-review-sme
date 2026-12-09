@@ -1,6 +1,7 @@
 import { ContractTemplate, getTemplate, TemplateCode } from './templates';
 import { moneyToCents, validateLineItems } from './line-items';
 import { draftFinancialErrors } from './draftFinancialRules';
+import { fieldFormatError } from './draftFieldFormats';
 
 export function inputErrors(
   code: TemplateCode,
@@ -53,12 +54,9 @@ export function inputErrors(
       )
         errors.push('Tổng giá trị trước thuế phải khớp với bảng hạng mục.');
     }
-    if (
-      complete &&
-      field.kind === 'textarea' &&
-      (/^[bcdfghjklmnpqrstvwxz]{8,}$/i.test(value) || /^(.)\1{7,}$/.test(value))
-    )
-      errors.push(`${field.label} đang chứa ký tự thử, vui lòng nhập nội dung có nghĩa.`);
+    // Text formats are enforced when the draft is finished; temporary edits can still be saved.
+    const formatError = complete ? fieldFormatError(field, value) : null;
+    if (formatError) errors.push(formatError);
   }
   if (values.startDate && values.endDate && values.endDate < values.startDate)
     errors.push('Ngày kết thúc phải từ ngày bắt đầu trở đi');

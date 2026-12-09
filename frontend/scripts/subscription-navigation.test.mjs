@@ -27,8 +27,9 @@ test('every workspace keeps its plans inside the dashboard instead of the public
   }
 });
 
-test('system roles keep the public plan catalog', () => {
-  assert.equal(plansItem('manager').href, '/goi-dich-vu');
+test('managers manage the plan catalog and have no buy-a-plan link', () => {
+  assert.equal(plansItem('manager'), undefined);
+  assert.equal(getDashboardNavigation('manager').find((item) => item.key === 'plan-catalog').href, '/management/plans');
 });
 
 test('the plans page is open to personal accounts and organization members, not to system roles', () => {

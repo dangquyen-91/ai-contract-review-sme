@@ -1,4 +1,4 @@
-// Unit test cases for DRF-19 listStudioLaws (UTCID01–UTCID07 in the test-case sheet).
+// Unit test cases for DRF-19 listStudioLaws (UTCID01–UTCID08 in the test-case sheet).
 const { start, stop } = require('./helpers/drafts');
 const { LegalSourceModel } = require('../dist/models/legalSource.model');
 const { LegalKnowledgeChunkModel } = require('../dist/models/legalKnowledgeChunk.model');
@@ -64,4 +64,14 @@ test('UTCID06: 21 sources fill a page of 20 and a second page of 1', async () =>
 
 test('UTCID07: a search without matches gives one empty page', async () => {
   expect(await listStudioLaws(query({ q: 'khong-co-van-ban-nao' }))).toEqual({ items: [], total: 0, page: 1, pages: 1 });
+});
+
+test('UTCID08: a template also offers the sources linked to its contract type, not those of other types', async () => {
+  await law('epsilon');
+  const linked = await law('epsilon', { contractTypes: ['labor'] });
+  await law('epsilon', { contractTypes: ['sales'] });
+  const salesLinked = await law('zeta', { contractTypes: ['sales'] });
+  await law('zeta');
+  expect(codes(await listStudioLaws(query({ q: 'epsilon', templateCode: 'labor' })))).toEqual([linked.code]);
+  expect(codes(await listStudioLaws(query({ q: 'zeta', templateCode: 'sales' })))).toEqual([salesLinked.code]);
 });

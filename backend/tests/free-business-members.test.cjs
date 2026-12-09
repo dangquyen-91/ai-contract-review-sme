@@ -53,7 +53,7 @@ afterAll(async () => {
   if (replicaSet) await replicaSet.stop();
 });
 
-test('a new free organization reserves two invitation seats and accepts two members', async () => {
+test('a new free organization accepts two members; pending invitations do not hold seats', async () => {
   const owner = await makeUser();
   const organization = await createOrganization(owner.id, { name: 'Free team' });
   expect(await getSubscription(owner.id, organization.id)).toMatchObject({
@@ -63,37 +63,27 @@ test('a new free organization reserves two invitation seats and accepts two memb
     members: { count: 1, pending: 0, limit: 3, available: 2 },
   });
 
-  const first = await createInvitation(owner.id, organization.id, { email: 'first@example.com', role: 'staff' });
-  const firstToken = sendInvitationEmail.mock.calls.at(-1)[0].token;
-  const second = await createInvitation(owner.id, organization.id, { email: 'second@example.com', role: 'staff' });
-  const secondToken = sendInvitationEmail.mock.calls.at(-1)[0].token;
+  const tokens = [];
+  for (const email of ['first@example.com', 'second@example.com', 'third@example.com']) {
+    await createInvitation(owner.id, organization.id, { email, role: 'staff' });
+    tokens.push(sendInvitationEmail.mock.calls.at(-1)[0].token);
+  }
+  // Only members take a seat, so more invitations than seats can wait at once.
   expect(await getSubscription(owner.id, organization.id)).toMatchObject({
-    members: { count: 1, pending: 2, limit: 3, available: 0 },
+    members: { count: 1, pending: 3, limit: 3, available: 2 },
   });
-  await expect(createInvitation(owner.id, organization.id, {
-    email: 'third@example.com', role: 'staff',
-  })).rejects.toMatchObject({ statusCode: 403 });
 
-  await revokeInvitation(owner.id, organization.id, second.id);
+  await acceptInvitation((await makeUser('first@example.com')).id, tokens[0]);
+  await acceptInvitation((await makeUser('second@example.com')).id, tokens[1]);
   expect(await getSubscription(owner.id, organization.id)).toMatchObject({
-    members: { count: 1, pending: 1, limit: 3, available: 1 },
+    members: { count: 3, pending: 1, limit: 3, available: 0 },
   });
-  await createInvitation(owner.id, organization.id, { email: 'second@example.com', role: 'staff' });
-  const replacementToken = sendInvitationEmail.mock.calls.at(-1)[0].token;
-
-  const firstUser = await makeUser('first@example.com');
-  await acceptInvitation(firstUser.id, firstToken);
-  const secondUser = await makeUser('second@example.com');
-  await acceptInvitation(secondUser.id, replacementToken);
-  expect(await getSubscription(owner.id, organization.id)).toMatchObject({
-    members: { count: 3, pending: 0, limit: 3, available: 0 },
-  });
+  // The plan is full: the last invitation cannot be accepted and no new one can be sent.
+  await expect(acceptInvitation((await makeUser('third@example.com')).id, tokens[2]))
+    .rejects.toMatchObject({ statusCode: 403 });
   await expect(createInvitation(owner.id, organization.id, {
-    email: 'third@example.com', role: 'staff',
+    email: 'fourth@example.com', role: 'staff',
   })).rejects.toMatchObject({ statusCode: 403 });
-  expect(first.id).toBeTruthy();
-  expect(second.id).toBeTruthy();
-  expect(secondToken).not.toBe(replacementToken);
 });
 
 test.each(['manager', 'expert'])('invitation service rejects %s without reserving seats or sending email', async (role) => {
@@ -116,19 +106,23 @@ test('personal workspaces remain limited to one member', async () => {
   });
 });
 
-test('concurrent free invitations cannot reserve more than two seats', async () => {
+test('concurrent acceptances cannot take more than the two free seats', async () => {
   const owner = await makeUser();
   const organization = await createOrganization(owner.id, { name: 'Concurrent team' });
-  const attempts = await Promise.allSettled(['a', 'b', 'c'].map((name) =>
-    createInvitation(owner.id, organization.id, {
-      email: `concurrent-${name}@example.com`,
-      role: 'staff',
-    }),
-  ));
+  const invited = [];
+  for (const name of ['a', 'b', 'c']) {
+    const email = `concurrent-${name}@example.com`;
+    await createInvitation(owner.id, organization.id, { email, role: 'staff' });
+    invited.push({ email, token: sendInvitationEmail.mock.calls.at(-1)[0].token });
+  }
+  const users = await Promise.all(invited.map(({ email }) => makeUser(email)));
+  const attempts = await Promise.allSettled(
+    invited.map(({ token }, index) => acceptInvitation(users[index].id, token)),
+  );
   expect(attempts.filter((attempt) => attempt.status === 'fulfilled')).toHaveLength(2);
   expect(attempts.filter((attempt) => attempt.status === 'rejected')).toHaveLength(1);
   expect(await getSubscription(owner.id, organization.id)).toMatchObject({
-    members: { count: 1, pending: 2, limit: 3, available: 0 },
+    members: { count: 3, limit: 3, available: 0 },
   });
 });
 
