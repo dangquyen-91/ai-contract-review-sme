@@ -11,6 +11,10 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { MoneyInput } from "@/components/contract-drafts/money-input";
+import {
+  fieldFormatError,
+  fieldInputHint,
+} from "@/lib/contract-drafts/field-formats";
 import type { TemplateField } from "@/types/contract-drafts";
 
 export function StudioFieldDialog({
@@ -33,6 +37,9 @@ export function StudioFieldDialog({
   onSave: (value: string) => void;
 }) {
   const [text, setText] = useState(value);
+  const formatError = fieldFormatError(field, text);
+  const showError = Boolean(formatError);
+  const hint = fieldInputHint(field.key);
   return (
     <Dialog
       open
@@ -53,12 +60,15 @@ export function StudioFieldDialog({
           className="grid gap-4"
           onSubmit={(event) => {
             event.preventDefault();
+            if (formatError) return;
             onSave(text.trim());
           }}
         >
           {field.kind === "textarea" ? (
             <textarea
               aria-label={field.label}
+              aria-invalid={showError || undefined}
+              aria-describedby={showError ? "studio-field-error" : undefined}
               className="min-h-32 rounded-xl border border-slate-200 p-3 text-sm leading-6 outline-none focus:border-blue-400"
               autoFocus
               value={text}
@@ -91,12 +101,24 @@ export function StudioFieldDialog({
             <Input
               autoFocus
               aria-label={field.label}
+              aria-invalid={showError || undefined}
+              aria-describedby={showError ? "studio-field-error" : undefined}
               type={field.kind === "date" ? "date" : "text"}
+              inputMode={field.kind === "date" ? undefined : hint.inputMode}
               value={text}
               maxLength={4000}
               onChange={(event) => setText(event.target.value)}
-              placeholder={field.placeholder}
+              placeholder={field.placeholder ?? hint.placeholder}
             />
+          )}
+          {showError && (
+            <p
+              id="studio-field-error"
+              role="alert"
+              className="-mt-2 text-xs leading-5 text-red-600"
+            >
+              {formatError}
+            </p>
           )}
           {field.help && (
             <p className="text-xs leading-5 text-slate-500">{field.help}</p>
@@ -113,19 +135,25 @@ export function StudioFieldDialog({
             </Button>
             {unplaced && onInsert ? (
               <>
-                <Button type="submit" variant="outline">
+                <Button
+                  type="submit"
+                  variant="outline"
+                  disabled={Boolean(formatError)}
+                >
                   Chỉ lưu giá trị
                 </Button>
                 <Button
                   type="button"
-                  disabled={!canInsert || !text.trim()}
+                  disabled={!canInsert || !text.trim() || Boolean(formatError)}
                   onClick={() => onInsert(text.trim())}
                 >
                   Chèn vào văn bản
                 </Button>
               </>
             ) : (
-              <Button type="submit">Lưu thông tin</Button>
+              <Button type="submit" disabled={Boolean(formatError)}>
+                Lưu thông tin
+              </Button>
             )}
           </div>
         </form>

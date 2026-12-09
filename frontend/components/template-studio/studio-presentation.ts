@@ -4,6 +4,7 @@ import {
   readLineItems,
   totalLineItems,
 } from "@/lib/contract-drafts/draft-line-items";
+import { fieldFormatError } from "@/lib/contract-drafts/field-formats";
 import {
   studioCharacterCount,
   studioInput,
@@ -40,6 +41,13 @@ export function getStudioPresentation(
       ? !totalLineItems(readLineItems(value))
       : !value.trim();
   });
+  // Filled fields in the wrong format (a phone with letters, a name with digits) block completion too.
+  for (const field of draft.template.fields)
+    if (
+      !missing.includes(field) &&
+      fieldFormatError(field, values.input[field.key] ?? "")
+    )
+      missing.push(field);
   // How many template fields have a value. An uploaded text can be completed without them all.
   const fieldTotal = draft.template.fields.filter((field) => field.kind !== "items");
   const filledCount = fieldTotal.filter((field) => values.input[field.key]?.trim()).length;
