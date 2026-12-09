@@ -1,4 +1,4 @@
-// Unit test cases for LEG-02 createLegalSource (UTCID01–UTCID10 in the test-case sheet).
+// Unit test cases for LEG-02 createLegalSource (UTCID01–UTCID11 in the test-case sheet).
 const {
   start, stop, manager, created, createLegalSource, sourceInput, lawText, txt, ARTICLES, OFFICIAL, expectError, chunksOf, eventsOf,
   storage, worker, llm, LegalSourceModel, LegalKnowledgeChunkModel,
@@ -89,4 +89,13 @@ test('UTCID10: when the ingestion cannot be queued the source, its articles and 
   expect(await LegalSourceModel.exists({ code: 'queue_down_law' })).toBeNull();
   expect(await LegalKnowledgeChunkModel.countDocuments({ articleRef: 'Điều 1', chunkText: /LUẬT TẠO MỚI/ })).toBe(0);
   expect(storage.deleteContractFile).toHaveBeenCalledTimes(1);
+});
+
+test('UTCID11: the contract types a source applies to are stored; an unknown type is rejected and nothing is stored', async () => {
+  const { actor } = await manager();
+  const source = await created(actor, { input: { contractTypes: ['labor', 'life_insurance'] } });
+  expect((await LegalSourceModel.findById(source._id).lean()).contractTypes).toEqual(['labor', 'life_insurance']);
+  const before = await LegalSourceModel.countDocuments();
+  await expectError(create(actor, { code: `unknown_type_${Date.now()}`, contractTypes: ['labor', 'zz_unknown'] }), 'Loại hợp đồng không hợp lệ: zz_unknown.', 400);
+  expect(await LegalSourceModel.countDocuments()).toBe(before);
 });
