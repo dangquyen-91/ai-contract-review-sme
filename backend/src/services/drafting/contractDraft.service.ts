@@ -24,7 +24,8 @@ import { reserveUsage, finishUsage } from '../billing/usage.service';
 import { draftingError } from './draftingErrors';
 import { buildStudioTemplate, importedStudioDocument, legacyStudioDocument } from './studioTemplate';
 import { readUploadText } from './uploadText.service';
-import { isUploadedDraft, missingPlacedFields } from './draftFieldRules';
+import { isUploadedDraft, linkedFieldKeys, missingPlacedFields } from './draftFieldRules';
+import { fieldFormatError } from './draftFieldFormats';
 import { readDocxContent, type DocxContent, type DraftSnapshot } from './docxImport.service';
 import { DRAFT_IMPORT_MAX_BYTES } from '../../config/draftImport';
 import { normalizeStudioDocument, studioInput, studioText, type StudioDocument } from './studioDocument';
@@ -150,7 +151,8 @@ export async function createDraft(actor: AccessTokenPayload, input: DraftInput, 
   const personal = actor.role === 'user';
   const template = await publishedAccountTemplate(input.templateCode, personal, input.templateId);
   const defaults = Object.fromEntries(template.fields.filter(field => field.defaultValue).map(field => [field.key, field.defaultValue!])) as Record<string, string>;
-  const prefilled = personal
+  // An uploaded text names its own parties, so the account's details are not filled into it.
+  const prefilled = imported ? {} : personal
     ? input.templateCode === 'labor' ? { partnerName: organization.name } : { representative: organization.name }
     : { companyName: organization.name, companyAddress: organization.address ?? '', companyTaxCode: organization.taxCode ?? '' };
   const values = { ...defaults, ...Object.fromEntries(Object.entries(prefilled).filter(([key]) => template.fields.some(field => field.key === key))), ...input.input };
@@ -291,8 +293,13 @@ export async function decideDraft(actor: AccessTokenPayload, id: string, revisio
     if (isUploadedDraft(draft)) {
       // An uploaded text needs only the fields placed in it; the values it has must still be valid.
       validateInput(draft.templateCode as TemplateCode, input, draft.ourParty, false, template);
-      const missing = missingPlacedFields(template, JSON.parse(draft.documentJson) as StudioDocument, input);
+      const document = JSON.parse(draft.documentJson) as StudioDocument;
+      const missing = missingPlacedFields(template, document, input);
       if (missing.length) throw AppError.badRequest(missing.map(field => `Vui lòng nhập ${field.label.toLowerCase()}`).join('. '));
+      // Only the values shown in the text must be well formed.
+      const linked = linkedFieldKeys(document);
+      const malformed = template.fields.filter(field => linked.has(field.key)).map(field => fieldFormatError(field, input[field.key] ?? '')).filter(Boolean);
+      if (malformed.length) throw AppError.badRequest(malformed.join('. '));
     } else validateInput(draft.templateCode as TemplateCode, input, draft.ourParty, true, template);
     if (draft.content.trim().length < 200) throw AppError.badRequest('Vui lòng tạo và kiểm tra nội dung hợp đồng trước.');
   }
