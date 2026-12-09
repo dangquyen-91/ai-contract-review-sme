@@ -35,6 +35,7 @@ const { studioLawContext } = require('../dist/services/drafting/studioLegalSourc
 const { seedDefaultRoles } = require('../dist/services/identity/role.service');
 const { createAccount, organizationOf } = require('./helpers/accounts');
 const { CONTRACT_TEMPLATES } = require('../dist/services/drafting/templates');
+const { sampleText } = require('./helpers/draftSamples');
 const {
   normalizeStudioDocument,
   studioInput,
@@ -803,7 +804,7 @@ test('staff permissions apply to history, editing, proposals and exports; approv
             ? '10000000'
             : field.kind === 'select'
               ? field.options[0].value
-              : 'Fixture contract information',
+              : sampleText(field.key, 'Fixture contract information'),
       ]),
   );
   input.endDate = '2027-10-26';

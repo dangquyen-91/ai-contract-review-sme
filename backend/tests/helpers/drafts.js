@@ -27,6 +27,7 @@ const { ContractVersionModel } = require('../../dist/models/contractVersion.mode
 const { CONTRACT_TEMPLATES } = require('../../dist/services/drafting/templates');
 const { studioBlocks } = require('../../dist/services/drafting/studioChanges');
 const drafts = require('../../dist/services/drafting/contractDraft.service');
+const { sampleText } = require('./draftSamples');
 
 let sequence = 0;
 async function start() {
@@ -63,7 +64,7 @@ function values(code) {
           : field.kind === 'select' ? field.options[0].value
             : field.key === 'partnerName' ? 'Nguyễn Văn Kiểm Thử'
               : field.key === 'partnerIdentifier' ? '012345678901'
-                : field.key === 'partnerAddress' ? '123 Đường Riêng, Hà Nội' : 'Thông tin kiểm thử',
+                : field.key === 'partnerAddress' ? '123 Đường Riêng, Hà Nội' : sampleText(field.key, 'Thông tin kiểm thử'),
   ]).concat(template.fields.some((field) => field.key === 'endDate') ? [['endDate', '2027-10-25']] : []));
   if (code === 'housing_purchase') input.transactionStage = 'purchase';
   return input;

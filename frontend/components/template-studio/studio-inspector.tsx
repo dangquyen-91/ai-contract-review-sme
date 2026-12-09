@@ -1,6 +1,7 @@
 "use client";
 import { Check, ChevronDown, CircleAlert, Minus, Sparkles, X } from "lucide-react";
 import type { ContractTemplate } from "@/types/contract-drafts";
+import { fieldFormatError } from "@/lib/contract-drafts/field-formats";
 import { studioFieldText } from "@/lib/contract-drafts/studio-document";
 import type { StudioPresentation } from "./studio-presentation";
 
@@ -120,7 +121,9 @@ export function StudioInspector({
                       </span>
                       <span className="mt-1 block truncate text-[11px] text-slate-400">
                         {/* Shown as the text shows it: 01/12/2026, 18.000.000, "Xác định thời hạn". */}
-                        {(input[field.key]?.trim() &&
+                        {(state === "missing" &&
+                          fieldFormatError(field, input[field.key] ?? "")) ||
+                          (input[field.key]?.trim() &&
                           (field.kind === "items"
                             ? "Đã có bảng hạng mục"
                             : studioFieldText(field.key, input[field.key], template).slice(0, 80))) ||
