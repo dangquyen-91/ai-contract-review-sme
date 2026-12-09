@@ -1,4 +1,4 @@
-// Unit test cases for MEM-08 listReceivedInvitations (UTCID01–UTCID07 in the test-case sheet).
+// Unit test cases for MEM-08 listReceivedInvitations (UTCID01–UTCID08 in the test-case sheet).
 const { DAY, start, stop, account, ownerWithCompany, seedInvitation, call, errorOf, UserModel, OrganizationModel } = require('./helpers/invitations');
 
 const received = (user) => call('get', '/invitations/received', user);
@@ -69,4 +69,13 @@ test('UTCID07: a request without a token is rejected', async () => {
   const response = await received();
   expect(response.status).toBe(401);
   expect(errorOf(response)).toBe('Vui lòng đăng nhập để tiếp tục.');
+});
+
+test('UTCID08: an account set up as personal is offered no invitation, since it cannot join', async () => {
+  const user = await account('user', undefined, { hasCompletedOnboarding: true, accountType: 'personal' });
+  const { company, owner } = await ownerWithCompany();
+  await seedInvitation(company, owner, { email: user.email });
+  const response = await received(user);
+  expect(response.status).toBe(200);
+  expect(response.body.data).toEqual([]);
 });

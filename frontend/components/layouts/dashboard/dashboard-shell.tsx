@@ -11,7 +11,6 @@ import type { DashboardRole } from "@/config/dashboard-roles";
 import { useDashboardWorkspace } from "@/hooks/dashboard/use-dashboard-workspace";
 import { useDashboardSession } from "@/hooks/dashboard/use-dashboard-session";
 import type { DashboardData } from "@/types/dashboard";
-import { ReceivedInvitations } from "@/components/invitations/received-invitations";
 import { RenewalReminder } from "@/components/subscription/renewal-reminder";
 import { toast } from "sonner";
 
@@ -197,7 +196,6 @@ function DashboardFrame({
           id={mainId}
           className={`${editor ? "flex min-h-0 w-full flex-1 flex-col overflow-hidden" : "w-[min(1420px,100%)] [margin-inline:auto] pt-[38px] pb-16 px-[clamp(24px,4vw,52px)] [@media_(max-width:_820px)]:pt-[30px] [@media_(max-width:_820px)]:pb-12 [@media_(max-width:_820px)]:px-[18px]"} ${mainClassName}`}
         >
-          {role === "user" && <ReceivedInvitations />}
           {!editor && billingAccountId && (role === "owner" || role === "user") && (
             <RenewalReminder accountId={billingAccountId} />
           )}

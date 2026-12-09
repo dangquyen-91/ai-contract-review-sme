@@ -4,7 +4,6 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { ArrowLeft, LockKeyhole, ShieldCheck, UserRound } from 'lucide-react';
 import { DashboardShell, workspaceLabelFor } from '@/components/layouts/dashboard/dashboard-shell';
-import { ReceivedInvitations } from '@/components/invitations/received-invitations';
 import { Button } from '@/components/ui/button';
 import { useProfile } from '@/hooks/profile/use-profile';
 import { roleLabels } from '@/config/dashboard-roles';
@@ -39,7 +38,6 @@ export function ProfilePage({ initialUser }: { initialUser: AuthUser }) {
           {section === 'information' ? <><ProfileAccountDetails user={profile.user} /><ProfileOrganizationCard profile={profile} /></> : <div className="rounded-2xl border border-blue-100 bg-blue-50/70 p-6"><span className="inline-flex rounded-xl bg-white p-3 text-blue-600"><ShieldCheck size={24} aria-hidden="true" /></span><h2 className="mt-4 font-semibold text-slate-900">Giữ tài khoản an toàn</h2><p className="mt-2 text-sm leading-6 text-slate-600">Dùng mật khẩu riêng cho LawScan, kết hợp chữ hoa, chữ thường, số và ký tự đặc biệt.</p><p className="mt-3 text-sm leading-6 text-slate-600">Không chia sẻ mật khẩu hoặc mã xác minh với bất kỳ ai.</p></div>}
         </aside>
       </div>
-      {user.role !== 'user' && <div className="mt-7"><ReceivedInvitations /></div>}
     </>}
     </div>
   </DashboardShell>;
