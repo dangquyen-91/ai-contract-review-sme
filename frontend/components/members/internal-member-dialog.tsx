@@ -50,7 +50,7 @@ export function InternalMemberDialog({ organizationName, accountDomain, submitti
           </DialogTitle>
           <DialogDescription>
             {credentials
-              ? `${credentials.name} đã là Staff của ${organizationName}.`
+              ? `${credentials.name} đã là nhân viên của ${organizationName}.`
               : `Dành cho nhân viên không có email thật. Bạn quản lý tài khoản và đặt lại mật khẩu khi họ quên.`}
           </DialogDescription>
         </DialogHeader>
