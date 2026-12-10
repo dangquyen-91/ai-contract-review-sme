@@ -6,7 +6,7 @@ Owner and Staff members of a business organization, and personal accounts with t
 
 1. Choose labor, service or sale of goods.
 2. Enter the parties and contract terms. Company name is taken from the organization; address and tax code are prefilled and can be corrected for this draft.
-3. The form saves after 1.5 seconds without edits. Partial drafts are allowed. Generating or submitting requires complete, valid fields.
+3. The form saves after 1.5 seconds without edits. Partial drafts are allowed. Generating requires complete, valid fields. Completing a draft allows empty fields, but every value entered must be valid.
 4. Generate the draft with Gemini, review the result, and edit the text if needed.
 5. Staff tự kiểm tra và bấm **Hoàn tất hợp đồng** cho bản nháp của mình, không cần Owner phê duyệt. Owner cũng có thể hoàn tất bản nháp trong tổ chức.
 6. Sau khi hoàn tất, Owner hoặc Staff tạo bản nháp có thể tải Word, in/lưu PDF và chuyển sang luồng rà soát. Nội dung đã hoàn tất được khóa chỉnh sửa. Bản chờ duyệt cũ có thể tự hoàn tất; yêu cầu `submit` từ giao diện Staff cũ được xử lý thành hoàn tất trực tiếp. Trạng thái lưu trong dữ liệu vẫn là `approved` để giữ tương thích, kèm người và thời điểm hoàn tất.

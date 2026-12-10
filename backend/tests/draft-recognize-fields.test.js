@@ -104,7 +104,7 @@ test('a failed AI call uses no unit and unlocks the draft', async () => {
   expect((await stored(draft)).generationToken).toBeUndefined();
 });
 
-test('a placed required field left empty blocks completion again', async () => {
+test('a placed required field left empty does not block completion', async () => {
   const { ownerActor } = await business();
   const draft = await imported(ownerActor);
   llm.generateJson.mockResolvedValue({ fields: [{ key: 'reference', value: '12/2026/HĐDV', excerpt: '12/2026/HĐDV' }] });
@@ -113,7 +113,7 @@ test('a placed required field left empty blocks completion again', async () => {
   const record = await ContractDraftModel.findById(draft.id);
   record.inputJson = JSON.stringify({ ...filled.input, reference: '' });
   await record.save();
-  await expectError(decideDraft(ownerActor, draft.id, filled.revision, 'approve', ''), 'Vui lòng nhập số hợp đồng', 400);
+  expect((await decideDraft(ownerActor, draft.id, filled.revision, 'approve', '')).status).toBe('approved');
 });
 
 test('in an uploaded text the AI also fills a field already placed but left empty, at its place', async () => {

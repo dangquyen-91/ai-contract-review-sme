@@ -26,10 +26,10 @@ export function StudioInspector({
   onRecognize: () => void;
   recognizing: boolean;
 }) {
-  const { missing, outline, editable, uploaded, showRecognize, canRecognize, recognitionNote } = view;
+  const { invalid, outline, editable, uploaded, showRecognize, canRecognize, recognitionNote } = view;
   // Green only for a field that has a value; an empty optional field is neutral, not done.
   function status(key: string) {
-    if (missing.some((item) => item.key === key)) return "missing" as const;
+    if (invalid.some((item) => item.key === key)) return "invalid" as const;
     return input[key]?.trim() ? ("done" as const) : ("absent" as const);
   }
   return (
@@ -105,9 +105,9 @@ export function StudioInspector({
                     className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left hover:bg-slate-50 disabled:opacity-60"
                   >
                     <span
-                      className={`grid size-5 shrink-0 place-items-center rounded-full ${state === "missing" ? "bg-amber-50 text-amber-500" : state === "absent" ? "bg-slate-100 text-slate-400" : "bg-emerald-50 text-emerald-600"}`}
+                      className={`grid size-5 shrink-0 place-items-center rounded-full ${state === "invalid" ? "bg-amber-50 text-amber-500" : state === "absent" ? "bg-slate-100 text-slate-400" : "bg-emerald-50 text-emerald-600"}`}
                     >
-                      {state === "missing" ? (
+                      {state === "invalid" ? (
                         <CircleAlert size={12} />
                       ) : state === "absent" ? (
                         <Minus size={12} />
@@ -121,15 +121,13 @@ export function StudioInspector({
                       </span>
                       <span className="mt-1 block truncate text-[11px] text-slate-400">
                         {/* Shown as the text shows it: 01/12/2026, 18.000.000, "Xác định thời hạn". */}
-                        {(state === "missing" &&
+                        {(state === "invalid" &&
                           fieldFormatError(field, input[field.key] ?? "")) ||
                           (input[field.key]?.trim() &&
                           (field.kind === "items"
                             ? "Đã có bảng hạng mục"
                             : studioFieldText(field.key, input[field.key], template).slice(0, 80))) ||
-                          (state === "missing"
-                            ? "Cần bổ sung"
-                            : "Chưa điền · không bắt buộc")}
+                          "Chưa điền · không bắt buộc"}
                       </span>
                     </span>
                     <ChevronDown

@@ -66,7 +66,7 @@ function Studio({ initial, user }: { initial: ContractDraft; user: AuthUser }) {
   const [approve, setApprove] = useState(false);
   const [returning, setReturning] = useState(false);
   const view = getStudioPresentation(studio, user);
-  const { editable, missing, status, characterCount } = view;
+  const { editable, missing, invalid, status, characterCount } = view;
   function jump(id: string) {
     document
       .querySelector(`[data-block-id="${CSS.escape(id)}"]`)
@@ -209,14 +209,24 @@ function Studio({ initial, user }: { initial: ContractDraft; user: AuthUser }) {
                 <List size={14} />
                 Mục lục
               </button>
-              {missing.length ? (
+              {invalid.length ? (
                 <button
                   type="button"
                   onClick={() => setInspector("fields")}
                   className="flex items-center gap-1.5 rounded-lg bg-amber-50 px-2 py-2 text-amber-700"
                 >
                   <CircleAlert size={13} />
-                  Còn {missing.length} mục
+                  {invalid.length} mục cần sửa
+                </button>
+              ) : missing.length ? (
+                <button
+                  type="button"
+                  onClick={() => setInspector("fields")}
+                  title="Các mục chưa điền không bắt buộc, bạn vẫn hoàn tất và tải hợp đồng được."
+                  className="flex items-center gap-1.5 rounded-lg bg-slate-100 px-2 py-2 text-slate-600 hover:bg-slate-200"
+                >
+                  <ListChecks size={13} />
+                  {missing.length} mục không bắt buộc
                 </button>
               ) : view.uploaded && view.filledCount < view.fieldCount ? (
                 // An uploaded text: the empty fields are optional, so this is a count, not a warning.

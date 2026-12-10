@@ -1,4 +1,3 @@
-import type { ContractTemplate } from './templates';
 import { walkStudio, type StudioNode } from './studioDocument';
 
 /** Keys of the template fields placed in the document. */
@@ -17,16 +16,4 @@ export function linkedFieldKeys(document: StudioNode) {
 export function isUploadedDraft(draft: { source?: string | null; documentJson?: string | null }) {
   if (draft.source) return draft.source === 'import';
   return Boolean(draft.documentJson) && linkedFieldKeys(JSON.parse(draft.documentJson!)).size === 0;
-}
-
-/**
- * Required fields an uploaded text still lacks. It only requires the fields placed in it: the
- * others are written in the file's own words and need not be filled.
- */
-export function missingPlacedFields(template: ContractTemplate, document: StudioNode, input: Record<string, string>) {
-  const linked = linkedFieldKeys(document);
-  return template.fields.filter((field) => {
-    const value = input[field.key]?.trim() ?? '';
-    return field.required && linked.has(field.key) && (!value || value === '[]');
-  });
 }
