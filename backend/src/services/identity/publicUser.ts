@@ -15,6 +15,5 @@ export function toPublicUser(user: HydratedDocument<User>, access: AccountAccess
     accountType: user.accountType ?? null,
     emailVerified: Boolean(user.emailVerifiedAt),
     managed: Boolean(user.managedByOrgId),
-    mustChangePassword: Boolean(user.mustChangePassword),
   };
 }

@@ -11,15 +11,15 @@ export function MemberCredentials({ credentials }: { credentials: InternalMember
       <p className="m-0 flex gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3 text-sm leading-6 text-amber-900">
         <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
         <span>
-          Mật khẩu tạm <strong>chỉ hiển thị một lần</strong>. Hãy sao chép và gửi riêng cho {credentials.name}. Lần đăng nhập
-          đầu, nhân viên sẽ phải đổi sang mật khẩu của mình.
+          Mật khẩu <strong>chỉ hiển thị một lần</strong>. Hãy sao chép và gửi riêng cho {credentials.name}. Nhân viên có thể
+          tự đổi mật khẩu trong hồ sơ cá nhân hoặc nhờ bạn đặt lại.
         </span>
       </p>
       <CredentialRow label="Tên đăng nhập" value={credentials.loginEmail} />
-      <CredentialRow label="Mật khẩu tạm" value={credentials.temporaryPassword} secret />
+      <CredentialRow label="Mật khẩu" value={credentials.temporaryPassword} secret />
       <CopyButton
         label="Sao chép cả hai"
-        value={`Tên đăng nhập: ${credentials.loginEmail}\nMật khẩu tạm: ${credentials.temporaryPassword}`}
+        value={`Tên đăng nhập: ${credentials.loginEmail}\nMật khẩu: ${credentials.temporaryPassword}`}
         wide
       />
     </div>

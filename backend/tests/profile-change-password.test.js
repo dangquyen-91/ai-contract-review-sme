@@ -5,6 +5,7 @@ process.env.JWT_ACCESS_SECRET = 'profile-password-test-access';
 process.env.JWT_REFRESH_SECRET = 'profile-password-test-refresh';
 process.env.DATA_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString('base64');
 process.env.GEMINI_API_KEY = '';
+const mongoose = require('mongoose');
 const request = require('supertest');
 const { useProfileApp, auth, expectError, currentPassword } = require('./helpers/profileApp');
 
@@ -67,14 +68,14 @@ test('UTCID05: a Google-only account must verify its email to set a password', a
   );
 });
 
-test('UTCID06: a temporary password set by the Owner is replaced and no longer has to be changed', async () => {
-  const account = await user({ mustChangePassword: true });
+test('UTCID06: an internal account changes the password given by the Owner', async () => {
+  const account = await user({ managedByOrgId: new mongoose.Types.ObjectId() });
   const before = await login(account.email, currentPassword);
   expect(before.status).toBe(200);
-  expect(before.body.data.user.mustChangePassword).toBe(true);
+  expect(before.body.data.user.managed).toBe(true);
   const response = await change(account, { currentPassword, newPassword });
   expect(response.status).toBe(200);
   const after = await login(account.email, newPassword);
   expect(after.status).toBe(200);
-  expect(after.body.data.user.mustChangePassword).toBe(false);
+  expect((await login(account.email, currentPassword)).status).toBe(401);
 });

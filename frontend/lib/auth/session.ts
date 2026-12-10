@@ -37,7 +37,5 @@ export const getSession = cache(async () => {
 export async function requireSession() {
   const session = await getSession();
   if (!session) redirect("/login");
-  // A temporary password from the Owner must be replaced before using the app.
-  if (session.user.mustChangePassword) redirect("/change-password");
   return session;
 }

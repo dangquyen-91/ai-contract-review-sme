@@ -26,15 +26,6 @@ declare global {
   }
 }
 
-/** With a temporary password, only reading the profile and changing the password are allowed. */
-function allowedBeforePasswordChange(req: Request) {
-  const path = (req.originalUrl.split('?')[0] ?? '').replace(/\/+$/, '');
-  return (
-    (req.method === 'GET' && path === '/api/v1/profile') ||
-    (req.method === 'POST' && path === '/api/v1/profile/password')
-  );
-}
-
 export async function requireAuth(req: Request, _res: Response, next: NextFunction) {
   const header = req.headers.authorization;
   if (!header?.startsWith('Bearer ')) {
@@ -55,10 +46,6 @@ export async function requireAuth(req: Request, _res: Response, next: NextFuncti
     if (!user) return next(AppError.unauthorized('Tài khoản đã bị khóa hoặc không còn tồn tại.'));
     if (!user.emailVerifiedAt)
       return next(AppError.forbidden('Vui lòng đăng nhập lại để xác minh email.'));
-    if (user.mustChangePassword && !allowedBeforePasswordChange(req))
-      return next(
-        AppError.forbidden('Vui lòng đổi mật khẩu tạm trước khi tiếp tục.', 'PASSWORD_CHANGE_REQUIRED'),
-      );
     const { role, orgId } = await loadAccess(user);
     // Stale tokens must not keep old organization access or silently switch context.
     if (
