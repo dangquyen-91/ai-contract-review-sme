@@ -24,7 +24,7 @@ import { reserveUsage, finishUsage } from '../billing/usage.service';
 import { draftingError } from './draftingErrors';
 import { buildStudioTemplate, importedStudioDocument, legacyStudioDocument } from './studioTemplate';
 import { readUploadText } from './uploadText.service';
-import { isUploadedDraft, linkedFieldKeys, missingPlacedFields } from './draftFieldRules';
+import { isUploadedDraft, linkedFieldKeys } from './draftFieldRules';
 import { fieldFormatError } from './draftFieldFormats';
 import { readDocxContent, type DocxContent, type DraftSnapshot } from './docxImport.service';
 import { DRAFT_IMPORT_MAX_BYTES } from '../../config/draftImport';
@@ -72,9 +72,9 @@ function view(draft: InstanceType<typeof ContractDraftModel>) {
     approvedAt: draft.approvedAt,
   };
 }
-function validateInput(code: TemplateCode, input: Record<string, string>, ourParty: string, complete = false, template: ContractTemplate = getTemplate(code)) {
+function validateInput(code: TemplateCode, input: Record<string, string>, ourParty: string, complete = false, template: ContractTemplate = getTemplate(code), requireFilled = complete) {
   if (!template.parties.some(party => party.code === ourParty)) throw AppError.badRequest('Vai trò giao kết hợp đồng không hợp lệ.');
-  const errors = inputErrors(code, input, complete, template);
+  const errors = inputErrors(code, input, complete, template, requireFilled);
   if (errors.length) throw AppError.badRequest(errors.join('. '));
 }
 export async function findDraft(actor: AccessTokenPayload, id: string) {
@@ -290,17 +290,15 @@ export async function decideDraft(actor: AccessTokenPayload, id: string, revisio
   if (action !== 'return') {
     const template = JSON.parse(draft.templateJson) as ContractTemplate;
     const input = JSON.parse(draft.inputJson) as Record<string, string>;
+    // Empty fields never block completion; the values that were entered must still be valid.
     if (isUploadedDraft(draft)) {
-      // An uploaded text needs only the fields placed in it; the values it has must still be valid.
       validateInput(draft.templateCode as TemplateCode, input, draft.ourParty, false, template);
       const document = JSON.parse(draft.documentJson) as StudioDocument;
-      const missing = missingPlacedFields(template, document, input);
-      if (missing.length) throw AppError.badRequest(missing.map(field => `Vui lòng nhập ${field.label.toLowerCase()}`).join('. '));
       // Only the values shown in the text must be well formed.
       const linked = linkedFieldKeys(document);
       const malformed = template.fields.filter(field => linked.has(field.key)).map(field => fieldFormatError(field, input[field.key] ?? '')).filter(Boolean);
       if (malformed.length) throw AppError.badRequest(malformed.join('. '));
-    } else validateInput(draft.templateCode as TemplateCode, input, draft.ourParty, true, template);
+    } else validateInput(draft.templateCode as TemplateCode, input, draft.ourParty, true, template, false);
     if (draft.content.trim().length < 200) throw AppError.badRequest('Vui lòng tạo và kiểm tra nội dung hợp đồng trước.');
   }
   const allowed = action === 'approve' ? ['draft', 'pending_approval'] : action === 'return' ? ['pending_approval'] : ['draft'];

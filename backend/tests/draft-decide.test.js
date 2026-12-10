@@ -1,6 +1,6 @@
 // Unit test cases for DRF-11 decideDraft (UTCID01–UTCID10 in the test-case sheet).
 const {
-  start, stop, business, personal, createDraft, generated, updateDraft, decideDraft, values, expectError, stored,
+  start, stop, business, personal, createDraft, generated, updateDraft, decideDraft, exportDraft, values, expectError, stored,
 } = require('./helpers/drafts');
 
 beforeAll(start);
@@ -50,13 +50,30 @@ test('UTCID05: a text of 200 characters can be completed, 199 characters cannot'
   expect((await decide(ownerActor, await withText(ownerActor, 200), 'approve')).status).toBe('approved');
 });
 
-test('UTCID06: a draft with required values missing cannot be completed', async () => {
+test('UTCID06: a draft with required values missing can be completed', async () => {
   const { ownerActor } = await business();
   const input = values('service');
   delete input.payment;
   const draft = await createDraft(ownerActor, { input });
   const saved = await updateDraft(ownerActor, draft.id, { revision: 0, title: draft.title, ourParty: draft.ourParty, input: draft.input, content: 'n'.repeat(300) });
-  await expectError(decide(ownerActor, saved, 'approve'), 'Vui lòng nhập phương thức, các đợt và thời hạn thanh toán', 400);
+  expect((await decide(ownerActor, saved, 'approve')).status).toBe('approved');
+});
+
+test.each([
+  ...['service', 'sales', 'labor', 'office_lease'].flatMap((code) => [['ownerActor', code], ['staffActor', code]]),
+  ...['labor', 'life_insurance', 'housing_purchase'].map((code) => ['personal', code]),
+])('%s: a %s draft with every field empty can be completed and exported', async (who, code) => {
+  const actor = who === 'personal' ? (await personal()).actor : (await business())[who];
+  const draft = await createDraft(actor, { code, input: {}, studio: true });
+  const done = await decide(actor, draft, 'approve');
+  expect(done.status).toBe('approved');
+  expect((await exportDraft(actor, done.id)).buffer.length).toBeGreaterThan(0);
+});
+
+test('a value that was entered must still be valid', async () => {
+  const { ownerActor } = await business();
+  const draft = await createDraft(ownerActor, { input: { partnerIdentifier: 'abc' }, studio: true });
+  await expect(decide(ownerActor, draft, 'approve')).rejects.toMatchObject({ statusCode: 400 });
 });
 
 test('UTCID07: returning a draft needs a reason', async () => {

@@ -38,7 +38,7 @@ export function StudioHeader({
     canExport,
     canPublish,
     status,
-    missing,
+    invalid,
   } = view;
   return (
     <header className="z-20 flex min-h-16 shrink-0 items-center gap-3 border-b border-slate-200/80 bg-white px-3 sm:px-5">
@@ -104,7 +104,7 @@ export function StudioHeader({
           size="sm"
           aria-label="Hoàn tất hợp đồng"
           title="Hoàn tất hợp đồng"
-          disabled={Boolean(busy) || missing.length > 0}
+          disabled={Boolean(busy) || invalid.length > 0}
           loading={busy === "submit" || busy === "approve"}
           onClick={onApprove}
         >

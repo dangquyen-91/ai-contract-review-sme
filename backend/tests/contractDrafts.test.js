@@ -310,11 +310,11 @@ test.each(['buyer', 'seller'])('personal %s can complete a housing contract and 
   expect(await OrganizationModel.countDocuments()).toBe(before);
 });
 
-test('housing completion validates required fields, positive price, nonnegative deposit and transaction dates', async () => {
+test('housing completion allows empty fields but validates positive price, nonnegative deposit and transaction dates', async () => {
   const personal = await user('user');
   const partial = await call(personal, 'post').send({ templateCode: 'housing_purchase', title: 'Nháp mua bán nhà', ourParty: 'buyer', input: {}, editorMode: 'studio' });
   expect(partial.status).toBe(201);
-  expect((await decide(personal, partial.body.data, 'approve')).status).toBe(400);
+  expect((await decide(personal, partial.body.data, 'approve')).status).toBe(200);
   for (const update of [{ depositAmount: '-1' }, { price: '0' }, { endDate: '2026-10-24' }, { ourParty: 'policyholder' }]) {
     const { ourParty, ...patch } = update;
     const response = await call(personal, 'post').send({ templateCode: 'housing_purchase', title: 'Mua bán nhà', ourParty: ourParty ?? 'buyer', input: { ...values('housing_purchase'), ...patch }, editorMode: 'studio' });
@@ -365,7 +365,7 @@ test('personal policyholder can edit, complete and export the insurance draft wi
   const partial = await call(personal, 'post').send({ templateCode: 'life_insurance', title: 'Insurance draft', ourParty: 'policyholder', input: {}, editorMode: 'studio' });
   expect(partial.status).toBe(201);
   expect(partial.body.data.input.representative).toBe(personal.name);
-  expect((await decide(personal, partial.body.data, 'approve')).status).toBe(400);
+  expect((await decide(personal, partial.body.data, 'approve')).status).toBe(200);
   const created = await call(personal, 'post').send({ templateCode: 'life_insurance', title: 'Insurance draft', ourParty: 'policyholder', input: values('life_insurance'), editorMode: 'studio' });
   expect(created.status).toBe(201);
   let draft = created.body.data;

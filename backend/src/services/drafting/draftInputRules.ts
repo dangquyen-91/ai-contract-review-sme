@@ -3,11 +3,16 @@ import { moneyToCents, validateLineItems } from './line-items';
 import { draftFinancialErrors } from './draftFinancialRules';
 import { fieldFormatError } from './draftFieldFormats';
 
+/**
+ * `complete` checks the values as a finished contract. `requireFilled` also rejects empty fields;
+ * completing a draft turns it off, because blanks can be filled in on the downloaded file.
+ */
 export function inputErrors(
   code: TemplateCode,
   values: Record<string, string>,
   complete: boolean,
   template: ContractTemplate = getTemplate(code),
+  requireFilled = complete,
 ) {
   const errors: string[] = [];
   const fields = new Map(template.fields.map((field) => [field.key, field]));
@@ -15,7 +20,7 @@ export function inputErrors(
     if (!fields.has(key)) errors.push(`Trường không hợp lệ: ${key}`);
   for (const field of template.fields) {
     const value = values[field.key]?.trim();
-    if (complete && field.required && !value)
+    if (requireFilled && field.required && !value)
       errors.push(`Vui lòng nhập ${field.label.toLowerCase()}`);
     if (!value) continue;
     const allowsZero =
@@ -42,13 +47,14 @@ export function inputErrors(
     if (field.options && !field.options.some((option) => option.value === value))
       errors.push(`${field.label} không hợp lệ`);
     if (field.kind === 'items') {
-      const table = validateLineItems(value, complete);
+      const table = validateLineItems(value, requireFilled);
       errors.push(...table.errors);
-      if (complete && field.required && !table.items.length)
+      if (requireFilled && field.required && !table.items.length)
         errors.push('Vui lòng thêm ít nhất một dòng hàng hóa.');
       if (
         complete &&
         table.total &&
+        (requireFilled || values.price?.trim()) &&
         (!/^\d+(\.\d{1,2})?$/.test(values.price ?? '') ||
           moneyToCents(table.total) !== moneyToCents(values.price))
       )
@@ -79,7 +85,7 @@ export function inputErrors(
       /^(staff|owner|manager|expert|administrator)$/i.test(values.representative ?? '')
     )
       errors.push('Người đại diện phải là họ tên người ký, không phải vai trò tài khoản.');
-    if (complete && values.termType === 'fixed' && !values.endDate)
+    if (requireFilled && values.termType === 'fixed' && !values.endDate)
       errors.push('Hợp đồng xác định thời hạn cần ngày kết thúc');
     if (values.termType === 'indefinite' && values.endDate)
       errors.push('Hợp đồng không xác định thời hạn phải để trống ngày kết thúc');
@@ -95,7 +101,7 @@ export function inputErrors(
       if (adult.getTime() > Date.parse(values.startDate))
         errors.push('Mẫu này chỉ dành cho người lao động từ đủ 18 tuổi');
     }
-  } else if (complete && fields.has('endDate') && !values.endDate)
+  } else if (requireFilled && fields.has('endDate') && !values.endDate)
     errors.push('Vui lòng nhập ngày kết thúc thực hiện');
-  return [...errors, ...draftFinancialErrors(template, values, complete)];
+  return [...errors, ...draftFinancialErrors(template, values, complete, requireFilled)];
 }
