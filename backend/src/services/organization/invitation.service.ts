@@ -402,7 +402,7 @@ async function ensureAccountDomain(orgId: string) {
 
 /**
  * Creates a Staff account that the Owner manages, for staff without a real mailbox.
- * The temporary password is returned once and must be changed at first sign-in.
+ * The password is returned once; the member keeps using it or changes it in their profile.
  */
 export async function createInternalMember(
   ownerId: string,
@@ -436,7 +436,6 @@ export async function createInternalMember(
             emailVerifiedAt: now,
             hasCompletedOnboarding: true,
             managedByOrgId: orgId,
-            mustChangePassword: true,
           },
         ],
         { session },
@@ -484,7 +483,7 @@ export async function resetInternalMemberPassword(ownerId: string, orgId: string
   await UserModel.updateOne(
     { _id: member._id },
     {
-      $set: { passwordHash: await bcrypt.hash(password, 10), mustChangePassword: true },
+      $set: { passwordHash: await bcrypt.hash(password, 10) },
       $inc: { authVersion: 1, permissionsVersion: 1 },
     },
   );

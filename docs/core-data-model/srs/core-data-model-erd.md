@@ -114,7 +114,6 @@ erDiagram
         Date emailVerifiedAt
         String googleSubject UK
         ObjectId managedByOrgId FK
-        Boolean mustChangePassword
     }
 
     ROLE {
@@ -686,7 +685,7 @@ erDiagram
 - **`CONTRACT_VER.keyTerms[].clauseId` points to `CLAUSE`** of the same version — not drawn as a separate line to keep the diagram readable.
 - **`orgId` is repeated on CLAUSE, RISK_FINDING, REVIEW, CHAT_MESSAGE, USAGE_RUN, EXPERT_REVIEW and DRAFT_PROPOSAL** to scope data per account; the diagram only draws the main ownership relationships.
 - **Accounts and memberships:** a user belongs to at most one organization through `MEMBERSHIP` (`userId` is unique), with role `owner` or `staff`; each organization has exactly one owner. Platform staff (administrator, manager, expert) have `USER.platformRole` and no membership. A user with neither is a personal account. `USER.accountType` is chosen once at sign-up: a personal account never creates an organization, and an organization account finishes onboarding only by creating one.
-- **Internal member accounts:** an owner can create staff accounts directly, with a login of the form `<username>@<accountDomain>.lawscan.local` (`ORGANIZATION.accountDomain` is unique). Such a user has `managedByOrgId` set (the line from ORGANIZATION to USER); the owner can reset their password, and while `mustChangePassword` is true every action except changing the password is refused.
+- **Internal member accounts:** an owner can create staff accounts directly, with a login of the form `<username>@<accountDomain>.lawscan.local` (`ORGANIZATION.accountDomain` is unique). Such a user has `managedByOrgId` set (the line from ORGANIZATION to USER); they sign in with the password the owner gives them, and can change it in their profile or ask the owner to reset it.
 - **`orgId` is the account scope key, not always an organization:** for a personal account, `orgId` on CONTRACT, SUBSCRIPTION, SUB_PERIOD, USAGE_RUN, PAYMENT, REVIEW, CLAUSE, RISK_FINDING and CHAT_MESSAGE holds the user's `_id`. `CONTRACT.ownerType`, `CONTRACT_DRAFT.ownerType` and `SUBSCRIPTION.accountType` say which one it is. The diagram draws the organization line; a personal-owner line is drawn only for SUBSCRIPTION (CONTRACT is linked to USER through `uploadedBy`). CONTRACT_DRAFT and DRAFT_PROPOSAL use `orgId = null` for personal drafts.
 - **Results are stored per review:** each REVIEW writes its own CLAUSE and RISK_FINDING rows (`reviewId`), so the results of older reviews of the same version are kept. `CONTRACT_VER.segmentationReviewId`, `riskDetectionReviewId` and `summaryReviewId` name the review whose clauses, findings and summary the version currently shows. `CLAUSE.summaryKind` says whether the clause summary was written by AI and checked against the text (`ai_verified`) or is a plain excerpt (`excerpt`).
 - **Repeatable reviews:** `CONTRACT_VER.llmResponses` keeps the Gemini answers used for that version (at most 100, keyed by the request), so reviewing the same version again gives the same result.

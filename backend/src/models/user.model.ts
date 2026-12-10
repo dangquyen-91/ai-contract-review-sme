@@ -25,8 +25,6 @@ const userSchema = new Schema(
     googleSubject: { type: String, unique: true, sparse: true, select: false },
     // Internal accounts: created by this organization's Owner, who also resets their password.
     managedByOrgId: { type: Schema.Types.ObjectId, ref: 'Organization', default: null, index: true },
-    // Set for temporary passwords; every API except changing the password is refused until then.
-    mustChangePassword: { type: Boolean, default: false },
   },
   { timestamps: true },
 );

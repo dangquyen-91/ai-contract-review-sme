@@ -14,7 +14,6 @@ export const metadata: Metadata = {
 export default async function TransactionsPage() {
   const user = (await getSession())?.user;
   if (!user) redirect("/login?returnTo=%2Fprofile");
-  if (user.mustChangePassword) redirect("/change-password");
   // Only the payer has transactions: a personal account or an organization Owner.
   if (!canViewTransactions(user)) redirect("/profile");
   return (

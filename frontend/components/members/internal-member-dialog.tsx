@@ -110,7 +110,7 @@ export function InternalMemberDialog({ organizationName, accountDomain, submitti
               )}
             </label>
             <p className="rounded-lg bg-muted px-3 py-2.5 text-ui-meta leading-5 text-muted-foreground">
-              Hệ thống tạo mật khẩu tạm và chỉ hiện một lần. Tài khoản chiếm 1 chỗ trong gói; khi xóa khỏi tổ chức, tài
+              Hệ thống tạo mật khẩu và chỉ hiện một lần. Tài khoản chiếm 1 chỗ trong gói; khi xóa khỏi tổ chức, tài
               khoản sẽ bị khóa.
             </p>
             {error && <p role="alert" className="text-sm text-red-600">{error}</p>}

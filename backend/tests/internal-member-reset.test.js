@@ -1,6 +1,6 @@
 // Unit test cases for MEM-11 resetInternalMemberPassword (UTCID01–UTCID08 in the test-case sheet).
 const {
-  start, stop, account, ownerWithCompany, call, errorOf, missingId, UserModel,
+  start, stop, account, ownerWithCompany, call, errorOf, missingId,
 } = require('./helpers/invitations');
 const { AuditEventModel } = require('../dist/models/auditEvent.model');
 
@@ -16,7 +16,7 @@ const internal = async (company, owner) =>
 beforeAll(start);
 afterAll(stop);
 
-test('UTCID01: the Owner resets a forgotten password; the new temporary password must be changed at sign-in', async () => {
+test('UTCID01: the Owner resets a forgotten password; the new password works at sign-in', async () => {
   const { company, owner } = await ownerWithCompany();
   const { loginEmail, temporaryPassword: first, member } = await internal(company, owner);
   const response = await reset(company, owner, member.id);
@@ -29,7 +29,7 @@ test('UTCID01: the Owner resets a forgotten password; the new temporary password
   expect((await login(loginEmail, first)).status).toBe(401);
   const again = await login(loginEmail, second);
   expect(again.status).toBe(200);
-  expect(again.body.data.user.mustChangePassword).toBe(true);
+  expect((await call('get', '/contracts', as(again))).status).toBe(200);
   expect(await AuditEventModel.exists({ action: 'member.reset_password', 'target.id': member.id })).toBeTruthy();
 });
 
@@ -42,7 +42,6 @@ test('UTCID02: sessions opened with the old password end after the reset', async
   expect((await reset(company, owner, member.id)).status).toBe(200);
   expect((await call('get', '/profile', signedIn)).status).toBe(401);
   expect((await login(loginEmail, 'Mat-khau-rieng-2026')).status).toBe(401);
-  expect((await UserModel.findById(member.id)).mustChangePassword).toBe(true);
 });
 
 test('UTCID03: a Staff member who joined by invitation has no password the Owner can reset', async () => {

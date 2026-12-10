@@ -6,7 +6,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import type { InternalMemberCredentials, OrganizationMember } from "@/types/invitations";
 import { MemberCredentials } from "./member-credentials";
 
-/** Confirms resetting an internal account's password, then shows the new temporary one once. */
+/** Confirms resetting an internal account's password, then shows the new one once. */
 export function ResetMemberPasswordDialog({ member, busy, error, credentials, onConfirm, onClose }: {
   member: OrganizationMember;
   busy: boolean;
@@ -25,8 +25,8 @@ export function ResetMemberPasswordDialog({ member, busy, error, credentials, on
           <DialogTitle>{credentials ? "Đã đặt lại mật khẩu" : "Đặt lại mật khẩu?"}</DialogTitle>
           <DialogDescription>
             {credentials
-              ? "Gửi mật khẩu tạm mới cho nhân viên. Họ sẽ phải đổi mật khẩu khi đăng nhập."
-              : "Hệ thống tạo mật khẩu tạm mới. Mật khẩu cũ hết hiệu lực và mọi thiết bị đang đăng nhập sẽ bị đăng xuất."}
+              ? "Gửi mật khẩu mới cho nhân viên để đăng nhập."
+              : "Hệ thống tạo mật khẩu mới. Mật khẩu cũ hết hiệu lực và mọi thiết bị đang đăng nhập sẽ bị đăng xuất."}
           </DialogDescription>
         </DialogHeader>
         {credentials ? (
