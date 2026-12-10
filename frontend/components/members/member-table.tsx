@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Ellipsis, KeyRound, UserRoundMinus } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
 import type { OrganizationMember } from "@/types/invitations";
-const roles: Record<string, string> = { owner: "Owner", manager: "Manager", staff: "Staff", expert: "Expert" };
+const roles: Record<string, string> = { owner: "Chủ tổ chức", manager: "Quản trị viên", staff: "Nhân viên", expert: "Chuyên gia" };
 
 export function MemberTable({ members, removing, onRemove, onResetPassword }: {
   members: OrganizationMember[];
@@ -26,7 +26,7 @@ export function MemberTable({ members, removing, onRemove, onResetPassword }: {
           <div className="min-w-0">
             <span className="flex flex-wrap items-center gap-2">
               <strong className="font-semibold text-[#1a2a44]">{member.name}</strong>
-              {member.managed && <Badge variant="info" title="Tài khoản do Owner tạo và quản lý">Nội bộ</Badge>}
+              {member.managed && <Badge variant="info" title="Tài khoản do chủ tổ chức tạo và quản lý">Nội bộ</Badge>}
             </span>
             <span className="break-all text-[#758398]">{member.email}</span>
           </div>

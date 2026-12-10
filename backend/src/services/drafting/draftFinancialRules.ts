@@ -8,6 +8,7 @@ export function draftFinancialErrors(
   template: ContractTemplate,
   values: Record<string, string>,
   complete: boolean,
+  requireFilled = complete,
 ): string[] {
   const errors: string[] = [];
   // New rules apply only to the matching snapshot version, never silently to older drafts.
@@ -72,7 +73,8 @@ export function draftFinancialErrors(
   }
   if (template.code === 'housing_purchase' && template.version >= 2) {
     if (
-      complete &&
+      // The template prefills this stage with a deposit of 0, so here 0 means not filled in.
+      requireFilled &&
       values.transactionStage === 'deposit' &&
       Number(values.depositAmount ?? '0') <= 0
     )

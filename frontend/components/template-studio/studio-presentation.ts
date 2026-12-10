@@ -25,10 +25,11 @@ export function getStudioPresentation(
   const editable = !readOnly && (!busy || busy === "save");
   const canExport =
     draft.status === "approved" && (owner || draft.createdBy === user.id);
-  // Fields placed in the text. An uploaded text only requires these; the others are written in its
-  // own words (the server applies the same rule when the draft is completed).
+  // Fields placed in the text. An uploaded text only counts these; the others are written in its
+  // own words.
   const placed = new Set(Object.keys(studioInput(values.document)));
   const uploaded = Boolean(draft.uploaded);
+  // Fields left empty. They never block completion: they can be filled in on the downloaded file.
   const missing = draft.template.fields.filter((field) => {
     if (uploaded && !placed.has(field.key)) return false;
     const required =
@@ -41,15 +42,14 @@ export function getStudioPresentation(
       ? !totalLineItems(readLineItems(value))
       : !value.trim();
   });
-  // Filled fields in the wrong format (a phone with letters, a name with digits) block completion too.
+  // Filled fields in the wrong format (a phone with letters, a name with digits) block completion.
   // An uploaded text only shows the fields placed in it, so only those must be well formed.
-  for (const field of draft.template.fields)
-    if (
-      !missing.includes(field) &&
+  const invalid = draft.template.fields.filter(
+    (field) =>
       (!uploaded || placed.has(field.key)) &&
-      fieldFormatError(field, values.input[field.key] ?? "")
-    )
-      missing.push(field);
+      values.input[field.key]?.trim() &&
+      fieldFormatError(field, values.input[field.key]),
+  );
   // How many template fields have a value. An uploaded text can be completed without them all.
   const fieldTotal = draft.template.fields.filter((field) => field.kind !== "items");
   const filledCount = fieldTotal.filter((field) => values.input[field.key]?.trim()).length;
@@ -82,6 +82,7 @@ export function getStudioPresentation(
     canExport,
     canPublish: canFinalize && Boolean(user.orgId) && draft.templateCode !== 'rental',
     missing,
+    invalid,
     placed,
     uploaded,
     showRecognize,
