@@ -24,8 +24,6 @@ export type AuthUser = {
   organizationMembership?: { orgId: string; role: "owner" | "staff" } | null;
   /** Internal account created and managed by the organization's Owner. */
   managed?: boolean;
-  /** Signed in with a temporary password that must be changed first. */
-  mustChangePassword?: boolean;
 };
 
 export type LoginFormValues = z.infer<typeof loginFormSchema>;

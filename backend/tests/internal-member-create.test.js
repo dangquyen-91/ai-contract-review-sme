@@ -29,21 +29,22 @@ test('UTCID01: the Owner creates an internal Staff account with a one-time tempo
   expect(member).toMatchObject({ name: 'Lê Văn Bình', email: loginEmail, role: 'staff', isActive: true, managed: true });
   expect(await membershipOf({ _id: member.id })).toMatchObject({ role: 'staff' });
   const stored = await UserModel.findById(member.id);
-  expect(stored).toMatchObject({ mustChangePassword: true, hasCompletedOnboarding: true });
+  expect(stored).toMatchObject({ hasCompletedOnboarding: true });
   expect(String(stored.managedByOrgId)).toBe(company.id);
   expect(await AuditEventModel.exists({ action: 'member.create_internal', 'target.id': member.id })).toBeTruthy();
 });
 
-test('UTCID02: the new account signs in with the temporary password and must change it before anything else', async () => {
+test('UTCID02: the new account signs in with the given password and works right away', async () => {
   const { company, owner } = await ownerWithCompany();
   const { loginEmail, temporaryPassword } = (await create(company, owner, { name: 'Phạm Thu', username: username() })).body.data;
   const signedIn = await login(loginEmail, temporaryPassword);
   expect(signedIn.status).toBe(200);
-  expect(signedIn.body.data.user).toMatchObject({ role: 'staff', managed: true, mustChangePassword: true });
+  expect(signedIn.body.data.user).toMatchObject({ role: 'staff', managed: true });
   const staff = as(signedIn);
-  const blocked = await call('get', '/contracts', staff);
-  expect(blocked.status).toBe(403);
-  expect(blocked.body.error.code).toBe('PASSWORD_CHANGE_REQUIRED');
+  expect((await call('get', '/contracts', staff)).status).toBe(200);
+  // Accounts created before this rule was dropped still carry the old flag.
+  await UserModel.collection.updateOne({ email: loginEmail }, { $set: { mustChangePassword: true } });
+  expect((await call('get', '/contracts', staff)).status).toBe(200);
   expect((await call('get', '/profile', staff)).status).toBe(200);
 });
 
