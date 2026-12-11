@@ -86,12 +86,12 @@ Không cần ngrok cho webhook: trang `/payment/result` tự đồng bộ trạn
 
 ## 2. Mẫu hợp đồng
 
-Tất cả file nằm trong [docs/demo/mau-hop-dong/](mau-hop-dong/), có cả bản `.docx` và `.pdf`, mỗi file 1–3 trang (tốn **1 lượt rà soát**). Mọi tên người, công ty, số CCCD, số tài khoản trong mẫu đều là hư cấu.
+Tất cả file nằm trong [docs/demo/mau-hop-dong/](mau-hop-dong/), có cả bản `.docx` và `.pdf`. Mẫu thường dài 1–3 trang (tốn **1 lượt rà soát**); mẫu dài có chữ `-dai-` trong tên, dài 9–11 trang (tốn **2–3 lượt**, mỗi lượt 5 trang), xem mục 2.3. Mọi tên người, công ty, số CCCD, số tài khoản trong mẫu đều là hư cấu.
 
 ```
 mau-hop-dong/
-├── user/    3 loại hợp đồng tài khoản cá nhân được rà soát × (chuẩn, lỗi)
-├── staff/   4 loại hợp đồng tài khoản doanh nghiệp được rà soát × (chuẩn, lỗi)
+├── user/    3 loại hợp đồng tài khoản cá nhân được rà soát × (chuẩn, lỗi) + 2 mẫu dài
+├── staff/   4 loại hợp đồng tài khoản doanh nghiệp được rà soát × (chuẩn, lỗi) + 2 mẫu dài
 └── chung/   tài liệu không phải hợp đồng
 ```
 
@@ -147,7 +147,32 @@ Lỗi cài sẵn trong bản lỗi:
 
 **`staff-thue-van-phong-loi`** (bất lợi cho Bình Minh với vai bên thuê): "một phần diện tích… theo hiện trạng", không có mục đích thuê · không có Giấy chứng nhận và tình trạng pháp lý · bắt đầu "khi Bên A thông báo", tự động gia hạn 24 tháng · giá bằng USD, bên cho thuê tăng giá bất kỳ lúc nào · trả trước 12 tháng · cọc 6 tháng không hoàn trả · lãi chậm trả 5%/tháng · bên thuê sửa cả kết cấu, thang máy · chỉ bên thuê bị phạt 50% · bên cho thuê chấm dứt với 7 ngày báo trước, không hoàn tiền; bên thuê không được chấm dứt · không có biên bản bàn giao · không nêu cho thuê lại · Phụ lục 03, Điều 10 không có · không có cách giải quyết tranh chấp · ngày ký để trống.
 
-### 2.3. Các tình huống lỗi khi tải lên
+### 2.3. Mẫu dài (nhiều hơn 5 trang)
+
+Dùng để cho thấy số lượt rà soát tính theo số trang (mỗi lượt 5 trang) và AI vẫn tìm ra lỗi nằm sâu trong văn bản dài, kể cả trong phụ lục. Số trang dưới đây đếm trên bản `.pdf`; bản `.docx` được đếm bằng LibreOffice nên cho cùng kết quả.
+
+| File | Trang / lượt | Loại / bên của mình | Nội dung |
+| --- | --- | --- | --- |
+| `user/user-lao-dong-dai-loi` | 9 / 2 | Lao động / **Người lao động** (Lê Hoàng Nam) | 18 điều + Phụ lục 01 mô tả công việc, Phụ lục 02 chỉ tiêu doanh số |
+| `user/user-mua-ban-nha-o-dai-chuan` | 9 / 2 | Mua bán nhà ở / **Bên mua** (Trần Thị Mai) | Mua căn hộ từ chủ đầu tư, 18 điều + 4 phụ lục (tiến độ thanh toán, vật liệu bàn giao, mặt bằng, nội quy) |
+| `staff/staff-dich-vu-dai-chuan` | 9 / 2 | Cung ứng dịch vụ / **Bên cung ứng** (Bình Minh triển khai phần mềm quản lý kho) | 16 điều + 4 phụ lục (đặc tả, kế hoạch, mức dịch vụ, thành phần có sẵn) |
+| `staff/staff-thue-van-phong-dai-loi` | 11 / 3 | Thuê văn phòng / **Bên thuê** (Bình Minh) | 23 điều + 3 phụ lục + mẫu biên bản giao chìa khoá |
+
+Bản chuẩn có gì:
+
+**`user-mua-ban-nha-o-dai-chuan`**: căn hộ 72,40 m² thông thuỷ có số quyết định dự án, giấy phép xây dựng, nghiệm thu, xác nhận đủ điều kiện bán và đã giải chấp · giá 3,62 tỷ cố định, VAT tách riêng, kinh phí bảo trì 2% không thuộc giá bán · thanh toán 30-30-35-5, chỉ trả tối đa 95% trước khi có Giấy chứng nhận · chủ đầu tư làm Giấy chứng nhận trong 50 ngày · chênh lệch diện tích trên 1% thì điều chỉnh giá, thiếu trên 5% được chấm dứt · phạt chậm bàn giao, quá 180 ngày được chấm dứt và hoàn tiền kèm lãi · bảo hành 60 tháng · phí quản lý không vượt mức trần của thành phố · phạt tối đa 8% cho cả hai bên · toà án nơi có căn hộ.
+
+**`staff-dich-vu-dai-chuan`**: phạm vi theo tài liệu đặc tả, liệt kê rõ phần không bao gồm · quy trình yêu cầu thay đổi có đơn giá ngày công · tiến độ được kéo dài khi khách chậm cung cấp dữ liệu · tự nghiệm thu sau 10 ngày làm việc hoặc khi khách đưa vào dùng · thanh toán 25-25-30-20, chậm trả quá 30 ngày được tạm ngừng · sở hữu trí tuệ chuyển khi trả đủ tiền, giữ quyền với thành phần có sẵn · bảo hành 12 tháng, mức dịch vụ có trần giảm trừ 20% · bên xử lý dữ liệu cá nhân, báo sự cố trong 24 giờ, trả và xoá dữ liệu khi chấm dứt · phạt tối đa 8%, không bồi thường thiệt hại gián tiếp, trách nhiệm tối đa bằng giá trị hợp đồng · khách chấm dứt vì lý do thuận tiện phải trả phần việc đã làm · trọng tài VIAC.
+
+Lỗi cài sẵn trong bản lỗi:
+
+**`user-lao-dong-dai-loi`**: thử việc 180 ngày, lương thử việc 75% · "9.500.000 đồng (Chín triệu đồng)" · phụ cấp chỉ trả khi đạt 80% doanh số · công ty tự đổi chỉ tiêu, tỷ lệ thưởng không báo trước · lương trả ngày 20 của tháng thứ hai sau tháng làm việc · công ty tự quyết mức khấu trừ lương, trừ cả công nợ khách hàng · 10 giờ/ngày, 6 ngày/tuần, làm Chủ nhật và ngày lễ không trả thêm · làm thêm 60 giờ/tháng, trả 120% · phép năm 10 ngày, huỷ phép chưa dùng · đóng BHXH trên lương tối thiểu vùng, không đóng trong thử việc · bồi thường 100% tài sản kể cả do bất khả kháng · ký quỹ 15 triệu, giữ bản chính bằng và CCCD, trả muộn tới 6 tháng · cấm làm thêm ở bất kỳ đâu · bồi hoàn gấp 3 chi phí đào tạo, không lương khi đào tạo · phạt tiền, trừ 1 ngày lương khi đi muộn 10 phút · bồi thường toàn bộ thiệt hại do công ty tự xác định · kỷ luật không cần họp · báo trước 120 ngày và phải được duyệt; công ty chấm dứt không báo trước vì "không phù hợp văn hoá" · thanh toán khi nghỉ việc trong 60 ngày · bảo mật vô thời hạn, phạt cố định 100 triệu · cấm cạnh tranh 36 tháng toàn quốc không bù đắp, phạt 200 triệu · công ty sửa hợp đồng bằng thông báo · Hội đồng kỷ luật quyết định cuối cùng, cấm khởi kiện · dẫn chiếu Điều 25, Phụ lục 03 không có · người lao động không giữ bản hợp đồng · ngày ký để trống.
+
+**`staff-thue-van-phong-dai-loi`** (bất lợi cho Bình Minh với vai bên thuê): diện tích "khoảng 250 m²" do bên cho thuê tự đo, Phụ lục 02 tính trên 240 m² · "250 m² x 18 USD = 4.000 USD" (đúng là 4.500) · mục đích thuê mở · không có giấy tờ pháp lý của toà nhà · tính tiền thuê từ ngày bên cho thuê báo sẵn sàng, không miễn tiền thuê để hoàn thiện · 5 năm, tự gia hạn 5 năm với giá do bên cho thuê quyết định · giá bằng USD, tăng 15%/năm và tăng thêm khi thị trường biến động · phí dịch vụ tự điều chỉnh · bên thuê chịu cả thuế của bên cho thuê · không có biên bản bàn giao hiện trạng, chậm bàn giao không bị phạt · cọc 6 tháng, hoàn sau 90 ngày, bên cho thuê tự quyết khoản khấu trừ · trả trước 6 tháng · lãi chậm trả 0,5%/ngày · chậm 5 ngày thì bị cắt điện, khoá cửa, giữ tài sản · bên cho thuê vào văn phòng bất kỳ lúc nào · cấm cho công ty con dùng chung · bên thuê sửa cả kết cấu, điều hoà trung tâm · bảo trì không giảm tiền thuê · bên thuê mua bảo hiểm cho cả toà nhà · bên cho thuê miễn trách nhiệm kể cả do lỗi bảo vệ · chỉ bên thuê bị phạt 30% giá trị hợp đồng · bên cho thuê chấm dứt với 15 ngày báo trước, giữ cọc; bên thuê không được chấm dứt · tự thu hồi mặt bằng, phạt 200%/ngày · bất khả kháng chỉ có lợi cho bên cho thuê, vẫn trả tiền khi toà nhà đóng cửa · thông báo một chiều · bảo mật cấm cả với kiểm toán, cơ quan nhà nước; bên cho thuê dùng tên, logo và chia sẻ dữ liệu camera, ra vào · bên cho thuê đổi chỗ đỗ xe bất kỳ lúc nào, không chịu trách nhiệm mất xe · buộc di dời trong 10 ngày, tự chịu chi phí · tranh chấp tại nơi bên cho thuê chọn · hiệu lực khi nhận cọc dù chưa ký · bên cho thuê giải thích và sửa hợp đồng bằng thông báo · dẫn chiếu Điều 25, Phụ lục 04 không có · người ký bên cho thuê không nêu giấy uỷ quyền · ngày ký để trống.
+
+Gợi ý dùng trong demo: ở Flow 2, tải `user-lao-dong-dai-loi` thay cho `user-lao-dong-loi` để màn xác nhận loại hợp đồng hiện 9 trang và 2 lượt. Khi hạn mức còn ít hơn số lượt cần, màn rà soát cho chọn **Thanh toán riêng cho hợp đồng** cho phần còn thiếu (10.000đ mỗi lượt).
+
+### 2.4. Các tình huống lỗi khi tải lên
 
 | Tình huống | Cách làm | Hệ thống phản hồi |
 | --- | --- | --- |
