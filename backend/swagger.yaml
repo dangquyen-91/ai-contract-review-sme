@@ -915,7 +915,7 @@ components:
               type: integer
         redactionSummary:
           type: object
-          description: Personal data found in the extracted text under the contract profile's redactionPolicy; these values are replaced by placeholders before any AI call
+          description: Personal and business data found in the extracted text under the contract profile's redactionPolicy; these values are replaced by placeholders before any AI call
           properties:
             total:
               type: integer
@@ -1262,7 +1262,7 @@ components:
                 enum: [queued, running, paused, completed, failed]
         redactionPolicy:
           type: array
-          description: Kinds of personal data replaced by placeholders before any contract text is sent to the AI provider
+          description: Kinds of personal and business data (names, IDs, addresses, company names, contract numbers, license plates, money amounts) replaced by placeholders before any contract text is sent to the AI provider
           items:
             $ref: '#/components/schemas/SensitiveDataType'
         expectedClauses:
@@ -1302,6 +1302,11 @@ components:
           personal_address,
           tax_code,
           land_certificate,
+          organization_name,
+          business_address,
+          contract_number,
+          license_plate,
+          money_amount,
         ]
 
     ClauseCategoryRef:
