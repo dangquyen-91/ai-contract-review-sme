@@ -14,6 +14,11 @@ export const SENSITIVE_DATA_TYPES = [
   'personal_address',
   'tax_code',
   'land_certificate',
+  'organization_name',
+  'business_address',
+  'contract_number',
+  'license_plate',
+  'money_amount',
 ] as const;
 
 const partySchema = new Schema(
