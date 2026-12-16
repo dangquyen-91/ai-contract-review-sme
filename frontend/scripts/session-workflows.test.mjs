@@ -59,7 +59,7 @@ function harness(file, mutations = {}, overrides = {}) {
   Object.assign(deps, overrides);
   deps['@/hooks/shared/use-pagination-page'] ??= { usePaginationPage: () => react.useState(1) };
   deps['@/lib/auth/session-cache'] = load('../lib/auth/session-cache.ts', deps);
-  deps['@/schemas/organization.schema'] = load('../schemas/organization.schema.ts', { zod: { z } });
+  deps['@/schemas/organization.schema'] = load('../schemas/organization.schema.ts', { zod: { z }, '@/lib/organizations/tax-code': load('../lib/organizations/tax-code.ts', {}) });
   deps['@/lib/legal-sources/legal-source-filtering'] = load('../lib/legal-sources/legal-source-filtering.ts', {});
   const hook = Object.values(load(file, deps))[0];
   return { client, calls, render: () => { cursor = 0; return hook(); } };
@@ -90,7 +90,7 @@ test('Session cache cancellation prevents a late previous-user response from rep
 });
 
 // Creating a business requires its tax code, industry and address, not just a name.
-const business = (name) => ({ name, taxCode: '0312345678', industry: 'other', provinceCode: '01', wardCode: '00004', addressLine: '12 Test' });
+const business = (name) => ({ name, taxCode: '0312345673', industry: 'other', provinceCode: '01', wardCode: '00004', addressLine: '12 Test' });
 
 test('Organization setup retries token refresh without creating another organization', async () => {
   let creates = 0, refreshes = 0;
@@ -232,4 +232,19 @@ test('Legal source deletion blocks concurrent actions and keeps the selection af
   await ctx.render().removeSource();
   assert.equal(requests, 2);
   assert.equal(ctx.render().deleting, null);
+});
+
+for (const uploadFails of [false, true]) test(`Onboarding sends the license with the refreshed session${uploadFails ? ' and still enters the organization when it fails' : ''}`, async () => {
+  const order = [], toasts = [];
+  const ctx = harness('../hooks/onboarding/use-onboarding-workflow.ts', {
+    create: async () => { order.push('create'); return { id: 'org-1' }; },
+    refresh: async () => { order.push('refresh'); },
+  }, {
+    sonner: { toast: { success: () => toasts.push('success'), error: () => toasts.push('error') } },
+    '@/lib/api/organizations': { organizationsApi: { submitVerification: async (id, file) => { order.push(`license:${id}:${file.name}`); if (uploadFails) throw new Error('offline'); } } },
+  });
+  await ctx.render().createOrganization(business('Test'), { name: 'gpkd.pdf' });
+  assert.deepEqual(order, ['create', 'refresh', 'license:org-1:gpkd.pdf']);
+  assert.deepEqual(toasts, [uploadFails ? 'error' : 'success']);
+  assert.ok(ctx.calls.includes('/dashboard'));
 });

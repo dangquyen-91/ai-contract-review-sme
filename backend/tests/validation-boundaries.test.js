@@ -83,7 +83,7 @@ test('legal dates accept actual leap dates and reject blank titles and invalid e
 test('organization updates preserve required metadata and validate structured address relationships', () => {
   const input = {
     name: 'Test business',
-    taxCode: '0312345678',
+    taxCode: '0312345673',
     industry: 'other',
     addressDetails: { provinceCode: '01', wardCode: '00004', addressLine: '12 Test' },
   };
@@ -91,7 +91,7 @@ test('organization updates preserve required metadata and validate structured ad
     expect(schema.safeParse(input).success).toBe(true);
     for (const taxCode of ['', 'abc', '123', null])
       expect(schema.safeParse({ ...input, taxCode }).success).toBe(false);
-    for (const taxCode of ['0312345678-001', '0312345678001'])
+    for (const taxCode of ['0312345673-001', '0312345673001'])
       expect(schema.safeParse({ ...input, taxCode }).success).toBe(true);
   }
   for (const bad of [

@@ -630,14 +630,14 @@ test('Organization editing trims values, submits once and keeps failed saves ope
   let closed = 0;
   try {
     await React.act(async () => root.render(React.createElement(OrganizationEditDialog, { organization: {
-      id: 'org', name: '  Updated name  ', taxCode: '0312345678', industry: 'other',
+      id: 'org', name: '  Updated name  ', taxCode: '0312345673', industry: 'other',
       // Tax code, industry and address are required, as when creating the organization.
       addressDetails: { provinceCode: '01', wardCode: '00004', addressLine: '  12 Test  ' },
     }, onClose: () => { closed++; } })));
     await flush();
     const form = document.querySelector('[role="dialog"] form');
     await React.act(async () => { form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
-    assert.deepEqual(calls, [{ name: 'Updated name', taxCode: '0312345678', industry: 'other', addressDetails: { provinceCode: '01', wardCode: '00004', addressLine: '12 Test' } }]);
+    assert.deepEqual(calls, [{ name: 'Updated name', taxCode: '0312345673', industry: 'other', addressDetails: { provinceCode: '01', wardCode: '00004', addressLine: '12 Test' } }]);
     assert.equal(form.querySelector('button[type="submit"]').disabled, true);
     await React.act(async () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
     assert.equal(closed, 0);

@@ -13,7 +13,7 @@ export async function GET(request: NextRequest) {
       { status: 403 },
     );
     const query = new URLSearchParams();
-    for (const key of ["page", "limit", "search", "industry"]) {
+    for (const key of ["page", "limit", "search", "industry", "verification"]) {
       const value = request.nextUrl.searchParams.get(key);
       if (value !== null) query.set(key, value);
     }

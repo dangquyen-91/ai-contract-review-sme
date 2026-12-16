@@ -20,6 +20,10 @@ jest.mock('../src/controllers/organization.controller', () => ({
   updateOrganizationHandler: jest.fn(),
   deleteOrganizationHandler: jest.fn(),
   organizationAddressOptionsHandler: jest.fn(),
+  submitVerificationHandler: jest.fn(),
+  releaseTaxCodeHandler: jest.fn(),
+  reviewVerificationHandler: jest.fn(),
+  verificationDocumentHandler: jest.fn(),
 }));
 
 const router = require('../src/routes/organization.routes').default;
@@ -68,7 +72,7 @@ async function createOrganization(role, orgId) {
     headers.Authorization = `Bearer ${token}`;
   }
   const response = await fetch(`${baseUrl}/organizations`, {
-    method: 'POST', headers, body: JSON.stringify({ name: 'Test organization', taxCode: '0312345678', industry: 'other', addressDetails: { provinceCode: '01', wardCode: '00004', addressLine: '12 Test' } }),
+    method: 'POST', headers, body: JSON.stringify({ name: 'Test organization', taxCode: '0312345673', industry: 'other', addressDetails: { provinceCode: '01', wardCode: '00004', addressLine: '12 Test' } }),
   });
   await response.json();
   return response.status;

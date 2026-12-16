@@ -4,6 +4,7 @@ import { AppError } from '../../errors/AppError';
 import { ContractModel, CLASSIFICATION_OUTCOMES } from '../../models/contract.model';
 import { ContractProfileModel, SENSITIVE_DATA_TYPES } from '../../models/contractProfile.model';
 import { OrganizationModel } from '../../models/organization.model';
+import { assertOrganizationMayUseAi } from '../billing/subscription.service';
 import { ReviewModel } from '../../models/review.model';
 import { UserModel } from '../../models/user.model';
 import { findBillingAccount } from '../billing/billingAccount.service';
@@ -184,6 +185,7 @@ export async function classifyContract(contractId: string, signal?: AbortSignal)
   if (!contract) return null;
 
   try {
+    await assertOrganizationMayUseAi(contract.orgId.toString());
     const [organization, uploader, version, profileDocs] = await Promise.all([
       OrganizationModel.findById(contract.orgId),
       UserModel.findById(contract.uploadedBy).select('name'),

@@ -357,6 +357,50 @@ test('manager ranks contract types, plans, review hours, paying organizations, r
   ]);
 });
 
+test('paying organizations with one tax code are one company; namesakes keep their own tax code', async () => {
+  const first = id(), second = id(), namesake = id(), untaxed = id();
+  await OrganizationModel.collection.insertMany([
+    { _id: first, name: 'Bình Minh', taxCode: '0312345673-001' },
+    { _id: second, name: 'BÌNH MINH', taxCode: '0312345673001' },
+    { _id: namesake, name: 'Bình Minh', taxCode: '0101248141' },
+    { _id: untaxed, name: 'Bình Minh' },
+  ]);
+  await PaymentModel.collection.insertMany(
+    [[first, 600], [second, 500], [namesake, 400], [untaxed, 300]].map(([orgId, amount], index) => ({
+      orgId, createdBy: id(), purpose: 'subscription', planCode: 'business_starter', amount,
+      orderCode: 9500000000000 + index, idempotencyKey: `company-${index}`, action: 'purchase', currency: 'VND',
+      isOpen: false, expiresAt: inside, createdAt: inside, status: 'paid', paidAt: inside, fulfilledAt: inside,
+    })),
+  );
+  const { breakdowns } = await getDashboardInsights({ sub: String(id()), role: 'manager' }, query, now);
+  expect(breakdowns.topOrganizations).toEqual([
+    { key: String(first), label: 'Bình Minh', detail: 'MST 0312345673-001', value: 1100, count: 2 },
+    { key: String(namesake), label: 'Bình Minh', detail: 'MST 0101248141', value: 400, count: 1 },
+    { key: String(untaxed), label: 'Bình Minh', value: 300, count: 1 },
+  ]);
+});
+
+test('deleted accounts leave the rankings to the next accounts but stay in the totals', async () => {
+  const people = Array.from({ length: 5 }, () => id()), gone = id(), removed = id();
+  await UserModel.collection.insertMany([
+    ...people.map((_id, index) => ({ _id, name: `Người ${index}`, email: `rank-${index}@example.com` })),
+    { _id: removed, name: 'Đã xóa', email: 'removed@example.com', deletedAt: inside },
+  ]);
+  const everyone = [gone, removed, ...people];
+  await PaymentModel.collection.insertMany(everyone.map((user, index) => ({
+    orgId: user, createdBy: user, purpose: 'subscription', planCode: 'personal_pro', amount: 1000 - index,
+    orderCode: 9600000000000 + index, idempotencyKey: `deleted-${index}`, action: 'purchase', currency: 'VND',
+    isOpen: false, expiresAt: inside, createdAt: inside, status: 'paid', paidAt: inside, fulfilledAt: inside,
+  })));
+  await ReviewModel.collection.insertMany(everyone.map((user) => ({
+    contractId: id(), orgId: user, requestedBy: user, status: 'completed', createdAt: inside, finishedAt: inside,
+  })));
+  const { breakdowns, metrics } = await getDashboardInsights({ sub: String(id()), role: 'manager' }, query, now);
+  expect(breakdowns.topPayers.map((row) => row.key)).toEqual(people.map(String));
+  expect(breakdowns.topReviewers.map((row) => row.key).sort()).toEqual(people.map(String).sort());
+  expect(metrics.paidOrders).toBe(7);
+});
+
 test('staff can narrow the organization report to their own work', async () => {
   const org = id(), me = id(), colleague = id();
   await ContractModel.collection.insertMany([

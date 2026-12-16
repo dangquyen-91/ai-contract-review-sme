@@ -11,7 +11,7 @@ const backendAuth = require('../../backend/dist/validations/auth.validation');
 function schema(file) {
   const exports = {};
   const code = ts.transpileModule(fs.readFileSync(new URL(file, import.meta.url), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
-  vm.runInNewContext(code, { exports, require: () => ({ z }), TextEncoder });
+  vm.runInNewContext(code, { exports, require: (name) => (name === '@/lib/organizations/tax-code' ? schema('../lib/organizations/tax-code.ts') : { z }), TextEncoder });
   return exports;
 }
 
@@ -30,8 +30,8 @@ test('frontend and backend agree on registration password and name boundaries', 
 
 test('business forms reject missing metadata and accept supported tax-code notation', () => {
   const { organizationCreateFormSchema } = schema('../schemas/organization.schema.ts');
-  const valid = { name: 'Test business', taxCode: '0312345678', industry: 'other', provinceCode: '01', wardCode: '00004', addressLine: '12 Test' };
-  for (const taxCode of ['0312345678', '0312345678-001', '0312345678001']) assert.equal(organizationCreateFormSchema.safeParse({ ...valid, taxCode }).success, true);
-  for (const taxCode of ['abc', '', '031234567890']) assert.equal(organizationCreateFormSchema.safeParse({ ...valid, taxCode }).success, false);
+  const valid = { name: 'Test business', taxCode: '0312345673', industry: 'other', provinceCode: '01', wardCode: '00004', addressLine: '12 Test' };
+  for (const taxCode of ['0312345673', '0312345673-001', '0312345673001']) assert.equal(organizationCreateFormSchema.safeParse({ ...valid, taxCode }).success, true);
+  for (const taxCode of ['abc', '', '0312345678', '031234567390']) assert.equal(organizationCreateFormSchema.safeParse({ ...valid, taxCode }).success, false);
   for (const key of ['name', 'taxCode', 'industry', 'provinceCode', 'wardCode', 'addressLine']) assert.equal(organizationCreateFormSchema.safeParse({ ...valid, [key]: '' }).success, false, key);
 });

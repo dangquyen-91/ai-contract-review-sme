@@ -297,7 +297,7 @@ try {
     await click('Lưu thay đổi');
     await waitFor('!!document.querySelector("[role=dialog] [role=alert]")');
     assert.equal(organizationEdits, 0);
-    await fillSelector('[role=dialog] input[name=taxCode]', '0312345678-001');
+    await fillSelector('[role=dialog] input[name=taxCode]', '0312345673-001');
     await fillSelector('[role=dialog] select[name=provinceCode]', '79');
     await waitFor('document.querySelector("select[name=wardCode]").value === ""');
     await click('Lưu thay đổi');
@@ -308,7 +308,7 @@ try {
     await click('Lưu thay đổi');
     await waitFor('!document.querySelector("[role=dialog]")');
     assert.equal(organizationEdits, 1);
-    assert.equal(organization.taxCode, '0312345678-001');
+    assert.equal(organization.taxCode, '0312345673-001');
     assert.equal(organization.addressDetails.wardCode, '00004');
     assert.ok(organization.address.includes('25 Fixture Street'));
     console.log(`PASS organization validation: required business metadata, invalid tax code blocked before API, dependent province/ward selection, normalized update through backend schema, desktop/mobile 1440/390/320. Screenshots: ${artifacts}`);

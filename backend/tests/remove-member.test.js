@@ -89,12 +89,12 @@ test('creating a business saves its name, tax code, address and validated indust
   // An account that chose "organization" at sign-up and has not created it yet.
   await UserModel.updateOne({ _id: personal._id }, { $set: { hasCompletedOnboarding: false, accountType: 'organization' } });
   const response = await request(app).post('/api/v1/organizations').set('Authorization', bearer(personal)).send({
-    name: '  Công ty Minh Tâm  ', taxCode: '  0312345678  ', industry: 'organization-create-fixture',
+    name: '  Công ty Minh Tâm  ', taxCode: '  0312345673  ', industry: 'organization-create-fixture',
     addressDetails: { provinceCode: '01', wardCode: '00004', addressLine: '  12 Hoàng Hoa Thám  ' },
   });
   expect(response.status).toBe(201);
   const organization = await OrganizationModel.findById(response.body.data.id ?? response.body.data._id);
-  expect(organization.toObject()).toMatchObject({ name: 'Công ty Minh Tâm', taxCode: '0312345678', address: '12 Hoàng Hoa Thám, Phường Ba Đình, Thành phố Hà Nội', industry: 'organization-create-fixture', addressDetails: { provinceCode: '01', provinceName: 'Thành phố Hà Nội', wardCode: '00004', wardName: 'Phường Ba Đình', addressLine: '12 Hoàng Hoa Thám' } });
+  expect(organization.toObject()).toMatchObject({ name: 'Công ty Minh Tâm', taxCode: '0312345673', address: '12 Hoàng Hoa Thám, Phường Ba Đình, Thành phố Hà Nội', industry: 'organization-create-fixture', addressDetails: { provinceCode: '01', provinceName: 'Thành phố Hà Nội', wardCode: '00004', wardName: 'Phường Ba Đình', addressLine: '12 Hoàng Hoa Thám' } });
   const membership = await membershipOf(personal.id);
   expect(membership.orgId.toString()).toBe(organization.id);
   expect(membership.role).toBe('owner');
@@ -104,7 +104,7 @@ test('creating a business saves its name, tax code, address and validated indust
 test('creating a business rejects a missing industry without creating an orphan organization', async () => {
   const personal = await user('user');
   const before = await OrganizationModel.countDocuments();
-  const response = await request(app).post('/api/v1/organizations').set('Authorization', bearer(personal)).send({ name: 'Business', taxCode: '0312345678', industry: ' ', addressDetails: { provinceCode: '01', wardCode: '00004', addressLine: '12 Hoàng Hoa Thám' } });
+  const response = await request(app).post('/api/v1/organizations').set('Authorization', bearer(personal)).send({ name: 'Business', taxCode: '0312345673', industry: ' ', addressDetails: { provinceCode: '01', wardCode: '00004', addressLine: '12 Hoàng Hoa Thám' } });
   expect(response.status).toBe(400);
   expect(await OrganizationModel.countDocuments()).toBe(before);
   expect(await membershipOf(personal.id)).toBeNull();
@@ -124,7 +124,7 @@ test('address directory includes all 34 provinces and 3321 wards; mismatched add
   const provinces = directory.body.data.provinces;
   expect(provinces).toHaveLength(34);
   expect(provinces.reduce((sum, province) => sum + province.wards.length, 0)).toBe(3321);
-  const payload = { name: 'Test business', taxCode: '0312345678', industry: 'organization-create-fixture', addressDetails: { provinceCode: '79', wardCode: '00004', addressLine: '12 Test' } };
+  const payload = { name: 'Test business', taxCode: '0312345673', industry: 'organization-create-fixture', addressDetails: { provinceCode: '79', wardCode: '00004', addressLine: '12 Test' } };
   const before = await OrganizationModel.countDocuments();
   for (const invalid of [payload, { ...payload, taxCode: '' }, { ...payload, addressDetails: { ...payload.addressDetails, provinceCode: '01', addressLine: '' } }]) {
     const response = await request(app).post('/api/v1/organizations').set('Authorization', bearer(personal)).send(invalid);

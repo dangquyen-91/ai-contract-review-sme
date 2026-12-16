@@ -6,6 +6,7 @@ import { ContractVersionModel } from '../../models/contractVersion.model';
 import { UserModel } from '../../models/user.model';
 import { listContracts } from '../contract/contract.service';
 import { getOrganization } from '../organization/organization.service';
+import { verificationView } from '../organization/organizationVerification.service';
 
 type IssueBucket = 'withViolations' | 'withIssues' | 'noIssues' | null;
 
@@ -84,6 +85,7 @@ export async function getDashboard(actor: AccessTokenPayload) {
           address: organization.address ?? null,
           addressDetails: organization.addressDetails ?? null,
           industry: organization.industry ?? null,
+          verification: verificationView(organization),
           createdAt: organization.createdAt,
           updatedAt: organization.updatedAt,
         }

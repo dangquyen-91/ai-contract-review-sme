@@ -66,7 +66,9 @@ export type PlanQuote = {
 export type OrganizationSubscription = {
   status: string;
   renewal?: RenewalState;
-  // One-time 7-day trial of a new organization, while it is active.
+  // The organization needs an approved business license before it can use AI.
+  verificationRequired?: boolean;
+  // One-time 7-day trial of a verified organization, while it is active.
   trial?: { endsAt: string; endingSoon: boolean } | null;
   plan: SubscriptionPlan | null;
   startsAt: string | null;

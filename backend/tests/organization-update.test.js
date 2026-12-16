@@ -19,7 +19,7 @@ const { createAccount } = require('./helpers/accounts');
 let repl, app, sequence = 0, otherCompany;
 const original = {
   name: 'Công ty Minh Tâm',
-  taxCode: '0312345678',
+  taxCode: '0312345673',
   industry: 'org-update-retail',
   address: '12 Hoàng Hoa Thám, Phường Ba Đình, Thành phố Hà Nội',
 };
@@ -54,14 +54,14 @@ test('UTCID01: the Owner updates every field; text is trimmed and the address is
   const { company, owner } = await ownerWithCompany();
   const response = await patch(company.id, owner, {
     name: '  Công ty Minh Tâm Mới  ',
-    taxCode: '0312345678-001',
+    taxCode: '0312345673-001',
     industry: 'org-update-tech',
     addressDetails: { provinceCode: '01', wardCode: '00004', addressLine: '  25 Phan Đình Phùng  ' },
   });
   expect(response.status).toBe(200);
   expect(response.body.data).toMatchObject({
     name: 'Công ty Minh Tâm Mới',
-    taxCode: '0312345678-001',
+    taxCode: '0312345673-001',
     industry: 'org-update-tech',
     address: '25 Phan Đình Phùng, Phường Ba Đình, Thành phố Hà Nội',
   });
@@ -149,4 +149,17 @@ test('UTCID11: Staff cannot update the organization', async () => {
   expect(response.status).toBe(403);
   expect(errorOf(response)).toBe('Bạn không có quyền thực hiện thao tác này.');
   await unchanged(company);
+});
+
+test('the tax code cannot be changed to one another organization uses; saving the same one is allowed', async () => {
+  await OrganizationModel.deleteMany({});
+  const { company, owner } = await ownerWithCompany();
+  await OrganizationModel.create({ name: 'Công ty khác', taxCode: '0101248141' });
+  const taken = await patch(company.id, owner, { taxCode: '0101248141' });
+  expect(taken.status).toBe(409);
+  expect(taken.body.error.code).toBe('TAX_CODE_TAKEN');
+  await unchanged(company);
+  expect((await patch(company.id, owner, { taxCode: original.taxCode })).status).toBe(200);
+  expect((await patch(company.id, owner, { taxCode: '0300588569' })).status).toBe(200);
+  expect((await OrganizationModel.findById(company.id)).taxCodeKey).toBe('0300588569');
 });

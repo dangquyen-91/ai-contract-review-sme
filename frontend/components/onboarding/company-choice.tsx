@@ -30,8 +30,8 @@ export function CompanyChoice({ organizationOnly = false }: { organizationOnly?:
           isSubmitting={workflow.busy}
           setupCompleted={workflow.setupCompleted}
           onChange={workflow.clearError}
-          onSubmit={(values) => {
-            void workflow.createOrganization(values);
+          onSubmit={(values, license) => {
+            void workflow.createOrganization(values, license);
           }}
           onBack={organizationOnly ? undefined : () => {
             if (!workflow.busy && !workflow.setupCompleted) {

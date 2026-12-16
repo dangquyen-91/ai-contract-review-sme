@@ -70,7 +70,7 @@ async function workspace(personal = false) {
     const owner = await user(null, 'user');
     return { org: { _id: owner._id, id: owner.id }, owner };
   }
-  const org = await OrganizationModel.create({ name: 'Payment workspace' });
+  const org = await OrganizationModel.create({ name: 'Payment workspace', verification: { status: 'verified' } });
   return { org, owner: await user(org, 'owner') };
 }
 const auth = (u) => `Bearer ${u.testToken}`;

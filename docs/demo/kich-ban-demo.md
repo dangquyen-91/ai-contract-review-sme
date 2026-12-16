@@ -56,7 +56,7 @@ Mật khẩu: tất cả tài khoản dùng chung giá trị `DEMO_SEED_PASSWORD
 
 1. **Gói dùng thử doanh nghiệp chỉ cấp một lần cho mỗi chủ tổ chức** (7 ngày, 5 lượt rà soát, 30 lượt chat, tối đa 3 thành viên). Tập Flow 1 bằng `founder2` + `invitee2`; để dành `founder` + `invitee` cho buổi demo thật.
 2. **Personal Free có 3 lượt rà soát mỗi tháng.** Flow 2 tốn 2 lượt của `user`. Tập phần cá nhân bằng `founder2` khi chưa tạo tổ chức, hoặc dùng chế độ cá nhân của `founder2` sau khi tạo.
-3. **Tổ chức LawScan Demo (`owner`/`staff`) không có gói dùng thử**, nên chưa chạy được AI. Chỉ dùng nó làm phương án dự phòng cho Flow 3 (Owner mua gói lần đầu).
+3. **Tổ chức LawScan Demo (`owner`/`staff`) chưa được xác thực**, nên chưa chạy được AI và chưa mua được gói. Cần cập nhật mã số thuế, gửi giấy phép và duyệt bằng `manager` trước. Chỉ dùng nó làm phương án dự phòng cho Flow 3 (Owner mua gói lần đầu).
 
 ### 1.3. Giảm giá gói cho buổi demo (tuỳ chọn, nên làm)
 
@@ -186,14 +186,16 @@ Gợi ý dùng trong demo: ở Flow 2, tải `user-lao-dong-dai-loi` thay cho `u
 
 ## 3. Flow 1: Quản lý tổ chức
 
-**Thông điệp:** một người dùng cá nhân tự tạo không gian doanh nghiệp, nhận 7 ngày dùng thử và mời đồng nghiệp mà không cần quản trị viên LawScan.
+**Thông điệp:** một người dùng cá nhân tự tạo không gian doanh nghiệp và mời đồng nghiệp; khi Manager duyệt giấy phép kinh doanh, tổ chức nhận 7 ngày dùng thử.
 
 | # | Cửa sổ / tài khoản | Thao tác | Kết quả mong đợi |
 | --- | --- | --- | --- |
 | 1.1 | A – `founder` | Đăng nhập tại `/login` | Vào không gian cá nhân |
 | 1.2 | A | Hồ sơ (`/profile`) → **Tạo tổ chức của bạn** | Mở hộp thoại "Tạo tổ chức của bạn" |
-| 1.3 | A | Nhập: Tên `Công ty TNHH Giải pháp Số Bình Minh`; MST `0312345678`; Ngành `Dịch vụ công nghệ thông tin`; Tỉnh `TP. Hồ Chí Minh`, chọn một phường, địa chỉ `25 Lý Tự Trọng` → Tạo | Founder thành **Owner**; menu có Thành viên, Gói dịch vụ, Báo cáo |
-| 1.4 | A | Mở **Gói dịch vụ** (`/subscription`) | Gói "Dùng thử doanh nghiệp": 7 ngày, 5 lượt rà soát, 30 chat, 3 thành viên |
+| 1.3 | A | Nhập: Tên `Công ty TNHH Giải pháp Số Bình Minh`; MST `0312345673`; Ngành `Dịch vụ công nghệ thông tin`; Tỉnh `TP. Hồ Chí Minh`, chọn một phường, địa chỉ `25 Lý Tự Trọng` → Tạo | Founder thành **Owner**; menu có Thành viên, Gói dịch vụ, Báo cáo |
+| 1.3a | A | **Quản trị** (`/settings`) → **Gửi giấy phép** (bỏ qua nếu đã chọn tệp ở bước 1.3) | Trạng thái **Chờ duyệt** |
+| 1.3b | `manager` | **Tổ chức** (`/management/organizations`) → lọc **Chờ duyệt** → **Xem và duyệt** → **Duyệt** | Tổ chức **Đã xác thực**, bắt đầu 7 ngày dùng thử |
+| 1.4 | A | Tải lại trang, mở **Gói dịch vụ** (`/subscription`) | Gói "Dùng thử doanh nghiệp": 7 ngày, 5 lượt rà soát, 30 chat, 3 thành viên |
 | 1.5 | A | **Thành viên** (`/members`) → **Mời thành viên** → email `invitee@demo.lawscan.test`, vai trò Staff → **Gửi lời mời** | Lời mời hiện ở trạng thái chờ, hết hạn sau 7 ngày |
 | 1.6 | B – `invitee` | Đăng nhập | Thấy lời mời tham gia Bình Minh (trang `/invitation` hoặc thông báo trong app) |
 | 1.7 | B | **Chấp nhận lời mời** | Invitee thành **Staff** của Bình Minh, vào dashboard tổ chức |
@@ -303,7 +305,7 @@ Số liệu ở Flow 4 lấy từ chính các thao tác của Flow 1–3, nên �
 | Hiện tượng | Nguyên nhân thường gặp | Cách xử lý |
 | --- | --- | --- |
 | Gửi lời mời báo lỗi gửi email | Brevo từ chối địa chỉ `.test` hoặc chưa cấu hình | Dùng một địa chỉ Gmail thật (dạng `ten+invitee@gmail.com`) đã đăng ký sẵn làm invitee |
-| Tạo tổ chức xong nhưng không có dùng thử | Chủ tài khoản đã dùng thử trước đó (lúc tập dượt) | Chuyển sang `founder2`; hoặc demo Flow 3 trước rồi mới rà soát |
+| Tạo tổ chức xong nhưng không có dùng thử | Manager chưa duyệt giấy phép, hoặc chủ tài khoản đã dùng thử trước đó (lúc tập dượt) | Chuyển sang `founder2`; hoặc demo Flow 3 trước rồi mới rà soát |
 | "Hiện chưa có chuyên gia LawScan nhận xác minh" | Không có tài khoản expert đang hoạt động | Chạy lại `npm run seed:demo` |
 | Rà soát đứng ở một bước quá 3 phút | Worker không chạy, Redis tắt hoặc Gemini chậm | Kiểm tra `START_WORKERS` / `npm run dev:worker`; mở kết quả đã chuẩn bị từ lần tập |
 | Không thể rà soát vì hết lượt | Đã dùng hết lượt trong lúc tập | Mua Personal Pro / Business Starter (giá demo), hoặc dùng tài khoản dự phòng |

@@ -90,7 +90,7 @@ export const BUSINESS_TRIAL_PLAN = {
   expertSupport: true,
 } as const;
 
-/** Grants the one-time trial to a newly created organization; returns false if already used. */
+/** Grants the one-time trial to an organization; returns false if already used. */
 export async function grantBusinessTrial(
   orgId: Types.ObjectId | string,
   ownerId: Types.ObjectId | string,
@@ -112,6 +112,53 @@ export async function grantBusinessTrial(
     { session },
   );
   return true;
+}
+
+/** The refusal shown when an organization uses AI or buys a plan before its license is approved. */
+export const organizationNotVerified = () =>
+  AppError.forbidden(
+    'Tổ chức chưa được xác thực. Chủ tổ chức cần gửi giấy phép kinh doanh ở trang Quản trị và chờ LawScan duyệt.',
+    'ORGANIZATION_NOT_VERIFIED',
+  );
+
+/** True for a personal account too: it has no organization to verify. */
+export async function isOrganizationVerified(orgId: string, session: ClientSession | null = null) {
+  const organization = await OrganizationModel.findById(orgId).select('verification.status').session(session).lean();
+  return !organization || organization.verification?.status === 'verified';
+}
+
+/** Guards AI work that spends no units. A plan already paid for stays usable without verification. */
+export async function assertOrganizationMayUseAi(orgId: string, now = new Date()) {
+  if (await isOrganizationVerified(orgId)) return;
+  const paid = await SubscriptionPeriodModel.exists({
+    orgId,
+    cancelledAt: null,
+    'plan.price': { $gt: 0 },
+    startsAt: { $lte: now },
+    endsAt: { $gt: now },
+  });
+  if (!paid) throw organizationNotVerified();
+}
+
+/**
+ * Starts the trial on the first approval of the organization. A trial granted at creation,
+ * before this rule, is moved to the approval day and keeps the units already used.
+ */
+export async function startTrialOnApproval(orgId: string, session: ClientSession, now = new Date()) {
+  const organization = await OrganizationModel.findById(orgId).session(session);
+  if (!organization || organization.trialStartedAt) return;
+  const owner = await MembershipModel.findOne({ orgId, role: 'owner' }).session(session);
+  if (!owner || (await SubscriptionPeriodModel.exists({ orgId, 'plan.price': { $gt: 0 } }).session(session))) return;
+  if (!(await grantBusinessTrial(orgId, owner.userId, session, now))) {
+    const moved = await SubscriptionPeriodModel.updateOne(
+      { key: `trial:${owner.userId}`, orgId },
+      { $set: { startsAt: now, endsAt: new Date(now.getTime() + BUSINESS_TRIAL_DAYS * 24 * 60 * 60 * 1000) } },
+      { session },
+    );
+    // The owner spent the trial on another organization.
+    if (!moved.matchedCount) return;
+  }
+  await OrganizationModel.updateOne({ _id: orgId }, { $set: { trialStartedAt: now } }, { session });
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -300,8 +347,8 @@ export async function resolveSubscription(orgId: string, session: ClientSession,
     .sort({ startsAt: -1 })
     .session(session);
 
-  // Without a paid plan, an organization still within its trial uses the trial period.
-  if (!period && !organization.isPersonal)
+  // Without a paid plan, a verified organization still within its trial uses the trial period.
+  if (!period && !organization.isPersonal && (await isOrganizationVerified(orgId, session)))
     period = await SubscriptionPeriodModel.findOne({
       orgId,
       cancelledAt: null,
@@ -432,10 +479,13 @@ export async function getSubscription(userId: string, orgId: string) {
       'plan.price': { $gt: 0 },
     }).session(session);
     const period = state.period;
+    const verificationRequired = !period && !(await isOrganizationVerified(orgId, session));
     const renewal = await renewalState(orgId, state.subscription.scheduledDowngrade, session);
     return {
       orgId,
       renewal,
+      // AI stays closed until a Manager approves the business license.
+      verificationRequired,
       trial:
         period?.plan.code === BUSINESS_TRIAL_PLAN.code
           ? {
@@ -642,6 +692,12 @@ export async function quotePlanCheckout(
     quote.blockReason = offSale.message;
     quote.blockCode = offSale.code ?? null;
     quote.blockStatus = offSale.statusCode;
+  } else if (quote.action === 'purchase' && plan.audience === 'business' && !(await isOrganizationVerified(orgId))) {
+    // Renewals and upgrades of a plan already paid for stay open.
+    const refusal = organizationNotVerified();
+    quote.blockReason = refusal.message;
+    quote.blockCode = refusal.code ?? null;
+    quote.blockStatus = refusal.statusCode;
   } else if (quote.amount !== null) {
     try {
       await validatePaidSubscriptionPurchase(

@@ -1,3 +1,4 @@
+import type { OrganizationVerification } from "@/types/organization";
 import type { ContractIssueFilter, ContractStatus, DashboardContract } from "@/types/contracts";
 
 export type DashboardContractFilter = {
@@ -12,6 +13,8 @@ export type DashboardOrganization = {
   taxCode: string | null;
   address: string | null;
   industry?: string | null;
+  // Absent for a personal account, which has no organization.
+  verification?: OrganizationVerification;
   addressDetails?: { provinceCode: string; wardCode: string; addressLine: string } | null;
 };
 

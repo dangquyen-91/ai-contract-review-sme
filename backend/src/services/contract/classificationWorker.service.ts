@@ -4,6 +4,7 @@ import { logger } from '../../config/logger';
 import { AppError } from '../../errors/AppError';
 import { ContractModel } from '../../models/contract.model';
 import { classificationClaimable, classifyContract } from './contractClassification.service';
+import { assertOrganizationMayUseAi } from '../billing/subscription.service';
 import { getCurrentVersion } from './contractVersion.service';
 
 const CLASSIFICATION_QUEUE = 'contract-classification';
@@ -55,6 +56,7 @@ export async function retryClassification(orgId: string, contractId: string) {
   if (contract.type) {
     throw AppError.conflict('Loại hợp đồng đã được xác nhận.', 'CONTRACT_ALREADY_CONFIRMED');
   }
+  await assertOrganizationMayUseAi(orgId);
   const version = await getCurrentVersion(contractId);
   if (version.extractionStatus !== 'completed') {
     throw AppError.conflict('Nội dung hợp đồng chưa sẵn sàng.', 'EXTRACTION_NOT_READY');

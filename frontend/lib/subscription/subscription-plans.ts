@@ -24,7 +24,7 @@ export const AUDIENCE_SCOPE = {
     team: "Mời nhân viên vào tổ chức",
     roles: "Chủ tổ chức quản lý gói, thành viên, thanh toán; nhân viên soạn và rà soát hợp đồng",
     reports: "Báo cáo tổ chức theo kỳ; nhân viên xem công việc của mình",
-    trial: "Dùng thử 7 ngày khi tạo tổ chức",
+    trial: "Dùng thử 7 ngày từ khi tổ chức được xác thực",
   },
 } as const;
 

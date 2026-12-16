@@ -23,6 +23,8 @@ const userSchema = new Schema(
     authVersion: { type: Number, default: 0 },
     emailVerifiedAt: { type: Date, default: null },
     googleSubject: { type: String, unique: true, sparse: true, select: false },
+    // Digits of tax codes a Manager took back from this Owner; they cannot register them again.
+    blockedTaxCodes: { type: [String], default: undefined, select: false },
     // Internal accounts: created by this organization's Owner, who also resets their password.
     managedByOrgId: { type: Schema.Types.ObjectId, ref: 'Organization', default: null, index: true },
   },

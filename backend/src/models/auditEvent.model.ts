@@ -40,6 +40,12 @@ export const AUDIT_ACTIONS = [
   'member.create_internal',
   'member.reset_password',
   'organization.delete',
+  'organization.verification_submit',
+  // Manager: business license checks
+  'organization.verification_approve',
+  'organization.verification_reject',
+  'organization.tax_code_release',
+  // Owner: plan
   'subscription.schedule_downgrade',
   'subscription.cancel_downgrade',
   // Payments settled by payOS

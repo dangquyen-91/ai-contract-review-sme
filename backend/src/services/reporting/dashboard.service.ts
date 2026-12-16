@@ -46,16 +46,18 @@ const ranked = (rows: Ranked[]): Slice[] =>
     ...(row.amount !== undefined ? { amount: row.amount } : {}),
   }));
 /** Joins the name (and email) of the referenced user or organization, keeping only those fields. */
-const nameOf = (from: string, withEmail: boolean): PipelineStage[] => [
+const existingUsers = (): PipelineStage[] => [
   {
     $lookup: {
-      from,
+      from: UserModel.collection.name,
       localField: '_id',
       foreignField: '_id',
       as: 'ref',
-      pipeline: [{ $project: { _id: 0, name: 1, ...(withEmail ? { email: 1 } : {}) } }],
+      pipeline: [{ $match: { deletedAt: null } }, { $project: { _id: 0, name: 1, email: 1 } }],
     },
   },
+  // Deleted accounts are left out of rankings; period totals still count them.
+  { $match: { 'ref.0': { $exists: true } } },
   { $set: { label: { $first: '$ref.name' }, detail: { $first: '$ref.email' } } },
   { $project: { ref: 0 } },
 ];
@@ -364,24 +366,54 @@ async function managementRankings(window: CalendarReportWindow) {
       { $group: { _id: { $hour: { date: '$createdAt', timezone: REPORT_TIMEZONE } }, count: { $sum: 1 } } },
     ]),
     // Personal accounts pay under their user id; only organizations are ranked here.
+    // Organizations sharing a tax code are one company, named after the one that paid most.
     PaymentModel.aggregate<Ranked>([
       ...byAmount('$orgId'),
-      ...nameOf(OrganizationModel.collection.name, false),
-      { $match: { label: { $ne: null } } },
+      {
+        $lookup: {
+          from: OrganizationModel.collection.name,
+          localField: '_id',
+          foreignField: '_id',
+          as: 'ref',
+          pipeline: [{ $project: { _id: 0, name: 1, taxCode: 1 } }],
+        },
+      },
+      { $unwind: '$ref' },
+      { $set: { tax: { $replaceAll: { input: { $ifNull: ['$ref.taxCode', ''] }, find: '-', replacement: '' } } } },
+      {
+        $group: {
+          _id: { $cond: [{ $eq: ['$tax', ''] }, '$_id', '$tax'] },
+          organization: { $first: '$_id' },
+          label: { $first: '$ref.name' },
+          taxCode: { $first: '$ref.taxCode' },
+          value: { $sum: '$value' },
+          count: { $sum: '$count' },
+        },
+      },
+      { $sort: { value: -1, count: -1, organization: 1 } },
       { $limit: TOP_ACCOUNTS },
+      {
+        $project: {
+          _id: '$organization',
+          label: 1,
+          value: 1,
+          count: 1,
+          detail: { $cond: [{ $gt: ['$taxCode', ''] }, { $concat: ['MST ', '$taxCode'] }, '$$REMOVE'] },
+        },
+      },
     ]),
     ReviewModel.aggregate<Ranked>([
       { $match: completed },
       { $group: { _id: '$requestedBy', value: { $sum: 1 } } },
       { $set: { count: '$value' } },
       { $sort: { value: -1, _id: 1 } },
+      ...existingUsers(),
       { $limit: TOP_ACCOUNTS },
-      ...nameOf(UserModel.collection.name, true),
     ]),
     PaymentModel.aggregate<Ranked>([
       ...byAmount('$createdBy'),
+      ...existingUsers(),
       { $limit: TOP_ACCOUNTS },
-      ...nameOf(UserModel.collection.name, true),
     ]),
   ]);
   const perHour = new Map(hours.map((row) => [row._id, row.count]));
