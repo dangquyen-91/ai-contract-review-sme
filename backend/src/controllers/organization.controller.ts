@@ -14,6 +14,13 @@ import { listOrganizationsQuerySchema } from '../validations/organization.valida
 import { vietnamAddressDirectory } from '../services/organization/vietnamAddress';
 import { recordAudit, requestActor } from '../services/audit/audit.service';
 import { OrganizationModel } from '../models/organization.model';
+import {
+  getVerificationDocument,
+  releaseTaxCode,
+  reviewVerification,
+  submitVerification,
+  verificationView,
+} from '../services/organization/organizationVerification.service';
 
 export const organizationAddressOptionsHandler = asyncHandler(async (_req, res) => {
   ok(res, vietnamAddressDirectory);
@@ -27,6 +34,7 @@ function toOrganizationResponse(organization: Awaited<ReturnType<typeof getOrgan
     address: organization.address ?? null,
     addressDetails: organization.addressDetails ?? null,
     industry: organization.industry ?? null,
+    verification: verificationView(organization),
     createdAt: organization.createdAt,
     updatedAt: organization.updatedAt,
   };
@@ -40,8 +48,8 @@ export const createOrganizationHandler = asyncHandler(async (req: Request, res: 
 });
 
 export const listOrganizationsHandler = asyncHandler(async (req: Request, res: Response) => {
-  const { page, limit, search, industry } = listOrganizationsQuerySchema.parse(req.query);
-  const { items, total } = await listOrganizations(page, limit, { search, industry });
+  const { page, limit, search, industry, verification } = listOrganizationsQuerySchema.parse(req.query);
+  const { items, total } = await listOrganizations(page, limit, { search, industry, verification });
   paginated(res, items.map(toOrganizationResponse), { page, limit, total });
 });
 
@@ -53,8 +61,49 @@ export const getOrganizationHandler = asyncHandler(async (req: Request, res: Res
 
 export const updateOrganizationHandler = asyncHandler(async (req: Request, res: Response) => {
   const user = getOrganizationUser(req);
-  const organization = await updateOrganization(req.params.id, user.orgId, req.body);
+  const organization = await updateOrganization(req.params.id, user.orgId, req.body, user.sub);
   ok(res, toOrganizationResponse(organization));
+});
+
+export const submitVerificationHandler = asyncHandler(async (req: Request, res: Response) => {
+  const user = getOrganizationUser(req);
+  if (req.params.id !== user.orgId) throw AppError.forbidden();
+  if (!req.file) throw AppError.badRequest('Vui lòng chọn tệp giấy phép kinh doanh.');
+  const organization = await submitVerification(user.orgId, user.sub, req.file);
+  await recordAudit({ action: 'organization.verification_submit', actor: requestActor(req.user), orgId: organization.id, target: { type: 'organization', id: organization.id, label: organization.name }, changes: { taxCode: organization.taxCode } });
+  ok(res, toOrganizationResponse(organization));
+});
+
+export const reviewVerificationHandler = asyncHandler(async (req: Request, res: Response) => {
+  const organization = await reviewVerification(req.params.id, req.user!.sub, req.body);
+  const approved = organization.verification?.status === 'verified';
+  await recordAudit({
+    action: approved ? 'organization.verification_approve' : 'organization.verification_reject',
+    actor: requestActor(req.user),
+    orgId: organization.id,
+    target: { type: 'organization', id: organization.id, label: organization.name },
+    changes: { taxCode: organization.taxCode, ...(approved ? {} : { reason: organization.verification?.reason }) },
+  });
+  ok(res, toOrganizationResponse(organization));
+});
+
+export const releaseTaxCodeHandler = asyncHandler(async (req: Request, res: Response) => {
+  const organization = await releaseTaxCode(req.params.id, req.user!.sub, req.body);
+  await recordAudit({
+    action: 'organization.tax_code_release',
+    actor: requestActor(req.user),
+    orgId: organization.id,
+    target: { type: 'organization', id: organization.id, label: organization.name },
+    changes: { taxCode: req.body.taxCode, reason: req.body.reason },
+  });
+  ok(res, toOrganizationResponse(organization));
+});
+
+export const verificationDocumentHandler = asyncHandler(async (req: Request, res: Response) => {
+  // Managers open any license; an Owner only the one of their organization.
+  if (req.user!.role !== 'manager' && req.params.id !== getOrganizationUser(req).orgId) throw AppError.forbidden();
+  res.setHeader('Cache-Control', 'private, no-store');
+  ok(res, await getVerificationDocument(req.params.id));
 });
 
 export const deleteOrganizationHandler = asyncHandler(async (req: Request, res: Response) => {

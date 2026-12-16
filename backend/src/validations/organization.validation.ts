@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { hasValidTaxCheckDigit } from '../utils/taxCode';
+import { VERIFICATION_STATUSES } from '../models/organization.model';
 import {
   findVietnamAddress,
   normalizeVietnamAddress,
@@ -9,6 +11,7 @@ export const listOrganizationsQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(20),
   search: z.string().trim().max(100).default(''),
   industry: z.string().trim().max(100).default(''),
+  verification: z.enum(VERIFICATION_STATUSES).optional(),
 });
 
 const vietnamAddressSchema = z
@@ -46,7 +49,8 @@ const taxCodeSchema = z
   .regex(
     /^\d{10}(?:-?\d{3})?$/,
     'Mã số thuế gồm 10 chữ số hoặc 10 chữ số và mã chi nhánh 3 chữ số.',
-  );
+  )
+  .refine(hasValidTaxCheckDigit, 'Mã số thuế không hợp lệ. Vui lòng kiểm tra lại từng chữ số.');
 
 export const createOrganizationSchema = z
   .object({
@@ -74,9 +78,31 @@ export const updateOrganizationSchema = z
     ...(addressDetails ? normalizeVietnamAddress(addressDetails) : {}),
   }));
 
+export const reviewVerificationSchema = z
+  .object({
+    decision: z.enum(['approve', 'reject']),
+    submittedAt: z.coerce.date(),
+    reason: z.string().trim().max(500, 'Lý do tối đa 500 ký tự.').optional(),
+  })
+  .strict()
+  .refine((input) => input.decision === 'approve' || (input.reason?.length ?? 0) >= 5, {
+    path: ['reason'],
+    message: 'Vui lòng nhập lý do (ít nhất 5 ký tự).',
+  });
+
+export const releaseTaxCodeSchema = z
+  .object({
+    // The tax code the Manager saw; a changed one is never released unseen.
+    taxCode: z.string().trim().min(1).max(20),
+    reason: z.string().trim().min(5, 'Vui lòng nhập lý do (ít nhất 5 ký tự).').max(500, 'Lý do tối đa 500 ký tự.'),
+  })
+  .strict();
+
 export const organizationIdParamSchema = z.object({
   id: z.string().regex(/^[a-f\d]{24}$/i, 'Mã tổ chức không hợp lệ.'),
 });
 
+export type ReviewVerificationInput = z.infer<typeof reviewVerificationSchema>;
+export type ReleaseTaxCodeInput = z.infer<typeof releaseTaxCodeSchema>;
 export type CreateOrganizationInput = z.infer<typeof createOrganizationSchema>;
 export type UpdateOrganizationInput = z.infer<typeof updateOrganizationSchema>;

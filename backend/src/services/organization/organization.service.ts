@@ -6,15 +6,46 @@ import { OrganizationModel } from '../../models/organization.model';
 import { UserModel } from '../../models/user.model';
 import { MembershipModel } from '../../models/membership.model';
 import { countMembers } from '../identity/account.service';
-import { grantBusinessTrial } from '../billing/subscription.service';
 import {
   CreateOrganizationInput,
   UpdateOrganizationInput,
 } from '../../validations/organization.validation';
 import { searchPattern } from '../../utils/regex';
+import { taxCodeDigits } from '../../utils/taxCode';
+import { discardVerificationDocument } from './organizationVerification.service';
 
 function ensureOrganizationAccess(organizationId: string, userOrganizationId: string) {
   if (organizationId !== userOrganizationId) throw AppError.forbidden();
+}
+
+const taxCodeTaken = () =>
+  AppError.conflict(
+    'Mã số thuế này đã được đăng ký cho một tổ chức khác. Nếu đây là doanh nghiệp của bạn, hãy nhờ Chủ tổ chức mời bạn tham gia hoặc liên hệ LawScan.',
+    'TAX_CODE_TAKEN',
+  );
+const isTaxCodeConflict = (error: unknown) =>
+  (error as { code?: number }).code === 11000 &&
+  Boolean((error as { keyPattern?: Record<string, number> }).keyPattern?.taxCodeKey);
+
+/** Refuses a tax code another organization uses. The unique `taxCodeKey` also stops simultaneous requests. */
+async function assertTaxCodeFree(
+  taxCode: string,
+  ownerId: string,
+  organizationId?: string,
+  session: mongoose.ClientSession | null = null,
+) {
+  const digits = taxCodeDigits(taxCode);
+  if (await UserModel.exists({ _id: ownerId, blockedTaxCodes: digits }).session(session))
+    throw AppError.forbidden(
+      'LawScan đã thu hồi mã số thuế này khỏi tài khoản của bạn. Vui lòng liên hệ LawScan nếu có nhầm lẫn.',
+      'TAX_CODE_BLOCKED',
+    );
+  const written = digits.length > 10 ? [digits, `${digits.slice(0, 10)}-${digits.slice(10)}`] : [digits];
+  const taken = await OrganizationModel.exists({
+    ...(organizationId ? { _id: { $ne: organizationId } } : {}),
+    $or: [{ taxCodeKey: digits }, { taxCode: { $in: written } }],
+  }).session(session);
+  if (taken) throw taxCodeTaken();
 }
 
 export async function createOrganization(userId: string, input: CreateOrganizationInput) {
@@ -29,16 +60,21 @@ export async function createOrganization(userId: string, input: CreateOrganizati
       if (user.hasCompletedOnboarding && user.accountType !== 'organization') {
         throw AppError.forbidden('Tài khoản cá nhân không thể tạo tổ chức. Vui lòng đăng ký tài khoản tổ chức.');
       }
+      if (input.taxCode) await assertTaxCodeFree(input.taxCode, userId, undefined, session);
       user.hasCompletedOnboarding = true;
       user.accountType = 'organization';
       user.permissionsVersion = (user.permissionsVersion ?? 0) + 1;
       await user.save({ session });
-      const [organization] = await OrganizationModel.create([input], { session });
+      const [organization] = await OrganizationModel.create(
+        [{ ...input, ...(input.taxCode ? { taxCodeKey: taxCodeDigits(input.taxCode) } : {}) }],
+        { session },
+      );
       await MembershipModel.create([{ userId, orgId: organization._id, role: 'owner' }], { session });
-      await grantBusinessTrial(organization._id, user._id, session);
+      // The trial starts when a Manager approves the business license.
       return organization;
     });
   } catch (error) {
+    if (isTaxCodeConflict(error)) throw taxCodeTaken();
     if ((error as { code?: number }).code === 11000) {
       throw AppError.conflict('Tài khoản đã thuộc một tổ chức.');
     }
@@ -46,13 +82,16 @@ export async function createOrganization(userId: string, input: CreateOrganizati
   }
 }
 
-export async function listOrganizations(page: number, limit: number, filters: { search?: string; industry?: string } = {}) {
+export async function listOrganizations(page: number, limit: number, filters: { search?: string; industry?: string; verification?: string } = {}) {
   const query: mongoose.FilterQuery<InstanceType<typeof OrganizationModel>> = {};
   if (filters.search) {
     const search = searchPattern(filters.search);
     query.$or = [{ name: search }, { taxCode: search }];
   }
   if (filters.industry) query.industry = filters.industry;
+  // Organizations that never sent a license have no verification record.
+  if (filters.verification)
+    query['verification.status'] = filters.verification === 'unverified' ? { $in: ['unverified', null] } : filters.verification;
   const [items, total] = await Promise.all([
     OrganizationModel.find(query)
       .sort({ createdAt: -1, _id: -1 })
@@ -74,15 +113,29 @@ export async function updateOrganization(
   organizationId: string,
   userOrganizationId: string,
   input: UpdateOrganizationInput,
+  // The Owner making the change.
+  userId: string,
 ) {
   ensureOrganizationAccess(organizationId, userOrganizationId);
 
+  const current = await OrganizationModel.findById(organizationId);
+  if (!current) throw AppError.notFound('Không tìm thấy tổ chức.');
+  // The license proves the name and tax code, so changing either asks for a new check.
+  const taxCodeChanged = input.taxCode !== undefined && taxCodeDigits(input.taxCode) !== taxCodeDigits(current.taxCode);
+  const identityChanged = taxCodeChanged || (input.name !== undefined && input.name !== current.name);
+  if (taxCodeChanged) await assertTaxCodeFree(input.taxCode!, userId, organizationId);
   const organization = await OrganizationModel.findByIdAndUpdate(
     organizationId,
-    { $set: input },
+    {
+      $set: { ...input, ...(taxCodeChanged ? { taxCodeKey: taxCodeDigits(input.taxCode) } : {}) },
+      ...(identityChanged ? { $unset: { verification: 1 } } : {}),
+    },
     { new: true, runValidators: true },
-  );
+  ).catch((error: unknown) => {
+    throw isTaxCodeConflict(error) ? taxCodeTaken() : error;
+  });
   if (!organization) throw AppError.notFound('Không tìm thấy tổ chức.');
+  if (identityChanged) await discardVerificationDocument(current);
   return organization;
 }
 
@@ -93,7 +146,7 @@ export async function deleteOrganization(
 ) {
   ensureOrganizationAccess(organizationId, userOrganizationId);
 
-  await mongoose.connection.transaction(async (session) => {
+  const deleted = await mongoose.connection.transaction(async (session) => {
     // Lock the organization before counting members; invitation acceptance writes it too.
     const organization = await OrganizationModel.findOneAndUpdate(
       { _id: organizationId },
@@ -121,5 +174,7 @@ export async function deleteOrganization(
       { session },
     );
     await OrganizationModel.deleteOne({ _id: organizationId }, { session });
+    return organization;
   });
+  await discardVerificationDocument(deleted);
 }

@@ -84,7 +84,7 @@ async function workspace(personal = false, name = 'Công ty Thanh Toán') {
     const owner = await user(null, 'user');
     return { org: { _id: owner._id, id: owner.id }, owner };
   }
-  const org = await OrganizationModel.create({ name });
+  const org = await OrganizationModel.create({ name, verification: { status: 'verified' } });
   return { org, owner: await user(org, 'owner') };
 }
 

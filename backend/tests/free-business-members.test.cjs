@@ -15,16 +15,26 @@ const { MongoMemoryReplSet } = require('mongodb-memory-server');
 const { UserModel } = require('../dist/models/user.model');
 const { OrganizationInvitationModel } = require('../dist/models/organizationInvitation.model');
 const { seedDefaultRoles } = require('../dist/services/identity/role.service');
-const { createOrganization } = require('../dist/services/organization/organization.service');
+const organizations = require('../dist/services/organization/organization.service');
 const { createInvitation, revokeInvitation, acceptInvitation } = require('../dist/services/organization/invitation.service');
 const { sendInvitationEmail } = require('../dist/services/organization/invitationEmail.service');
-const { seedPlans, getSubscription, activatePaidSubscription } = require('../dist/services/billing/subscription.service');
+const { seedPlans, startTrialOnApproval, getSubscription, activatePaidSubscription } = require('../dist/services/billing/subscription.service');
 const { initializeSubscriptionModels, SubscriptionPeriodModel } = require('../dist/models/subscription.model');
 const { deleteOrganization } = require('../dist/services/organization/organization.service');
 const { reserveUsage, finishUsage } = require('../dist/services/billing/usage.service');
 const { quoteTopUp, seedTopUpPacks } = require('../dist/services/billing/topUp.service');
 const { ContractModel } = require('../dist/models/contract.model');
 const { MembershipModel } = require('../dist/models/membership.model');
+
+const { OrganizationModel } = require('../dist/models/organization.model');
+
+/** An organization whose business license was approved today, which starts its trial. */
+async function createOrganization(ownerId, input) {
+  const organization = await organizations.createOrganization(ownerId, input);
+  await OrganizationModel.updateOne({ _id: organization._id }, { $set: { verification: { status: 'verified' } } });
+  await mongoose.connection.transaction((session) => startTrialOnApproval(organization.id, session));
+  return organization;
+}
 
 let replicaSet;
 let serial = 0;
@@ -57,7 +67,7 @@ test('a new free organization accepts two members; pending invitations do not ho
   const owner = await makeUser();
   const organization = await createOrganization(owner.id, { name: 'Free team' });
   expect(await getSubscription(owner.id, organization.id)).toMatchObject({
-    // A new organization starts on its one-time trial; seats match the free organization.
+    // An approved organization starts on its one-time trial; seats match the free organization.
     status: 'active',
     plan: { code: 'business_trial' },
     members: { count: 1, pending: 0, limit: 3, available: 2 },
@@ -133,7 +143,7 @@ const chat = async (owner, organization) => {
   return { orgId: organization.id, userId: owner.id, contractId: contract.id, kind: 'chat', idempotencyKey: `trial-${++serial}`, payload: { message: 'hello' } };
 };
 
-test('a new organization gets a 7-day trial with 5 reviews, 30 chats and 5 drafts that AI usage spends', async () => {
+test('an approved organization gets a 7-day trial with 5 reviews, 30 chats and 5 drafts that AI usage spends', async () => {
   const owner = await makeUser();
   const organization = await createOrganization(owner.id, { name: 'Trial team' });
   const subscription = await getSubscription(owner.id, organization.id);

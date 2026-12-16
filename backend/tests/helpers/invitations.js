@@ -44,7 +44,7 @@ const account = (role = 'user', orgId, extra = {}) =>
 
 /** A new organization on the free plan (3 seats, one used by its Owner). */
 async function ownerWithCompany(name = 'Công ty Minh Tâm') {
-  const company = await OrganizationModel.create({ name });
+  const company = await OrganizationModel.create({ name, verification: { status: 'verified' } });
   return { company, owner: await account('owner', company._id, { name: 'Trần Minh Tâm' }) };
 }
 

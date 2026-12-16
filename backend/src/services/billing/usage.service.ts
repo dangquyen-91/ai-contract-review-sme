@@ -4,7 +4,7 @@ import { AppError } from '../../errors/AppError';
 import { UsageRunModel, SubscriptionPeriodModel } from '../../models/subscription.model';
 import { assertUsageAvailable, type UsageKind } from './usagePolicy';
 import { assertUsageAccess, assertNoActiveReview, calculateUsageCost } from './usageAccess.service';
-import { lockSubscriptionOrganization, resolveSubscription } from './subscription.service';
+import { isOrganizationVerified, lockSubscriptionOrganization, organizationNotVerified, resolveSubscription } from './subscription.service';
 import { ContractModel } from '../../models/contract.model';
 import { findContractBilling, reviewChatLeft, settleContractCharge } from './contractCharge';
 
@@ -147,6 +147,7 @@ export async function reserveUsage(input: UsageInput, now = new Date(), leaseMs 
       return { run, replayed: false };
     }
     if (!period) {
+      if (!(await isOrganizationVerified(input.orgId, session))) throw organizationNotVerified();
       const message =
         input.kind === 'drafting'
           ? 'Cần gói doanh nghiệp đang hoạt động để soạn hợp đồng bằng AI.'

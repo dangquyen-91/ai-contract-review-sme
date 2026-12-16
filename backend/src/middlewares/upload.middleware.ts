@@ -58,6 +58,23 @@ export const contractFileUpload = checkedUpload(
   }),
 );
 
+const LICENSE_MIME_TYPES = new Set(['application/pdf', 'image/png', 'image/jpeg']);
+
+/** A scan or photo of an organization's business license. */
+export const businessLicenseUpload = checkedUpload(
+  multer({
+    storage: multer.memoryStorage(),
+    limits: { ...uploadLimits, fileSize: 10 * 1024 * 1024 },
+    fileFilter: (_req, file, cb) => {
+      if (!LICENSE_MIME_TYPES.has(file.mimetype)) {
+        return cb(AppError.badRequest('Giấy phép kinh doanh phải là tệp PDF, PNG hoặc JPG.'));
+      }
+      file.originalname = normalizeUploadFileName(file.originalname);
+      cb(null, true);
+    },
+  }),
+);
+
 const LEGAL_DOC_MIME_TYPES = new Set([
   'application/pdf',
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document', // .docx

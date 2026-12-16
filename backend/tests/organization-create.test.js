@@ -18,10 +18,9 @@ const { seedDefaultRoles } = require('../dist/services/identity/role.service');
 const { createAccount } = require('./helpers/accounts');
 
 let repl, app, sequence = 0;
-const DAY = 24 * 60 * 60 * 1000;
 const valid = {
   name: '  Công ty Minh Tâm  ',
-  taxCode: '0312345678',
+  taxCode: '0312345673',
   industry: 'org-create-industry',
   addressDetails: { provinceCode: '01', wardCode: '00004', addressLine: '  12 Hoàng Hoa Thám  ' },
 };
@@ -47,32 +46,33 @@ afterAll(async () => {
   if (repl) await repl.stop();
 });
 
+// One organization per tax code: each case starts with the sample code free.
+afterEach(() => OrganizationModel.deleteMany({}));
+
 async function expectNothingCreated(user, before) {
   expect(await OrganizationModel.countDocuments()).toBe(before);
   expect(await MembershipModel.exists({ userId: user._id })).toBeNull();
 }
 
-test('UTCID01: a personal user creates an organization, becomes Owner and receives the 7-day trial', async () => {
+test('UTCID01: a personal user creates an organization, becomes Owner and waits for verification before the trial', async () => {
   const user = await account();
   const response = await create(user, valid);
   expect(response.status).toBe(201);
   const organization = await OrganizationModel.findById(response.body.data.id ?? response.body.data._id);
   expect(organization.toObject()).toMatchObject({
     name: 'Công ty Minh Tâm',
-    taxCode: '0312345678',
+    taxCode: '0312345673',
     address: '12 Hoàng Hoa Thám, Phường Ba Đình, Thành phố Hà Nội',
   });
   expect(await MembershipModel.findOne({ userId: user._id }).lean()).toMatchObject({ orgId: organization._id, role: 'owner' });
   expect((await UserModel.findById(user.id)).hasCompletedOnboarding).toBe(true);
-  const trial = await SubscriptionPeriodModel.findOne({ key: `trial:${user.id}` }).lean();
-  expect(String(trial.orgId)).toBe(organization.id);
-  expect(trial.plan).toMatchObject({ code: 'business_trial', analysisLimit: 5, chatLimit: 30, draftingLimit: 5 });
-  expect(trial.endsAt - trial.startsAt).toBe(7 * DAY);
+  expect(response.body.data.verification.status).toBe('unverified');
+  expect(await SubscriptionPeriodModel.exists({ orgId: organization._id })).toBeNull();
 });
 
 test('UTCID02: a tax code with a 3-digit branch code is accepted', async () => {
   const user = await account();
-  const response = await create(user, { ...valid, taxCode: '0312345678-001' });
+  const response = await create(user, { ...valid, taxCode: '0312345673-001' });
   expect(response.status).toBe(201);
 });
 
@@ -143,7 +143,7 @@ test('UTCID09: a system account (Manager) cannot create an organization', async 
   expect(errorOf(response)).toBe('Bạn không có quyền thực hiện thao tác này.');
 });
 
-test('UTCID10: the free trial is granted only once per owner', async () => {
+test('UTCID10: an owner whose organization was deleted can create another', async () => {
   const user = await account();
   const first = await create(user, valid);
   expect(first.status).toBe(201);
@@ -160,7 +160,6 @@ test('UTCID10: the free trial is granted only once per owner', async () => {
     .send(valid);
   expect(second.status).toBe(201);
   const newOrgId = second.body.data.id ?? second.body.data._id;
-  expect(await SubscriptionPeriodModel.countDocuments({ key: `trial:${user.id}` })).toBe(1);
   expect(await SubscriptionPeriodModel.exists({ orgId: newOrgId })).toBeNull();
 });
 
@@ -204,4 +203,38 @@ test('UTCID16: an account that chose personal at sign-up cannot create an organi
   expect(response.status).toBe(403);
   expect(errorOf(response)).toBe('Tài khoản cá nhân không thể tạo tổ chức. Vui lòng đăng ký tài khoản tổ chức.');
   expect(await OrganizationModel.countDocuments()).toBe(before);
+});
+
+const TAKEN = 'Mã số thuế này đã được đăng ký cho một tổ chức khác. Nếu đây là doanh nghiệp của bạn, hãy nhờ Chủ tổ chức mời bạn tham gia hoặc liên hệ LawScan.';
+
+test('a tax code another organization uses is refused, whatever its separators; a branch code is separate', async () => {
+  expect((await create(await account(), { ...valid, taxCode: '0312345673-001' })).status).toBe(201);
+  const user = await account();
+  const response = await create(user, { ...valid, name: 'Công ty Trùng', taxCode: '0312345673001' });
+  expect(response.status).toBe(409);
+  expect(response.body.error).toMatchObject({ code: 'TAX_CODE_TAKEN', message: TAKEN });
+  await expectNothingCreated(user, 1);
+  expect((await UserModel.findById(user.id)).hasCompletedOnboarding).toBe(false);
+  expect((await create(user, valid)).status).toBe(201);
+});
+
+test('an organization saved before the rule still holds its tax code', async () => {
+  await OrganizationModel.create({ name: 'Công ty cũ', taxCode: '0312345673-001' });
+  expect((await create(await account(), { ...valid, taxCode: '0312345673001' })).status).toBe(409);
+});
+
+test('two simultaneous requests with one tax code create one organization', async () => {
+  await OrganizationModel.init();
+  const users = [await account(), await account()];
+  const statuses = (await Promise.all(users.map((user) => create(user, valid)))).map((response) => response.status).sort();
+  expect(statuses).toEqual([201, 409]);
+  expect(await OrganizationModel.countDocuments()).toBe(1);
+});
+
+test('a made-up tax code with a wrong check digit is refused; real ones pass', async () => {
+  const response = await create(await account(), { ...valid, taxCode: '0312345678' });
+  expect(response.status).toBe(400);
+  expect(errorOf(response)).toBe('Mã số thuế không hợp lệ. Vui lòng kiểm tra lại từng chữ số.');
+  const { hasValidTaxCheckDigit } = require('../dist/utils/taxCode');
+  for (const code of ['0101248141', '0300588569']) expect(hasValidTaxCheckDigit(code)).toBe(true);
 });
