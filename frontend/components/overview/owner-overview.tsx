@@ -4,6 +4,7 @@ import { Icon } from "@/components/ui/icon";
 import { StatCard, StatGrid, type StatTone } from "@/components/ui/stat-card";
 import { RecentContractList } from "@/components/contract/recent-contract-list";
 import type { DashboardData } from "@/types/dashboard";
+import { VerificationNotice } from "@/components/organizations/verification-notice";
 import { RoleInsights } from "./role-insights";
 import { AccountAllowance } from "./account-allowance";
 
@@ -80,6 +81,7 @@ export function OwnerOverview({
           Tải hợp đồng mới <Icon name="arrow" />
         </Button>
       </header>
+      <VerificationNotice verification={data.organization.verification} />
       <StatGrid label="Chỉ số hợp đồng hiện tại">
         {currentMetrics.map((metric) => (
           <StatCard

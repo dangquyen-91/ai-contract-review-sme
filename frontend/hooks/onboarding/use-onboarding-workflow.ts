@@ -7,6 +7,8 @@ import {
   useCompleteOnboardingMutation,
   useRefreshTokenMutation,
 } from "@/hooks/auth/use-auth";
+import { toast } from "sonner";
+import { organizationsApi } from "@/lib/api/organizations";
 import { useCreateOrganizationMutation } from "@/hooks/organizations/use-organizations";
 import { authMutationKeys } from "@/lib/query-keys/auth";
 import { isApiClientError } from "@/lib/api/client";
@@ -26,6 +28,8 @@ export function useOnboardingWorkflow() {
   const complete = useCompleteOnboardingMutation();
   const refresh = useRefreshTokenMutation();
   const completedAction = useRef<SetupAction | null>(null);
+  // The license waits for the Owner session, which only exists after the refresh.
+  const pendingLicense = useRef<{ organizationId: string; file: File } | null>(null);
   const lock = useRef(false);
   const [setupCompleted, setSetupCompleted] = useState(false);
   const [navigating, setNavigating] = useState(false);
@@ -36,17 +40,32 @@ export function useOnboardingWorkflow() {
     mutationFn: async ({
       action,
       organization,
+      license,
     }: {
       action: SetupAction;
       organization?: CreateOrganizationInput;
+      license?: File;
     }) => {
       if (!completedAction.current) {
-        if (action === "organization") await create.mutateAsync(organization!);
-        else await complete.mutateAsync();
+        if (action === "organization") {
+          const created = await create.mutateAsync(organization!);
+          if (license) pendingLicense.current = { organizationId: created.id, file: license };
+        } else await complete.mutateAsync();
         completedAction.current = action;
         setSetupCompleted(true);
       }
       await refresh.mutateAsync();
+      if (pendingLicense.current) {
+        const { organizationId, file } = pendingLicense.current;
+        pendingLicense.current = null;
+        // The organization already exists: a failed upload must not stop the Owner from entering it.
+        try {
+          await organizationsApi.submitVerification(organizationId, file);
+          toast.success("Đã gửi giấy phép kinh doanh. Vui lòng chờ duyệt.");
+        } catch {
+          toast.error("Đã tạo tổ chức nhưng chưa gửi được giấy phép. Hãy gửi lại ở trang Quản trị.");
+        }
+      }
       setNavigating(true);
       await clearSessionCache(queryClient);
       router.replace(
@@ -72,6 +91,7 @@ export function useOnboardingWorkflow() {
   async function run(
     action: SetupAction,
     input?: OrganizationCreateFormValues,
+    license?: File,
   ) {
     if (busy || lock.current) return;
     let organization: CreateOrganizationInput | undefined;
@@ -103,7 +123,7 @@ export function useOnboardingWorkflow() {
     setValidationError("");
     lock.current = true;
     try {
-      await mutation.mutateAsync({ action, organization });
+      await mutation.mutateAsync({ action, organization, license });
     } catch {
       setNavigating(false);
       lock.current = false;
@@ -120,7 +140,7 @@ export function useOnboardingWorkflow() {
     setupCompleted,
     clearError,
     continueWithoutOrganization: () => run("personal"),
-    createOrganization: (input: OrganizationCreateFormValues) =>
-      run("organization", input),
+    createOrganization: (input: OrganizationCreateFormValues, license?: File) =>
+      run("organization", input, license),
   };
 }

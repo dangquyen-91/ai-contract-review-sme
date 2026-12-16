@@ -1,5 +1,5 @@
 import { apiClient, apiRequest } from "@/lib/api/client";
-import type { CreateOrganizationInput, Organization, OrganizationListFilters, OrganizationListResult, VietnamAddressDirectory } from "@/types/organization";
+import type { CreateOrganizationInput, Organization, OrganizationListFilters, OrganizationListResult, ReviewVerificationInput, VietnamAddressDirectory } from "@/types/organization";
 
 export const organizationsApi = {
   addressOptions: () => apiRequest<VietnamAddressDirectory>({ url: '/organizations/address-options' }),
@@ -15,6 +15,17 @@ export const organizationsApi = {
   },
   updateIndustry(id: string, industry: string) {
     return apiRequest<Organization>({ url: `/organizations/${id}`, method: "PATCH", data: { industry } });
+  },
+  submitVerification(id: string, file: File) {
+    const data = new FormData();
+    data.append("file", file);
+    return apiRequest<Organization>({ url: `/organizations/${id}/verification`, method: "POST", data, timeout: 60_000 });
+  },
+  reviewVerification(id: string, input: ReviewVerificationInput) {
+    return apiRequest<Organization>({ url: `/organizations/${id}/verification`, method: "PATCH", data: input });
+  },
+  releaseTaxCode(id: string, input: { taxCode: string; reason: string }) {
+    return apiRequest<Organization>({ url: `/organizations/${id}/tax-code/release`, method: "POST", data: input });
   },
   remove(id: string) {
     return apiRequest<void>({ url: `/organizations/${id}`, method: "DELETE" });

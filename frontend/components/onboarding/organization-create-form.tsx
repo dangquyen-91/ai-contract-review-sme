@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { FormProvider, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowLeft, ArrowRight, Building2 } from "lucide-react";
@@ -7,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useIndustryOptionsQuery } from "@/hooks/organizations/use-industry-options";
 import { IndustryInput } from "@/components/organizations/industry-input";
+import { licenseFileError, licenseTypes } from "@/lib/organizations/verification";
 import { industryValue } from "@/lib/organizations/industry";
 import {
   organizationCreateFormSchema,
@@ -28,7 +30,7 @@ export function OrganizationCreateForm({
   isSubmitting: boolean;
   setupCompleted: boolean;
   onChange: () => void;
-  onSubmit: (values: OrganizationCreateFormValues) => void;
+  onSubmit: (values: OrganizationCreateFormValues, license?: File) => void;
   /** Omitted inside a dialog, which closes instead of going back. */
   onBack?: () => void;
   /** A dialog shows its own title. */
@@ -47,6 +49,8 @@ export function OrganizationCreateForm({
       addressLine: "",
     },
   });
+  const [license, setLicense] = useState<File>();
+  const [licenseError, setLicenseError] = useState<string | null>(null);
   const errors = form.formState.errors;
   const disabled = isSubmitting || setupCompleted;
 
@@ -86,7 +90,7 @@ export function OrganizationCreateForm({
         <form
           className={`${showHeader ? "mt-7" : ""} grid gap-5`}
           onSubmit={form.handleSubmit((values) =>
-            onSubmit({ ...values, industry: industryValue(values.industry, industries) }),
+            onSubmit({ ...values, industry: industryValue(values.industry, industries) }, license),
           )}
           onChange={onChange}
           noValidate
@@ -136,14 +140,17 @@ export function OrganizationCreateForm({
               <Input
                 id="organization-tax-code"
                 required
-                placeholder="Ví dụ: 0312345678"
+                placeholder="Ví dụ: 0312345673"
                 maxLength={50}
                 aria-invalid={Boolean(errors.taxCode)}
                 aria-describedby={
-                  errors.taxCode ? "organization-tax-code-error" : undefined
+                  errors.taxCode ? "organization-tax-code-error" : "organization-tax-code-hint"
                 }
                 {...form.register("taxCode")}
               />
+              <p id="organization-tax-code-hint" className="text-xs leading-5 text-slate-500">
+                Tên và mã số thuế phải khớp với giấy phép kinh doanh.
+              </p>
               {errors.taxCode && (
                 <p
                   id="organization-tax-code-error"
@@ -176,6 +183,31 @@ export function OrganizationCreateForm({
               )}
             </div>
             <OrganizationAddressFields disabled={disabled} />
+            <div className="grid gap-2 border-t border-slate-100 pt-4 sm:col-span-2">
+              <label htmlFor="organization-license" className="text-sm font-medium text-slate-700">
+                Giấy phép kinh doanh <span className="font-normal text-slate-500">(không bắt buộc)</span>
+              </label>
+              <input
+                id="organization-license"
+                type="file"
+                accept={licenseTypes.join(",")}
+                aria-invalid={Boolean(licenseError)}
+                aria-describedby="organization-license-hint"
+                className="w-full min-w-0 rounded-[10px] border border-input bg-card p-2.5 text-sm text-slate-700 file:mr-3 file:rounded-md file:border-0 file:bg-blue-50 file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-blue-700 focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50"
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  const problem = file ? licenseFileError(file) : null;
+                  setLicenseError(problem);
+                  setLicense(problem ? undefined : file);
+                  // Never leave a refused file looking selected.
+                  if (problem) event.target.value = "";
+                }}
+              />
+              <p id="organization-license-hint" className="text-xs leading-5 text-slate-500">
+                PDF, PNG hoặc JPG, tối đa 10 MB. Cần được duyệt để dùng AI; 7 ngày dùng thử bắt đầu từ ngày duyệt. Bạn có thể gửi sau trong phần quản trị.
+              </p>
+              {licenseError && <p role="alert" className="text-xs text-destructive">{licenseError}</p>}
+            </div>
           </fieldset>
           {error && (
             <p

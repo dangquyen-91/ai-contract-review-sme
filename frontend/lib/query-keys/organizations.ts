@@ -2,7 +2,7 @@ export const organizationKeys = {
   addressOptions: ["organization-address-options"] as const,
   all: ["organizations"] as const,
   lists: ["organizations", "list"] as const,
-  list: (page: number, limit: number, filters: { search?: string; industry?: string } = {}) => ["organizations", "list", { page, limit, search: filters.search ?? "", industry: filters.industry ?? "" }] as const,
+  list: (page: number, limit: number, filters: { search?: string; industry?: string; verification?: string } = {}) => ["organizations", "list", { page, limit, search: filters.search ?? "", industry: filters.industry ?? "", verification: filters.verification ?? "" }] as const,
 };
 
 export const organizationMutationKeys = {

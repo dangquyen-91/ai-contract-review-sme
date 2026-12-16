@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { hasValidTaxCheckDigit } from "@/lib/organizations/tax-code";
 
 export const organizationCreateFormSchema = z.object({
   name: z
@@ -12,7 +13,8 @@ export const organizationCreateFormSchema = z.object({
     .regex(
       /^\d{10}(?:-?\d{3})?$/,
       "Mã số thuế gồm 10 chữ số hoặc 10 chữ số và mã chi nhánh 3 chữ số.",
-    ),
+    )
+    .refine(hasValidTaxCheckDigit, "Mã số thuế không hợp lệ. Vui lòng kiểm tra lại từng chữ số."),
   industry: z
     .string()
     .trim()

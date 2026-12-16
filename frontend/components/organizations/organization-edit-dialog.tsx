@@ -114,7 +114,7 @@ export function OrganizationEditDialog({
                 <Input
                   required
                   maxLength={14}
-                  placeholder="0312345678 hoặc 0312345678-001"
+                  placeholder="0312345673 hoặc 0312345673-001"
                   aria-invalid={!!form.formState.errors.taxCode}
                   {...form.register("taxCode")}
                 />

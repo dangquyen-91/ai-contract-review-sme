@@ -8,7 +8,11 @@ import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/compone
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
 import { useOrganizationsList } from "@/hooks/organizations/use-organizations";
 import { usePaginationPage } from "@/hooks/shared/use-pagination-page";
-import type { Organization } from "@/types/organization";
+import type { Organization, OrganizationVerificationStatus } from "@/types/organization";
+import { verificationStatuses } from "@/lib/organizations/verification";
+import { VerificationBadge } from "./verification-badge";
+import { ReleaseTaxCode } from "./release-tax-code";
+import { OrganizationVerificationReview } from "./organization-verification-review";
 import { useIndustryOptions } from "@/hooks/organizations/use-industry-options";
 import { NativeSelect } from "@/components/ui/native-select";
 import { ListPagination } from "@/components/management/list-pagination";
@@ -79,12 +83,14 @@ export function OrganizationsManagement() {
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
   const [industry, setIndustry] = useState("");
-  const list = useOrganizationsList(page, 20, { search, industry });
+  const [verification, setVerification] = useState<OrganizationVerificationStatus | "">("");
+  const list = useOrganizationsList(page, 20, { search, industry, ...(verification ? { verification } : {}) });
+  const pending = useOrganizationsList(1, 1, { verification: "pending" });
   const allOrganizations = useOrganizationsList(1);
   const industries = useIndustryOptions();
   const [selected, setSelected] = useState<Organization | null>(null);
-  const hasFilters = Boolean(search || industry);
-  const clearFilters = () => { setSearchInput(""); setSearch(""); setIndustry(""); void setPage(1); };
+  const hasFilters = Boolean(search || industry || verification);
+  const clearFilters = () => { setSearchInput(""); setSearch(""); setIndustry(""); setVerification(""); void setPage(1); };
   const industryLabel = (code: string) => industries.find((option) => option.code === code)?.name ?? code;
 
   useEffect(() => {
@@ -98,7 +104,7 @@ export function OrganizationsManagement() {
           <span className={styles.headingIcon}><Building2 size={20} aria-hidden="true" /></span>
           <div>
             <h2>Danh sách tổ chức <span className={styles.count}>{allOrganizations.data ? allOrganizations.data.total.toLocaleString("vi-VN") : "—"}</span></h2>
-            <p>Quản lý thông tin tổ chức trên hệ thống.</p>
+            <p>Quản lý thông tin và duyệt giấy phép kinh doanh của tổ chức.</p>
           </div>
         </div>
       </header>
@@ -114,10 +120,14 @@ export function OrganizationsManagement() {
               <option value="">Tất cả ngành nghề</option>
               {industries.map((option) => <option key={option.code} value={option.code}>{option.name}</option>)}
             </NativeSelect>
-            <Button type="button" size="icon-sm" variant="ghost" aria-label="Tải lại danh sách" title="Tải lại danh sách" className={styles.refresh} disabled={list.isFetching || allOrganizations.isFetching} onClick={() => { void list.refetch(); void allOrganizations.refetch(); }}><RefreshCw className={list.isFetching || allOrganizations.isFetching ? "animate-spin motion-reduce:animate-none" : ""} aria-hidden="true" /></Button>
+            <NativeSelect aria-label="Lọc trạng thái xác thực" value={verification} onChange={(event) => { setVerification(event.target.value as OrganizationVerificationStatus | ""); void setPage(1); }}>
+              <option value="">Tất cả xác thực</option>
+              {Object.entries(verificationStatuses).map(([status, { label }]) => <option key={status} value={status}>{label}{status === "pending" && pending.data ? ` (${pending.data.total})` : ""}</option>)}
+            </NativeSelect>
+            <Button type="button" size="icon-sm" variant="ghost" aria-label="Tải lại danh sách" title="Tải lại danh sách" className={styles.refresh} disabled={list.isFetching || allOrganizations.isFetching} onClick={() => { void list.refetch(); void allOrganizations.refetch(); void pending.refetch(); }}><RefreshCw className={list.isFetching || allOrganizations.isFetching ? "animate-spin motion-reduce:animate-none" : ""} aria-hidden="true" /></Button>
           </div>
         </form>
-        {hasFilters && <div className={styles.filterSummary}><span>Đang lọc{search ? `: “${search}”` : ""}{industry ? ` · ${industryLabel(industry)}` : ""}</span><Button size="xs" variant="ghost" onClick={clearFilters}><X aria-hidden="true" />Xóa bộ lọc</Button></div>}
+        {hasFilters && <div className={styles.filterSummary}><span>Đang lọc{search ? `: “${search}”` : ""}{industry ? ` · ${industryLabel(industry)}` : ""}{verification ? ` · ${verificationStatuses[verification].label}` : ""}</span><Button size="xs" variant="ghost" onClick={clearFilters}><X aria-hidden="true" />Xóa bộ lọc</Button></div>}
         {list.isPending ? (
           <p role="status" className="px-6 py-12 text-center text-sm text-slate-500">Đang tải danh sách tổ chức…</p>
         ) : list.isError ? (
@@ -128,10 +138,10 @@ export function OrganizationsManagement() {
           </div>
         ) : (
           <div aria-busy={list.isFetching}>
-            <Table className="min-w-[860px]">
-              <caption className="sr-only">Tên, mã số thuế, địa chỉ, ngành nghề và ngày tạo tổ chức</caption>
+            <Table className="min-w-[960px]">
+              <caption className="sr-only">Tên, mã số thuế, địa chỉ, ngành nghề, trạng thái xác thực và ngày tạo tổ chức</caption>
               <TableHeader>
-                <TableRow>{["Tổ chức", "Mã số thuế", "Địa chỉ", "Ngành nghề", "Ngày tạo", "Thao tác"].map((label) => <TableHead scope="col" key={label}>{label}</TableHead>)}</TableRow>
+                <TableRow>{["Tổ chức", "Mã số thuế", "Địa chỉ", "Ngành nghề", "Xác thực", "Ngày tạo", "Thao tác"].map((label) => <TableHead scope="col" key={label}>{label}</TableHead>)}</TableRow>
               </TableHeader>
               <TableBody>
                 {list.data.items.map((organization) => (
@@ -147,9 +157,10 @@ export function OrganizationsManagement() {
                       {organization.address ? <span className="line-clamp-2 text-slate-600" title={organization.address}>{organization.address}</span> : <span className="text-slate-400">—</span>}
                     </TableCell>
                     <TableCell className="max-w-[200px]"><IndustryBadge label={organization.industry ? industryLabel(organization.industry) : null} /></TableCell>
+                    <TableCell><VerificationBadge status={organization.verification.status} /></TableCell>
                     <TableCell className="whitespace-nowrap text-slate-600">{formatDate(organization.createdAt)}</TableCell>
                     <TableCell>
-                      <Button variant="ghost" size="sm" className="text-[#2864dc] hover:bg-[#f0f5ff]" aria-label={`Xem chi tiết ${organization.name}`} onClick={() => setSelected(organization)}>Xem chi tiết</Button>
+                      <Button variant="ghost" size="sm" className="text-[#2864dc] hover:bg-[#f0f5ff]" aria-label={`Xem chi tiết ${organization.name}`} onClick={() => setSelected(organization)}>{organization.verification.status === "pending" ? "Xem và duyệt" : "Xem chi tiết"}</Button>
                     </TableCell>
                   </TableRow>
                 ))}
@@ -170,7 +181,7 @@ export function OrganizationsManagement() {
         )}
       </div>
       <Dialog open={selected !== null} onOpenChange={(open) => { if (!open) setSelected(null); }}>
-        <DialogContent className="sm:max-w-xl">
+        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
           <div className="flex items-center gap-3.5 pr-8">
             {selected && <OrganizationAvatar name={selected.name} large />}
             <div className="min-w-0">
@@ -196,6 +207,8 @@ export function OrganizationsManagement() {
               <Detail icon={Building2} label="Mã tổ chức" wide><CopyId id={selected.id} /></Detail>
             </dl>
           )}
+          {selected && <OrganizationVerificationReview key={selected.id} organization={selected} onReviewed={setSelected} />}
+          {selected && <ReleaseTaxCode key={`tax-${selected.id}`} organization={selected} onReleased={setSelected} />}
         </DialogContent>
       </Dialog>
     </section>

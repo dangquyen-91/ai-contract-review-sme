@@ -42,7 +42,7 @@ const backend = http.createServer(async (req, res) => {
   if (createOrganization && url.pathname === '/api/v1/organizations/address-options') return send(addressDirectory);
   if (createOrganization && url.pathname === '/api/v1/contract-profiles') return send([{ code: 'labor', name: 'Labor', industries: [{ code: 'organization-create-fixture', name: 'Dịch vụ chuyên môn' }] }]);
   if (createOrganization && url.pathname === '/api/v1/organizations' && req.method === 'POST') {
-    assert.deepEqual(body, { name: 'Công ty Minh Tâm', taxCode: '0312345678', addressDetails: { provinceCode: '01', wardCode: '00004', addressLine: '12 Hoàng Hoa Thám' }, industry: 'organization-create-fixture' });
+    assert.deepEqual(body, { name: 'Công ty Minh Tâm', taxCode: '0312345673', addressDetails: { provinceCode: '01', wardCode: '00004', addressLine: '12 Hoàng Hoa Thám' }, industry: 'organization-create-fixture' });
     assert.equal(createdOrganization, null, 'Session retry must not create another business');
     createdOrganization = { ...body, address: '12 Hoàng Hoa Thám, Phường Ba Đình, Thành phố Hà Nội', id: 'c'.repeat(24), _id: 'c'.repeat(24) };
     user.orgId = createdOrganization.id; user.role = 'owner';
@@ -191,7 +191,7 @@ try {
     await waitFor('!!document.querySelector("#organization-name-error")');
     assert.equal(actions.includes('create-organization'), false);
     await fill('#organization-name', '  Công ty Minh Tâm  ');
-    await fill('#organization-tax-code', '  0312345678  ');
+    await fill('#organization-tax-code', '  0312345673  ');
     const selectAddress = async (selector, value) => evaluate(`(() => {const element = document.querySelector(${JSON.stringify(selector)});Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value").set.call(element, ${JSON.stringify(value)});element.dispatchEvent(new Event("change", { bubbles: true }));})()`);
     await selectAddress('#organization-province', '01');
     await waitFor('[...document.querySelector("#organization-ward").options].some(option => option.value === "00004")');

@@ -45,6 +45,7 @@ const serverCodeMessages: Record<string, string> = {
   CLASSIFICATION_NOT_RETRYABLE: "AI đang nhận diện hợp đồng. Vui lòng chờ trong giây lát.",
   DUPLICATE_CONTRACT: "Tệp này giống hệt một hợp đồng đã tải lên trước đó.",
   DUPLICATE_VERSION: "Tệp này giống hệt một phiên bản đã có của hợp đồng. Hãy chọn tệp đã chỉnh sửa.",
+  ORGANIZATION_NOT_VERIFIED: "Tổ chức cần được duyệt giấy phép kinh doanh trước khi dùng AI.",
   CONTRACT_UNSUPPORTED: "Hợp đồng không thuộc loại được hỗ trợ nên không thể thêm phiên bản.",
 };
 
