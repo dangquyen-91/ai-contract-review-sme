@@ -117,7 +117,7 @@ function ManagerRankings({
   const people = (rows: InsightSlice[], caption: (row: InsightSlice) => string) =>
     rows.map((row) => ({
       key: row.key,
-      label: row.label ?? "Tài khoản đã xóa",
+      label: row.label ?? row.key,
       detail: row.detail,
       value: row.value,
       caption: caption(row),
@@ -142,7 +142,7 @@ function ManagerRankings({
       <ReviewHours slices={breakdowns.reviewHours ?? []} />
       <RankedList
         title="Công ty thanh toán nhiều nhất"
-        description="Top 5 tổ chức theo tiền đã nhận trong kỳ; không gồm tài khoản cá nhân."
+        description="Top 5 công ty theo tiền đã nhận trong kỳ, gộp theo mã số thuế; không gồm tài khoản cá nhân."
         rows={people(
           breakdowns.topOrganizations ?? [],
           (row) => `${count(row.count ?? 0)} giao dịch`,
@@ -152,7 +152,7 @@ function ManagerRankings({
       />
       <RankedList
         title="Người dùng rà soát nhiều nhất"
-        description="Top 5 người yêu cầu rà soát, theo lượt hoàn tất trong kỳ."
+        description="Top 5 người yêu cầu rà soát, theo lượt hoàn tất trong kỳ; không gồm tài khoản đã xóa."
         rows={people(breakdowns.topReviewers ?? [], () => "")}
         format={(value) => `${count(value)} lượt`}
         color={GREEN}
@@ -160,7 +160,7 @@ function ManagerRankings({
       />
       <RankedList
         title="Người dùng thanh toán nhiều nhất"
-        description="Top 5 người tạo đơn, theo tiền đã nhận trong kỳ."
+        description="Top 5 người tạo đơn, theo tiền đã nhận trong kỳ; không gồm tài khoản đã xóa."
         rows={people(
           breakdowns.topPayers ?? [],
           (row) => `${count(row.count ?? 0)} giao dịch`,
