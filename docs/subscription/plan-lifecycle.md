@@ -6,7 +6,7 @@ Server quyết định loại thanh toán và số tiền qua `GET /organization
 
 | Thao tác | Quy tắc |
 |---|---|
-| **Mua** | Khi chưa có gói trả phí còn hạn. Kỳ dài một tháng kể từ lúc thanh toán được xác nhận. |
+| **Mua** | Khi chưa có gói trả phí còn hạn. Kỳ dài một tháng kể từ lúc thanh toán được xác nhận. Tổ chức phải được Manager duyệt giấy phép kinh doanh trước (`ORGANIZATION_NOT_VERIFIED`); gia hạn và nâng cấp gói đang dùng không cần. |
 | **Gia hạn** | Chỉ trong **7 ngày cuối kỳ** hoặc **3 ngày sau khi hết hạn** (ân hạn), và chỉ trả trước **một** kỳ (`RENEWAL_NOT_OPEN`, `ALREADY_RENEWED`). Kỳ mới nối đúng ngày hết hạn; nếu thanh toán sau ngày đó thì bắt đầu từ lúc xác nhận. |
 | **Nâng cấp** | Hiệu lực ngay, kỳ mới dài một tháng. Giá = giá gói mới − giá trị phần chưa dùng của gói hiện tại, tính theo thời gian còn lại và số tiền thực trả, cộng toàn bộ kỳ đã gia hạn trước (`credit`); tối thiểu 2.000đ. Các kỳ cũ bị thay thế; lượt mua thêm chưa dùng chuyển sang kỳ mới. Số tiền được chốt lúc báo giá (`Payment.quotedAt`) và kiểm tra lại khi quyết toán. |
 | **Hạ gói** | Chỉ chọn gói cho kỳ tới (`POST …/subscription/downgrade`), hủy được trước khi thanh toán. Khi gia hạn, kỳ tới được thanh toán theo gói đã chọn; không còn đơn "thanh toán kỳ hạ gói" riêng (`downgrade` được giữ như bí danh của `renew`). Hạ về Free thì không cần trả: hết kỳ là chuyển về Free. Lịch chưa thanh toán tự hết hiệu lực sau 3 ngày ân hạn. |
@@ -27,11 +27,14 @@ Danh mục gói không còn cố định trong code: ngoài 4 gói mặc định
 
 ## Dùng thử cho tổ chức
 
-- Tổ chức mới được tạo qua `createOrganization` nhận một kỳ **dùng thử 7 ngày** với **5 lượt rà soát, 30 lượt chat, 5 lượt soạn**, giới hạn 3 thành viên (gói `business_trial`, giá 0, không có trong danh mục `/plans`).
+- Khi Manager duyệt giấy phép kinh doanh **lần đầu**, tổ chức nhận một kỳ **dùng thử 7 ngày** với **5 lượt rà soát, 30 lượt chat, 5 lượt soạn**, giới hạn 3 thành viên (gói `business_trial`, giá 0, không có trong danh mục `/plans`).
 - Thời hạn và hạn mức dùng thử là chính sách cố định trong code (`BUSINESS_TRIAL_PLAN`, `BUSINESS_TRIAL_DAYS`), Manager không chỉnh trong danh mục gói.
-- Mỗi tài khoản owner chỉ nhận **một lần** (khóa kỳ `trial:<userId>`): xóa tổ chức rồi tạo lại không được dùng thử thêm. Tổ chức tạo trước khi có tính năng này không được cấp bù.
+- Mỗi tài khoản owner chỉ nhận **một lần** (khóa kỳ `trial:<userId>`): xóa tổ chức rồi tạo lại không được dùng thử thêm. Tổ chức đã từng mua gói không nhận dùng thử khi được duyệt. Kỳ dùng thử cấp lúc tạo tổ chức theo quy tắc cũ được tính lại 7 ngày từ ngày duyệt, giữ nguyên số lượt đã dùng.
 - Gói trả phí luôn được ưu tiên: mua gói trong lúc dùng thử thì gói mới có hiệu lực ngay. Không mua thêm lượt và không gia hạn được kỳ dùng thử.
 - `GET /organizations/:id/subscription` trả `trial: { endsAt, endingSoon }` khi đang dùng thử; trong 3 ngày cuối dashboard nhắc Owner chọn gói. Hết hạn thì trạng thái về `unsubscribed` và AI yêu cầu gói (`AI_PLAN_REQUIRED`).
+
+- Mỗi mã số thuế chỉ thuộc một tổ chức, kiểm tra khi tạo và khi đổi mã (`TAX_CODE_TAKEN`); chi nhánh có mã 13 số được tính là tổ chức riêng. Mã phải đúng chữ số kiểm tra. Manager thu hồi được mã bị đăng ký mạo danh (`POST /organizations/:id/tax-code/release`): tổ chức mất xác thực, chủ tổ chức không đăng ký lại mã đó được (`TAX_CODE_BLOCKED`).
+- Tổ chức chưa xác thực (hoặc bị thu hồi, hoặc đổi tên/mã số thuế) không dùng được AI (`ORGANIZATION_NOT_VERIFIED`, `verificationRequired: true`); thời gian dùng thử vẫn trôi trong lúc chờ duyệt lại. Gói trả phí còn hạn không bị ảnh hưởng.
 
 ## Rà soát dùng lẫn lượt gói và phần trả thêm
 
