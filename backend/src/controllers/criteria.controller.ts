@@ -6,8 +6,8 @@ import { describeCriteria, getReviewCriteria, getReviewScope } from '../services
 import type { ContractTypeCriteriaQuery } from '../validations/criteria.validation';
 
 export const getContractTypeCriteriaHandler = asyncHandler(async (req: Request, res: Response) => {
-  const { party } = req.query as ContractTypeCriteriaQuery;
-  ok(res, await describeCriteria(req.params.code, party));
+  const { party, industry } = req.query as ContractTypeCriteriaQuery;
+  ok(res, await describeCriteria(req.params.code, party, [], industry ?? null));
 });
 
 export const getReviewScopeHandler = asyncHandler(async (req: Request, res: Response) => {

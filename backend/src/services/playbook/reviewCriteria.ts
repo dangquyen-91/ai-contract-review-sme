@@ -25,6 +25,7 @@ export interface CriterionResult {
   unit?: string;
   basisKind: ResultBasis['kind'];
   occurrences?: number;
+  industry?: string;
 }
 
 export function criterionLabel(group: IssueGroup, outcome: CriterionOutcome) {
@@ -60,6 +61,7 @@ function playbookCriterion(result: CheckResult): CriterionResult {
     limitKind: result.limitKind,
     unit,
     basisKind: result.basis.kind,
+    industry: result.industry,
   };
 }
 

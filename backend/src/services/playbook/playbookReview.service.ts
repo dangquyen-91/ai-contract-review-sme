@@ -527,9 +527,9 @@ export async function runPlaybookReview(
   if (currentVersion.segmentationStatus !== 'completed') {
     throw AppError.badRequest('Hợp đồng chưa được tách điều khoản.');
   }
-  const context = await buildReviewContext(contract);
+  const pinned = await ReviewModel.findById(reviewId).select('+policySnapshot industry').lean();
+  const context = await buildReviewContext(contract, { industry: pinned?.industry });
   const registry = playbookReleaseId ? await getPlaybookRelease(playbookReleaseId) : await getActivePlaybook();
-  const pinned = await ReviewModel.findById(reviewId).select('+policySnapshot').lean();
   const policyRules = ((pinned?.policySnapshot?.rules ?? []) as PolicyRule[]).filter((rule) => rule.contractType === context.profileCode);
   const redactor = createRedactor(currentVersion.extractedText ?? '', context.redactionPolicy);
 
@@ -569,6 +569,7 @@ export async function runPlaybookReview(
     onProgress?.('evaluating_checks');
     const evaluation = await evaluateContract({
       contractType: context.profileCode,
+      industry: context.industryCode,
       userParty: context.partyCode,
       clauses,
       evidence,

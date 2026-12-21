@@ -2,6 +2,7 @@ import { createHash } from 'crypto';
 import { HydratedDocument } from 'mongoose';
 import { AppError } from '../../errors/AppError';
 import { ContractProfileModel } from '../../models/contractProfile.model';
+import { DEFAULT_INDUSTRIES } from '../contract/contractProfile.data';
 import { PlaybookTestRun, PlaybookTestRunModel } from '../../models/playbookTestRun.model';
 import { deleteContractFile, StoredFile, uploadPrivateFile } from '../contract/storage.service';
 import { findPlaybookProblems } from './playbook.service';
@@ -63,6 +64,7 @@ export async function testRunRequirement(candidate: PlaybookBundle, active: Play
 export interface CreateTestRunInput {
   contractType: string;
   ourParty?: string;
+  industry?: string;
   file?: { buffer: Buffer; originalname: string; mimetype: string };
   sourceRunId?: string;
 }
@@ -97,6 +99,9 @@ export async function createTestRun(
     throw AppError.badRequest('Vui lòng tải lên một tệp hợp đồng hoặc chọn một lần chạy thử trước đó.', 'PLAYBOOK_TEST_RUN_SOURCE');
   }
   await assertProfile(input.contractType, input.ourParty);
+  if (input.industry && !DEFAULT_INDUSTRIES.some((industry) => industry.code === input.industry)) {
+    throw AppError.badRequest(`Ngành "${input.industry}" không có trong danh mục.`, 'PLAYBOOK_TEST_RUN_INDUSTRY_UNKNOWN');
+  }
   await assertDailyLimit(userId);
 
   const [{ bundle }, active, profiles] = await Promise.all([loadCandidate(), getActivePlaybook(), playbookProfiles()]);
@@ -132,6 +137,7 @@ export async function createTestRun(
     sourceRunId: input.sourceRunId,
     contractType: input.contractType,
     ourParty: input.ourParty,
+    industry: input.industry,
     baseReleaseId: active.releaseId,
     baseVersion: active.version,
     candidateFingerprint: candidateFingerprintOf(bundle),
@@ -161,6 +167,7 @@ export function testRunSummary(run: TestRunDoc | (PlaybookTestRun & { _id: unkno
     fileName: run.fileName,
     contractType: run.contractType,
     ourParty: run.ourParty ?? null,
+    industry: run.industry ?? null,
     baseReleaseId: String(run.baseReleaseId),
     baseVersion: run.baseVersion,
     promptFingerprint: run.promptFingerprint,

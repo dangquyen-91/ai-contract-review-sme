@@ -2,6 +2,7 @@ import { AppError } from '../../errors/AppError';
 import { ContractProfileModel } from '../../models/contractProfile.model';
 import { OrganizationModel } from '../../models/organization.model';
 import { getTaxonomyByCodes } from '../analysis/clauseTypeTaxonomy.service';
+import { industryName, resolveIndustryCode } from '../contract/contractProfile.service';
 import { BUSINESS_REVIEW_TYPES } from '../contract/personalReviewPolicy';
 import { applicableChecks, policyFieldKeys } from './playbook.service';
 import { UNIT_SUFFIX } from './playbookEvaluation.service';
@@ -90,14 +91,19 @@ function tightenable(check: PlaybookCheck): TightenableCheck | undefined {
 function optionsFor(
   registry: PlaybookRegistry,
   profile: { code: string; name: string; parties: { code: string; name: string }[] },
+  industry: string | null,
 ): ContractTypeOptions {
   const contractPlaybook = registry.getContractPlaybook(profile.code);
   const units = [
     ...registry.clausePlaybooks.map((playbook) => ({ topic: playbook.title, playbook })),
     ...(contractPlaybook ? [{ topic: contractPlaybook.title, playbook: contractPlaybook }] : []),
   ].map(({ topic, playbook }) => {
-    const keys = policyFieldKeys(playbook, profile.code);
-    return { topic, fields: playbook.fields.filter((field) => keys.has(field.key)), checks: applicableChecks(playbook.checks, profile.code) };
+    const keys = policyFieldKeys(playbook, profile.code, industry);
+    return {
+      topic,
+      fields: playbook.fields.filter((field) => keys.has(field.key)),
+      checks: applicableChecks(playbook.checks, profile.code, industry),
+    };
   });
 
   const fields = new Map<string, PolicyField>();
@@ -123,7 +129,7 @@ function optionsFor(
   };
 }
 
-async function loadOptions(contractType?: string) {
+async function loadOptions(industry: string | null, contractType?: string) {
   const codes = contractType ? [contractType] : [...BUSINESS_REVIEW_TYPES];
   if (contractType && !(BUSINESS_REVIEW_TYPES as readonly string[]).includes(contractType)) {
     throw AppError.badRequest(`Chính sách công ty không áp dụng cho loại hợp đồng: ${contractType}`);
@@ -138,16 +144,18 @@ async function loadOptions(contractType?: string) {
     options: new Map(
       codes.flatMap((code) => {
         const profile = byCode.get(code);
-        return profile ? [[code, optionsFor(registry, profile)] as const] : [];
+        return profile ? [[code, optionsFor(registry, profile, industry)] as const] : [];
       }),
     ),
   };
 }
 
-export async function getReviewPolicyOptions(contractType?: string) {
-  const { registry, options } = await loadOptions(contractType);
+export async function getReviewPolicyOptions(orgId: string, contractType?: string) {
+  const industry = await resolveIndustryCode({ orgId });
+  const { registry, options } = await loadOptions(industry, contractType);
   return {
     playbookVersion: registry.version,
+    industry: industry ? { code: industry, name: industryName(industry) } : null,
     testKinds: [
       { code: 'stated', label: 'Phải ghi rõ', needsField: true, fieldKind: 'text' },
       { code: 'at_most', label: 'Tối đa', needsField: true, fieldKind: 'numeric' },
@@ -249,7 +257,7 @@ async function loadPolicy(orgId: string) {
 export async function getReviewPolicy(orgId: string) {
   const policy = await loadPolicy(orgId);
   const rules = (policy?.rules ?? []) as PolicyRule[];
-  const { options } = await loadOptions();
+  const { options } = await loadOptions(await resolveIndustryCode({ orgId }));
   return {
     revision: policy?.revision ?? 0,
     updatedAt: policy?.updatedAt ?? null,
@@ -264,7 +272,7 @@ export async function saveReviewPolicy(orgId: string, userId: string, input: Sav
   if (input.revision !== currentRevision) {
     throw AppError.conflict('Chính sách công ty vừa được người khác cập nhật. Vui lòng tải lại.', 'REVIEW_POLICY_CHANGED');
   }
-  const { options } = await loadOptions();
+  const { options } = await loadOptions(await resolveIndustryCode({ orgId }));
   const existing = new Set(((current?.rules ?? []) as PolicyRule[]).map((rule) => rule.code));
   let nextCode = current?.nextCode ?? 1;
   const codes = new Set<string>();

@@ -31,6 +31,7 @@ export const versionParamSchema = z.object({
 export const confirmContractProfileSchema = z.object({
   type: codeSchema,
   ourParty: codeSchema.optional(),
+  industry: codeSchema.nullable().optional(),
 });
 
 export const CONTRACT_SORT_FIELDS = [

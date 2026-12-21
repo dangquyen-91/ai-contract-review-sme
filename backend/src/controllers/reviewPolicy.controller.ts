@@ -19,9 +19,9 @@ export const getReviewPolicyHandler = asyncHandler(async (req: Request, res: Res
 });
 
 export const getReviewPolicyOptionsHandler = asyncHandler(async (req: Request, res: Response) => {
-  ownOrganization(req);
+  const user = ownOrganization(req);
   const { contractType } = req.query as ReviewPolicyOptionsQuery;
-  ok(res, await getReviewPolicyOptions(contractType));
+  ok(res, await getReviewPolicyOptions(user.orgId, contractType));
 });
 
 export const saveReviewPolicyHandler = asyncHandler(async (req: Request, res: Response) => {

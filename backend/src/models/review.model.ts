@@ -62,6 +62,7 @@ const criterionResultSchema = new Schema(
     unit: { type: String },
     basisKind: { type: String, enum: BASIS_KINDS, required: true },
     occurrences: { type: Number },
+    industry: { type: String },
   },
   { _id: false },
 );
@@ -110,6 +111,7 @@ const reviewSchema = new Schema(
     analysisFocus: { type: String },
     playbookReleaseId: { type: Types.ObjectId, ref: 'PlaybookRelease' },
     policySnapshot: { type: policySnapshotSchema, default: undefined, select: false },
+    industry: { type: String, default: undefined },
     aiModel: { type: String },
     error: { type: String },
     errorCode: { type: String, enum: REVIEW_ERROR_CODES },

@@ -126,6 +126,7 @@ async function scoreWith(
 ) {
   const evaluation = await evaluateContract({
     contractType: context.profileCode,
+    industry: context.industryCode,
     userParty: context.partyCode,
     clauses,
     evidence,
@@ -261,7 +262,7 @@ async function processTestRun(job: Job<TestRunJobData>) {
       await PlaybookTestRunModel.updateOne({ _id: runId }, { $set: { extractedText: text } });
     }
 
-    const context = await buildReviewContext({ type: run.contractType, ourParty: run.ourParty ?? null });
+    const context = await buildReviewContext({ type: run.contractType, ourParty: run.ourParty ?? null, industry: run.industry ?? null });
     const redactor = createRedactor(text, context.redactionPolicy);
     let clauses = run.clausesJson ? (JSON.parse(run.clausesJson) as StoredClause[]) : null;
     if (!clauses) {

@@ -40,6 +40,7 @@ export const createTestRunSchema = z
   .object({
     contractType: z.string().trim().regex(/^[a-z][a-z0-9_]{0,63}$/),
     ourParty: z.string().trim().regex(/^[a-z][a-z0-9_]{0,63}$/).optional(),
+    industry: z.string().trim().regex(/^[a-z][a-z0-9_]{0,63}$/).optional(),
     sourceRunId: objectId.optional(),
   })
   .strict();

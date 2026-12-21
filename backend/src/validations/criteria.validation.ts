@@ -7,6 +7,6 @@ const code = z
 
 export const contractTypeCriteriaParamSchema = z.object({ code });
 
-export const contractTypeCriteriaQuerySchema = z.object({ party: code.optional() }).strict();
+export const contractTypeCriteriaQuerySchema = z.object({ party: code.optional(), industry: code.optional() }).strict();
 
 export type ContractTypeCriteriaQuery = z.infer<typeof contractTypeCriteriaQuerySchema>;

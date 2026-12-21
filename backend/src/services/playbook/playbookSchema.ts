@@ -126,6 +126,7 @@ export const legalArticleRefSchema = z
 export const applicabilitySchema = z
   .object({
     contractTypes: z.array(contractTypeSchema),
+    industries: z.array(identifier).min(1).optional(),
     partyRoles: z.array(identifier).optional(),
     requiresUserParty: z.boolean().optional(),
     facts: z.array(factCodeSchema).optional(),

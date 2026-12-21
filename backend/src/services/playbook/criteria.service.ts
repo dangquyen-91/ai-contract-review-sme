@@ -3,7 +3,7 @@ import { ClauseModel } from '../../models/clause.model';
 import { ContractModel } from '../../models/contract.model';
 import { ReviewModel } from '../../models/review.model';
 import { getTaxonomyByCodes } from '../analysis/clauseTypeTaxonomy.service';
-import { resolveContractProfile } from '../contract/contractProfile.service';
+import { industryName, isIndustryCode, resolveContractProfile, resolveIndustryCode } from '../contract/contractProfile.service';
 import { LEGAL_SOURCE_CATALOG } from '../legal/legalSourceCatalog.data';
 import { DOCUMENT_CHECKS } from './documentChecks.data';
 import { applicableChecks } from './playbook.service';
@@ -92,6 +92,7 @@ interface CriterionView {
   conditions: string[];
   applies: 'yes' | 'conditional' | 'other_party';
   notes: string[];
+  industry?: { code: string; name: string };
 }
 
 function criterionView(
@@ -100,6 +101,7 @@ function criterionView(
   registry: PlaybookRegistry,
   parties: Party[],
   partyCode: string | undefined,
+  industry: string | null,
 ): CriterionView {
   const { partyRoles, requiresUserParty, facts = [] } = check.appliesTo;
   const forParties = parties.filter((party) => partyRoles?.includes(party.code)).map((party) => party.name);
@@ -121,6 +123,7 @@ function criterionView(
     conditions,
     applies: otherParty ? 'other_party' : conditions.length ? 'conditional' : 'yes',
     notes,
+    ...(industry && check.appliesTo.industries?.length ? { industry: { code: industry, name: industryName(industry) } } : {}),
   };
 }
 
@@ -147,7 +150,13 @@ function companyCriterionView(rule: PolicyRule, fieldOf: (key: string) => Playbo
   };
 }
 
-export async function describeCriteria(contractType: string, partyCode?: string | null, policyRules: PolicyRule[] = []) {
+export async function describeCriteria(
+  contractType: string,
+  partyCode?: string | null,
+  policyRules: PolicyRule[] = [],
+  industry: string | null = null,
+) {
+  if (industry && !isIndustryCode(industry)) throw AppError.badRequest(`Ngành không có trong danh mục: ${industry}`);
   const [profile, registry] = await Promise.all([resolveContractProfile(contractType), getActivePlaybook()]);
   const parties = profile.parties.map((party) => ({ code: party.code, name: party.name }));
   const party = partyCode ? parties.find((item) => item.code === partyCode) : undefined;
@@ -155,7 +164,7 @@ export async function describeCriteria(contractType: string, partyCode?: string 
   const expected = new Set<string>(profile.clauseCategories);
 
   const topics = registry.clausePlaybooks.flatMap((playbook) => {
-    const checks = applicableChecks(playbook.checks, profile.code);
+    const checks = applicableChecks(playbook.checks, profile.code, industry);
     if (!checks.length) return [];
     const always = playbook.clauseTypes.some((type) => expected.has(type));
     return [
@@ -163,18 +172,18 @@ export async function describeCriteria(contractType: string, partyCode?: string 
         topic: playbook.title,
         scope: always ? 'always' : 'when_clause_present',
         clauseTypes: getTaxonomyByCodes(playbook.clauseTypes).map((entry) => ({ code: entry.code, name: entry.name })),
-        criteria: checks.map((check) => criterionView(check, playbook.fields, registry, parties, party?.code)),
+        criteria: checks.map((check) => criterionView(check, playbook.fields, registry, parties, party?.code, industry)),
       },
     ];
   });
   const contractPlaybook = registry.getContractPlaybook(profile.code);
-  const contractChecks = contractPlaybook ? applicableChecks(contractPlaybook.checks, profile.code) : [];
+  const contractChecks = contractPlaybook ? applicableChecks(contractPlaybook.checks, profile.code, industry) : [];
   if (contractPlaybook && contractChecks.length) {
     topics.push({
       topic: contractPlaybook.title,
       scope: 'always',
       clauseTypes: [],
-      criteria: contractChecks.map((check) => criterionView(check, contractPlaybook.fields, registry, parties, party?.code)),
+      criteria: contractChecks.map((check) => criterionView(check, contractPlaybook.fields, registry, parties, party?.code, industry)),
     });
   }
   if (policyRules.length) {
@@ -213,6 +222,7 @@ export async function describeCriteria(contractType: string, partyCode?: string 
   const sometimes = new Set(topics.filter((topic) => topic.scope === 'when_clause_present').flatMap((topic) => topic.criteria));
   return {
     contractType: { code: profile.code, name: profile.name },
+    industry: industry ? { code: industry, name: industryName(industry) } : null,
     party: party ?? null,
     parties,
     playbookVersion: registry.version,
@@ -234,13 +244,13 @@ export async function describeCriteria(contractType: string, partyCode?: string 
 }
 
 export async function getReviewScope(orgId: string, contractId: string) {
-  const contract = await ContractModel.findOne({ _id: contractId, orgId }).select('type ourParty ownerType');
+  const contract = await ContractModel.findOne({ _id: contractId, orgId }).select('type ourParty ownerType orgId industry');
   if (!contract) throw AppError.notFound('Không tìm thấy hợp đồng.');
   if (!contract.type) {
     throw AppError.conflict('Vui lòng xác nhận loại hợp đồng trước khi rà soát.', 'CONTRACT_NOT_CONFIRMED');
   }
   const policy = contract.ownerType === 'organization' ? await loadPolicySnapshot(orgId, contract.type) : undefined;
-  return describeCriteria(contract.type, contract.ourParty, policy?.rules);
+  return describeCriteria(contract.type, contract.ourParty, policy?.rules, await resolveIndustryCode(contract));
 }
 
 const OUTCOME_KEYS = {

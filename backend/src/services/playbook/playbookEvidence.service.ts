@@ -575,6 +575,7 @@ export async function collectContractEvidence({
 }: CollectEvidenceInput): Promise<ContractEvidence> {
   const extra = new Set(extraFields);
   const contractType = context.profileCode;
+  const industry = context.industryCode;
   const factExtraction = (fact: ContractFact) => registry.fact(fact)?.extraction ?? fact;
   const pending: PendingClaim[] = [];
   const queueClaim = (claim: Omit<PendingClaim, 'id'>) => pending.push({ ...claim, id: `c${pending.length + 1}` });
@@ -586,7 +587,7 @@ export async function collectContractEvidence({
       if (!playbook) continue;
       let group = groups.get(playbook);
       if (!group) {
-        const checks = applicableChecks(playbook.checks, contractType);
+        const checks = applicableChecks(playbook.checks, contractType, industry);
         group = { clauses: [], fields: neededFields(playbook.fields, checks, extra, contractType), checks };
         groups.set(playbook, group);
       }
@@ -596,7 +597,7 @@ export async function collectContractEvidence({
   const searchedOnly = new Set<ClausePlaybook>();
   for (const playbook of registry.clausePlaybooks) {
     if (groups.has(playbook) || !playbook.clauseTypes.some((type) => context.clauseCategories.includes(type))) continue;
-    const checks = applicableChecks(playbook.checks, contractType);
+    const checks = applicableChecks(playbook.checks, contractType, industry);
     if (checks.length === 0) continue;
     groups.set(playbook, { clauses: [], fields: neededFields(playbook.fields, checks, extra, contractType), checks });
     searchedOnly.add(playbook);
@@ -662,7 +663,7 @@ export async function collectContractEvidence({
     }
   }
   const contractPlaybook = registry.getContractPlaybook(contractType);
-  const contractChecks = contractPlaybook ? applicableChecks(contractPlaybook.checks, contractType) : [];
+  const contractChecks = contractPlaybook ? applicableChecks(contractPlaybook.checks, contractType, industry) : [];
   const contractFieldList = contractPlaybook ? neededFields(contractPlaybook.fields, contractChecks, extra, contractType) : [];
   for (const field of contractFieldList) {
     requests.push({ id: `contract.${field.key}`, field, scope: 'the whole contract', playbook: null });

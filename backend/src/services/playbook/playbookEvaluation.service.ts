@@ -74,6 +74,7 @@ export interface CheckResult {
   whyItMatters: string;
   suggestion?: string;
   replacesRule?: string;
+  industry?: string;
 }
 
 export interface FieldInfo {
@@ -105,6 +106,7 @@ export interface PlaybookEvaluation {
 
 export interface EvaluateInput {
   contractType: string;
+  industry: string | undefined;
   userParty?: string;
   clauses: EvidenceClause[];
   evidence: ContractEvidence;
@@ -261,6 +263,7 @@ function labelFor(group: IssueGroup, outcome: CheckOutcome) {
 interface CheckContext {
   topic: string;
   contractType: string;
+  industry: string | undefined;
   userParty?: string;
   fieldOf: (key: string) => FieldEvidence;
   definitionOf: (key: string) => PlaybookField | undefined;
@@ -294,6 +297,7 @@ function evaluateCheck(check: PlaybookCheck, ctx: CheckContext): CheckResult {
     whyItMatters: check.whyItMatters,
     suggestion: check.suggestion,
     replacesRule: check.replacesRule,
+    industry: check.appliesTo.industries?.length ? ctx.industry : undefined,
   };
 
   const { partyRoles, requiresUserParty, facts = [] } = check.appliesTo;
@@ -460,7 +464,12 @@ function evaluatePolicyRule(rule: PolicyRule, ctx: PolicyContext): CheckResult {
   };
 }
 
-function policySources(playbook: PlaybookRegistry, contractType: string, evidence: ContractEvidence): PolicySource[] {
+function policySources(
+  playbook: PlaybookRegistry,
+  contractType: string,
+  industry: string | undefined,
+  evidence: ContractEvidence,
+): PolicySource[] {
   const contractPlaybook = playbook.getContractPlaybook(contractType);
   return [
     ...playbook.clausePlaybooks.map((clausePlaybook) => {
@@ -469,7 +478,7 @@ function policySources(playbook: PlaybookRegistry, contractType: string, evidenc
         topic: clausePlaybook.title,
         fields: collected?.fields ?? {},
         definitions: clausePlaybook.fields,
-        usedKeys: policyFieldKeys(clausePlaybook, contractType),
+        usedKeys: policyFieldKeys(clausePlaybook, contractType, industry),
         collected: Boolean(collected),
       };
     }),
@@ -479,7 +488,7 @@ function policySources(playbook: PlaybookRegistry, contractType: string, evidenc
             topic: contractPlaybook.title,
             fields: evidence.contractFields,
             definitions: contractPlaybook.fields,
-            usedKeys: policyFieldKeys(contractPlaybook, contractType),
+            usedKeys: policyFieldKeys(contractPlaybook, contractType, industry),
             collected: true,
           },
         ]
@@ -501,6 +510,7 @@ function overlaps(a: { startOffset?: number; endOffset?: number }, b: { startOff
 
 export async function evaluateContract({
   contractType,
+  industry,
   userParty,
   clauses,
   evidence,
@@ -514,7 +524,7 @@ export async function evaluateContract({
   const units = [
     ...evidence.playbooks.map((group) => ({
       topic: group.playbook.title,
-      checks: applicableChecks(group.playbook.checks, contractType),
+      checks: applicableChecks(group.playbook.checks, contractType, industry),
       fields: group.fields,
       definitions: group.playbook.fields,
       defaultClauseIndex: group.clauseIndexes[0],
@@ -523,7 +533,7 @@ export async function evaluateContract({
       ? [
           {
             topic: contractPlaybook.title,
-            checks: applicableChecks(contractPlaybook.checks, contractType),
+            checks: applicableChecks(contractPlaybook.checks, contractType, industry),
             fields: evidence.contractFields,
             definitions: contractPlaybook.fields,
             defaultClauseIndex: undefined,
@@ -540,6 +550,7 @@ export async function evaluateContract({
       evaluateCheck(check, {
         topic: unit.topic,
         contractType,
+        industry,
         userParty,
         fieldOf: (key) => unit.fields[key] ?? { key, state: 'absent' },
         definitionOf: (key) => unit.definitions.find((field) => field.key === key),
@@ -552,7 +563,7 @@ export async function evaluateContract({
     ),
   );
   const companyRules = (policyRules ?? []).filter((rule) => rule.contractType === contractType);
-  const sources = companyRules.length ? policySources(playbook, contractType, evidence) : [];
+  const sources = companyRules.length ? policySources(playbook, contractType, industry, evidence) : [];
   const results = [
     ...playbookResults,
     ...companyRules.map((rule) => evaluatePolicyRule(rule, { userParty, sources, evidence, presentClauseTypes, factLabel })),

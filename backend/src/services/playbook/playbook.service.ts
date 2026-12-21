@@ -2,7 +2,7 @@ import { Types } from 'mongoose';
 import type { ClauseCategory } from '../../models/clauseTypeTaxonomy.model';
 import { LegalKnowledgeChunkModel } from '../../models/legalKnowledgeChunk.model';
 import { LegalSourceModel } from '../../models/legalSource.model';
-import { DEFAULT_PROFILES } from '../contract/contractProfile.data';
+import { DEFAULT_INDUSTRIES, DEFAULT_PROFILES } from '../contract/contractProfile.data';
 import { inForceSourceFilter } from '../legal/legalSourceAvailability';
 import { normalizeLegalPhrase } from './quoteMatching';
 import {
@@ -105,8 +105,11 @@ function findCheckProblems(check: PlaybookCheck, scope: CheckScope): string[] {
     problems.push(`${at}: clause_present is only allowed in contract playbooks`);
   }
 
-  const { contractTypes, partyRoles = [] } = check.appliesTo;
+  const { contractTypes, partyRoles = [], industries = [] } = check.appliesTo;
   if (contractTypes.length === 0) problems.push(`${at}: appliesTo.contractTypes is empty`);
+  for (const code of industries) {
+    if (!DEFAULT_INDUSTRIES.some((industry) => industry.code === code)) problems.push(`${at}: unknown industry "${code}"`);
+  }
   if (scope.contractType && contractTypes.some((code) => code !== scope.contractType)) {
     problems.push(`${at}: a contract playbook check must apply only to "${scope.contractType}"`);
   }
@@ -249,14 +252,28 @@ function findRequiredContentProblems(playbook: ContractPlaybook, checkByCode: Ma
   return problems;
 }
 
-export function applicableChecks(checks: PlaybookCheck[], contractType: string) {
+export const ANY_INDUSTRY = '*';
+
+export function appliesToIndustry(check: PlaybookCheck, industry: string | null | undefined) {
+  const { industries } = check.appliesTo;
+  return !industries?.length || industry === ANY_INDUSTRY || (Boolean(industry) && industries.includes(industry as string));
+}
+
+export function applicableChecks(checks: PlaybookCheck[], contractType: string, industry: string | null | undefined) {
   return checks.filter(
-    (check) => check.review.status === 'approved' && check.appliesTo.contractTypes.includes(contractType),
+    (check) =>
+      check.review.status === 'approved' &&
+      check.appliesTo.contractTypes.includes(contractType) &&
+      appliesToIndustry(check, industry),
   );
 }
 
-export function policyFieldKeys(playbook: { fields: PlaybookField[]; checks: PlaybookCheck[] }, contractType: string) {
-  const checks = applicableChecks(playbook.checks, contractType);
+export function policyFieldKeys(
+  playbook: { fields: PlaybookField[]; checks: PlaybookCheck[] },
+  contractType: string,
+  industry: string | null | undefined,
+) {
+  const checks = applicableChecks(playbook.checks, contractType, industry);
   if (checks.length === 0) return new Set<string>();
   const used = new Set(checks.flatMap((check) => fieldsUsedBy(check.test).map((use) => use.field)));
   return new Set(
