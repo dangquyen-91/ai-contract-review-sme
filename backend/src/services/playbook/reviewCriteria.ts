@@ -1,7 +1,7 @@
 import type { CRITERION_OUTCOMES, CRITERION_SOURCES } from '../../models/review.model';
 import { DOCUMENT_CHECK_CODES, DOCUMENT_CHECKS } from './documentChecks.data';
-import type { CheckResult, PlaybookEvaluation } from './playbookEvaluation.service';
-import { CheckBasis, FAILED_CHECK_LABELS, IssueGroup, NOT_CHECKED_LABEL, UNVERIFIED_COMPLIANCE_LABEL } from './playbookSchema';
+import type { CheckResult, PlaybookEvaluation, ResultBasis } from './playbookEvaluation.service';
+import { FAILED_CHECK_LABELS, IssueGroup, NOT_CHECKED_LABEL, UNVERIFIED_COMPLIANCE_LABEL } from './playbookSchema';
 
 export const PASSED_LABEL = 'Đạt';
 export const NOT_APPLICABLE_LABEL = 'Không áp dụng';
@@ -23,7 +23,7 @@ export interface CriterionResult {
   limit?: number;
   limitKind?: 'at_most' | 'at_least';
   unit?: string;
-  basisKind: CheckBasis['kind'];
+  basisKind: ResultBasis['kind'];
   occurrences?: number;
 }
 
@@ -47,7 +47,7 @@ function playbookCriterion(result: CheckResult): CriterionResult {
   const unit = observed === undefined ? undefined : Object.values(result.fields)[0]?.unit || undefined;
   return {
     code: result.code,
-    source: 'playbook',
+    source: result.group === 'policy' ? 'company' : 'playbook',
     group: result.group,
     topic: result.topic,
     title: result.title,

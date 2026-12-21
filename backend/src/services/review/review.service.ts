@@ -14,6 +14,7 @@ import { finishUsage, reserveUsage } from '../billing/usage.service';
 import { assertAccountReviewPolicy } from '../contract/personalReviewPolicy';
 import { assertNoOpenVerification } from './verification.service';
 import { getActiveReleaseId } from '../playbook/playbookRelease.service';
+import { policySnapshotFor } from '../playbook/companyPolicy.service';
 
 const REVIEW_LEASE_MS = 30 * 60 * 1000;
 
@@ -76,7 +77,8 @@ interface StartReviewParams {
 }
 
 export async function startReview({ orgId, userId, contractId, idempotencyKey, analysisFocus, billing }: StartReviewParams) {
-  await assertContractAccess(orgId, contractId);
+  const contract = await ContractModel.findOne({ _id: contractId, orgId }).select('type ownerType').lean();
+  if (!contract) throw AppError.notFound('Không tìm thấy hợp đồng.');
   const replay = await findReplay(orgId, contractId, idempotencyKey);
   if (replay) return { review: toReviewResponse(replay), replayed: true };
 
@@ -94,6 +96,7 @@ export async function startReview({ orgId, userId, contractId, idempotencyKey, a
   const active = await ReviewModel.findOne({ contractId, activeLock: true }).select('_id');
   if (active) throw AppError.conflict('Hợp đồng đang được rà soát. Vui lòng chờ yêu cầu hiện tại hoàn tất.', 'REVIEW_RUNNING');
   const playbookReleaseId = await getActiveReleaseId();
+  const policySnapshot = await policySnapshotFor(orgId, contract);
 
   const { run, replayed } = await reserveUsage(
     {
@@ -122,6 +125,7 @@ export async function startReview({ orgId, userId, contractId, idempotencyKey, a
       usageRunId: run._id,
       analysisFocus,
       playbookReleaseId,
+      ...(policySnapshot ? { policySnapshot } : {}),
       activeLock: true,
     });
   } catch (err) {
@@ -224,6 +228,7 @@ export async function retryReview({ orgId, userId, reviewId, idempotencyKey, isP
   }
   const riskDetectionDone = review.stages?.riskDetection === 'completed';
   const playbookReleaseId = riskDetectionDone ? undefined : await getActiveReleaseId();
+  const policySnapshot = riskDetectionDone ? undefined : await policySnapshotFor(orgId, contract);
 
   const { run, replayed } = await reserveUsage(
     {
@@ -256,8 +261,10 @@ export async function retryReview({ orgId, userId, reviewId, idempotencyKey, isP
           requestedBy: userId,
           ...resetStages,
           ...(playbookReleaseId ? { playbookReleaseId } : {}),
+          ...(policySnapshot ? { policySnapshot } : {}),
         },
         $unset: {
+          ...(riskDetectionDone || policySnapshot ? {} : { policySnapshot: '' }),
           error: '',
           errorCode: '',
           cancelRequested: '',

@@ -80,6 +80,7 @@ export interface CollectEvidenceInput {
   clauses: EvidenceClause[];
   redactor: Redactor;
   playbook: PlaybookRegistry;
+  coverageTopics?: { clauseType: ClauseCategory; topic: string }[];
   signal?: AbortSignal;
 }
 
@@ -565,6 +566,7 @@ export async function collectContractEvidence({
   clauses,
   redactor,
   playbook: registry,
+  coverageTopics = [],
   signal,
 }: CollectEvidenceInput): Promise<ContractEvidence> {
   const contractType = context.profileCode;
@@ -669,11 +671,12 @@ export async function collectContractEvidence({
   );
 
   const presentTypes = new Set(clauses.flatMap((clause) => clause.clauseTypes));
-  const coverageRequests = contractChecks.flatMap((check) =>
-    check.test.kind === 'clause_present' && !presentTypes.has(check.test.clauseType)
-      ? [{ id: check.test.clauseType, topic: check.title }]
-      : [],
-  ).filter((request, i, all) => all.findIndex((other) => other.id === request.id) === i);
+  const coverageRequests = [
+    ...contractChecks.flatMap((check) =>
+      check.test.kind === 'clause_present' ? [{ id: check.test.clauseType, topic: check.title }] : [],
+    ),
+    ...coverageTopics.map((item) => ({ id: item.clauseType, topic: item.topic })),
+  ].filter((request) => !presentTypes.has(request.id)).filter((request, i, all) => all.findIndex((other) => other.id === request.id) === i);
   const clauseCoverage: Partial<Record<ClauseCategory, ClauseCoverage>> = {};
 
   const requestChunks = requests.length

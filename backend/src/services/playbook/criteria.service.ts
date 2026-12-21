@@ -7,7 +7,8 @@ import { resolveContractProfile } from '../contract/contractProfile.service';
 import { LEGAL_SOURCE_CATALOG } from '../legal/legalSourceCatalog.data';
 import { DOCUMENT_CHECKS } from './documentChecks.data';
 import { applicableChecks } from './playbook.service';
-import { UNIT_SUFFIX } from './playbookEvaluation.service';
+import { loadPolicySnapshot, PolicyRule } from './companyPolicy.service';
+import { COMPANY_TOPIC, UNIT_SUFFIX } from './playbookEvaluation.service';
 import type { PlaybookRegistry } from './playbookRegistry';
 import { getActivePlaybook } from './playbookRelease.service';
 import {
@@ -25,7 +26,17 @@ type Party = { code: string; name: string };
 
 const NEUTRAL_NOTE = 'Chưa chọn bên của bạn trong hợp đồng, nên kết luận được nêu chung cho cả hai bên.';
 
+const COMPANY_BASIS_LABEL = 'Chính sách công ty';
+const COMPANY_WHY = 'Công ty đã đặt tiêu chí này làm chuẩn nội bộ cho hợp đồng loại này.';
+
 const lowerFirst = (text: string) => text.charAt(0).toLocaleLowerCase('vi') + text.slice(1);
+
+interface BasisView {
+  kind: CheckBasis['kind'] | 'company';
+  label: string;
+  statement: string;
+  legalRefs: string[];
+}
 
 function articleText(ref: LegalArticleRef & { point?: string }) {
   return [
@@ -38,7 +49,7 @@ function articleText(ref: LegalArticleRef & { point?: string }) {
     .join(' ');
 }
 
-function basisView(basis: CheckBasis) {
+function basisView(basis: CheckBasis): BasisView {
   const refs = basis.kind === 'law' ? basis.articles : (basis.references ?? []);
   return {
     kind: basis.kind,
@@ -76,7 +87,7 @@ interface CriterionView {
   title: string;
   question?: string;
   whyItMatters: string;
-  basis: ReturnType<typeof basisView>;
+  basis: BasisView;
   threshold?: ReturnType<typeof thresholdOf>;
   conditions: string[];
   applies: 'yes' | 'conditional' | 'other_party';
@@ -113,7 +124,30 @@ function criterionView(
   };
 }
 
-export async function describeCriteria(contractType: string, partyCode?: string | null) {
+function companyCriterionView(rule: PolicyRule, fieldOf: (key: string) => PlaybookField | undefined, parties: Party[], partyCode: string | undefined): CriterionView {
+  const field = rule.test.field ? fieldOf(rule.test.field) : undefined;
+  const partyName = parties.find((party) => party.code === rule.party)?.name ?? rule.party;
+  const otherParty = Boolean(rule.party && partyCode && rule.party !== partyCode);
+  const conditions = rule.party && !partyCode ? [`Bạn là ${partyName}`] : [];
+  const { kind, limit } = rule.test;
+  return {
+    code: rule.code,
+    group: 'policy',
+    failedLabel: FAILED_CHECK_LABELS.policy,
+    title: rule.title,
+    whyItMatters: rule.reason ?? COMPANY_WHY,
+    basis: { kind: 'company', label: COMPANY_BASIS_LABEL, statement: rule.reason ?? rule.title, legalRefs: [] },
+    threshold:
+      (kind === 'at_most' || kind === 'at_least') && limit !== undefined
+        ? { kind, field: field?.label ?? rule.test.field ?? '', unit: (field && UNIT_SUFFIX[field.kind]) ?? '', limit }
+        : undefined,
+    conditions,
+    applies: otherParty ? 'other_party' : conditions.length ? 'conditional' : 'yes',
+    notes: otherParty && partyName ? [`Chỉ áp dụng khi bạn là ${partyName}.`] : [],
+  };
+}
+
+export async function describeCriteria(contractType: string, partyCode?: string | null, policyRules: PolicyRule[] = []) {
   const [profile, registry] = await Promise.all([resolveContractProfile(contractType), getActivePlaybook()]);
   const parties = profile.parties.map((party) => ({ code: party.code, name: party.name }));
   const party = partyCode ? parties.find((item) => item.code === partyCode) : undefined;
@@ -141,6 +175,17 @@ export async function describeCriteria(contractType: string, partyCode?: string 
       scope: 'always',
       clauseTypes: [],
       criteria: contractChecks.map((check) => criterionView(check, contractPlaybook.fields, registry, parties, party?.code)),
+    });
+  }
+  if (policyRules.length) {
+    const allFields = [...registry.clausePlaybooks, ...(contractPlaybook ? [contractPlaybook] : [])].flatMap((playbook) => playbook.fields);
+    topics.push({
+      topic: COMPANY_TOPIC,
+      scope: 'always',
+      clauseTypes: [],
+      criteria: policyRules.map((rule) =>
+        companyCriterionView(rule, (key) => allFields.find((item) => item.key === key), parties, party?.code),
+      ),
     });
   }
   topics.push({
@@ -189,12 +234,13 @@ export async function describeCriteria(contractType: string, partyCode?: string 
 }
 
 export async function getReviewScope(orgId: string, contractId: string) {
-  const contract = await ContractModel.findOne({ _id: contractId, orgId }).select('type ourParty');
+  const contract = await ContractModel.findOne({ _id: contractId, orgId }).select('type ourParty ownerType');
   if (!contract) throw AppError.notFound('Không tìm thấy hợp đồng.');
   if (!contract.type) {
     throw AppError.conflict('Vui lòng xác nhận loại hợp đồng trước khi rà soát.', 'CONTRACT_NOT_CONFIRMED');
   }
-  return describeCriteria(contract.type, contract.ourParty);
+  const policy = contract.ownerType === 'organization' ? await loadPolicySnapshot(orgId, contract.type) : undefined;
+  return describeCriteria(contract.type, contract.ourParty, policy?.rules);
 }
 
 const OUTCOME_KEYS = {

@@ -259,12 +259,13 @@ export function countIssues(findings: IssueCountInput[]) {
     missing: failedIn('completeness'),
     negotiable: failedIn('balance'),
     drafting: failedIn('drafting'),
+    policy: failedIn('policy'),
     unverified: findings.filter((finding) => finding.outcome === 'unverified').length,
     referrals: findings.filter((finding) => finding.outcome === 'referral').length,
   };
   return {
     ...counts,
-    total: counts.violations + counts.unclear + counts.missing + counts.negotiable + counts.drafting,
+    total: counts.violations + counts.unclear + counts.missing + counts.negotiable + counts.drafting + counts.policy,
   };
 }
 
@@ -278,11 +279,12 @@ export function issueCountLine(counts: IssueCounts) {
     counts.missing ? `${counts.missing} thiếu nội dung` : '',
     counts.negotiable ? `${counts.negotiable} nên thương lượng` : '',
     counts.drafting ? `${counts.drafting} lỗi soạn thảo` : '',
+    counts.policy ? `${counts.policy} trái chuẩn công ty` : '',
   ].filter(Boolean);
   return `Phát hiện ${counts.total} vấn đề: ${parts.join(', ')}.`;
 }
 
-const GROUP_ORDER: Record<string, number> = { compliance: 0, clarity: 1, completeness: 2, balance: 3, drafting: 4, referral: 5 };
+const GROUP_ORDER: Record<string, number> = { compliance: 0, clarity: 1, completeness: 2, balance: 3, drafting: 4, policy: 5, referral: 6 };
 
 export const groupRank = (group?: string | null) => GROUP_ORDER[group ?? ''] ?? 9;
 

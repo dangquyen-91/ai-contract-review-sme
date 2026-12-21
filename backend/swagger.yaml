@@ -1131,7 +1131,7 @@ components:
                     description: See RiskFinding.checkCode
                   checkGroup:
                     type: string
-                    enum: [clarity, completeness, balance, compliance, drafting, referral]
+                    enum: [clarity, completeness, balance, compliance, drafting, policy, referral]
                   outcome:
                     type: string
                     enum: [failed, unverified, referral]
@@ -1508,8 +1508,8 @@ components:
           example: PV-05
         checkGroup:
           type: string
-          enum: [clarity, completeness, balance, compliance, drafting, referral]
-          description: Kind of criterion the finding failed. Only compliance can be labelled a violation. drafting = a document error fixable by editing (blank to fill, reference to a missing clause or appendix, amount in digits differing from words; VB-01..VB-04).
+          enum: [clarity, completeness, balance, compliance, drafting, policy, referral]
+          description: Kind of criterion the finding failed. Only compliance can be labelled a violation. drafting = a document error fixable by editing (blank to fill, reference to a missing clause or appendix, amount in digits differing from words; VB-01..VB-04). policy = a criterion of the organization review policy failed ("Trái chuẩn công ty"); it compares with the company standard, not the law.
         outcome:
           type: string
           enum: [failed, unverified, referral]
@@ -1558,7 +1558,7 @@ components:
           type: object
           description: Criterion the check applies ("Căn cứ phát hiện")
           properties:
-            kind: { type: string, enum: [criterion, practice, policy, law] }
+            kind: { type: string, enum: [criterion, practice, policy, law, company] }
             statement: { type: string }
         noVerifiedLegalBasis:
           type: boolean
@@ -1651,7 +1651,7 @@ components:
       description: One review criterion as it will be applied, before any contract is reviewed
       properties:
         code: { type: string, example: TT-06 }
-        group: { type: string, enum: [clarity, completeness, balance, compliance, drafting] }
+        group: { type: string, enum: [clarity, completeness, balance, compliance, drafting, policy] }
         failedLabel: { type: string, description: Label shown when the criterion fails, e.g. "Vi phạm" }
         title: { type: string }
         question: { type: string }
@@ -1659,7 +1659,7 @@ components:
         basis:
           type: object
           properties:
-            kind: { type: string, enum: [law, criterion, practice, policy] }
+            kind: { type: string, enum: [law, criterion, practice, policy, company] }
             label: { type: string, example: Quy định pháp luật }
             statement: { type: string }
             legalRefs: { type: array, items: { type: string }, example: ['khoản 1 Điều 468 Bộ luật Dân sự 2015'] }
@@ -1728,8 +1728,8 @@ components:
       type: object
       properties:
         code: { type: string }
-        source: { type: string, enum: [playbook, document], description: document = whole-text checks VB-01..VB-06 }
-        group: { type: string, enum: [clarity, completeness, balance, compliance, drafting] }
+        source: { type: string, enum: [playbook, document, company], description: 'document = whole-text checks VB-01..VB-06; company = a criterion of the organization review policy (codes CTY-NNN)' }
+        group: { type: string, enum: [clarity, completeness, balance, compliance, drafting, policy] }
         topic: { type: string }
         title: { type: string }
         outcome: { type: string, enum: [passed, failed, not_applicable, not_checked, unverified] }
@@ -1741,7 +1741,7 @@ components:
         limit: { type: number }
         limitKind: { type: string, enum: [at_most, at_least] }
         unit: { type: string }
-        basisKind: { type: string, enum: [law, criterion, practice, policy] }
+        basisKind: { type: string, enum: [law, criterion, practice, policy, company] }
         occurrences: { type: integer, description: Number of places a failed whole-text check was found }
 
     ReviewCriteria:
@@ -1767,15 +1767,98 @@ components:
               topic: { type: string }
               criteria: { type: array, items: { $ref: '#/components/schemas/CriterionResult' } }
 
+    PolicyTest:
+      type: object
+      required: [kind]
+      properties:
+        kind: { type: string, enum: [stated, at_most, at_least, clause_present] }
+        field: { type: string, description: Field key from the options; required except for clause_present }
+        limit: { type: number, minimum: 0, description: Required for at_most and at_least }
+        clauseType: { type: string, description: Clause type code; required for clause_present }
+
+    PolicyRuleInput:
+      type: object
+      required: [contractType, test]
+      additionalProperties: false
+      properties:
+        code: { type: string, pattern: '^CTY-\d{3}$', description: Code of an existing rule to keep it; omit for a new rule }
+        contractType: { type: string, enum: [sales, service, office_lease, labor] }
+        party: { type: string, description: Applies only when the user is this party of the contract; omit for either party }
+        title: { type: string, maxLength: 300, description: Defaults to a title built from the test, e.g. "Thời gian thử việc tối đa 30 ngày" }
+        reason: { type: string, maxLength: 1000, description: Why the company sets this rule; shown as the basis of the result }
+        baseCheck: { type: string, example: TV-03, description: Platform criterion this rule tightens. Same field and direction, and a limit stricter than the loosest limit of that criterion. The platform criterion still runs. }
+        test: { $ref: '#/components/schemas/PolicyTest' }
+
+    PolicyRule:
+      allOf:
+        - $ref: '#/components/schemas/PolicyRuleInput'
+        - type: object
+          properties:
+            contractTypeName: { type: string }
+            partyName: { type: string }
+            field: { type: object, properties: { key: { type: string }, label: { type: string }, unit: { type: string }, topic: { type: string } } }
+            clauseTypeName: { type: string }
+            base: { type: object, properties: { code: { type: string }, title: { type: string }, kind: { type: string, enum: [at_most, at_least] }, limits: { type: array, items: { type: number } }, basisKind: { type: string } } }
+            stale: { type: string, description: Set when the active playbook no longer supports the rule; such a rule is reported as not checked }
+
+    ReviewPolicy:
+      type: object
+      properties:
+        revision: { type: integer, description: 0 when the organization has no policy yet; send it back when saving }
+        updatedAt: { type: string, format: date-time, nullable: true }
+        updatedBy: { type: string, nullable: true }
+        rules: { type: array, items: { $ref: '#/components/schemas/PolicyRule' } }
+
+    ReviewPolicyOptions:
+      type: object
+      properties:
+        playbookVersion: { type: string }
+        testKinds: { type: array, items: { type: object, properties: { code: { type: string }, label: { type: string }, needsField: { type: boolean }, numeric: { type: boolean } } } }
+        clauseTypes: { type: array, items: { type: object, properties: { code: { type: string }, name: { type: string } } } }
+        contractTypes:
+          type: array
+          items:
+            type: object
+            properties:
+              contractType: { type: object, properties: { code: { type: string }, name: { type: string } } }
+              parties: { type: array, items: { type: object, properties: { code: { type: string }, name: { type: string } } } }
+              fields:
+                type: array
+                description: Contract values the platform already reads for this contract type; rules can only use these
+                items:
+                  type: object
+                  properties:
+                    key: { type: string }
+                    label: { type: string }
+                    kind: { type: string }
+                    unit: { type: string }
+                    numeric: { type: boolean }
+                    topic: { type: string }
+              checks:
+                type: array
+                description: Platform criteria with a numeric limit that a rule can tighten
+                items:
+                  type: object
+                  properties:
+                    code: { type: string }
+                    title: { type: string }
+                    field: { type: string }
+                    kind: { type: string, enum: [at_most, at_least] }
+                    limits: { type: array, items: { type: number } }
+                    loosest: { type: number }
+                    basisKind: { type: string }
+                    partyRoles: { type: array, items: { type: string } }
+
     IssueCounts:
       type: object
-      description: Number of issues found by the playbook review of a version. total = violations + unclear + missing + negotiable + drafting; unverified points and expert referrals are counted separately and are not issues.
+      description: Number of issues found by the playbook review of a version. total = violations + unclear + missing + negotiable + drafting + policy; unverified points and expert referrals are counted separately and are not issues.
       properties:
         violations: { type: integer, description: Compliance checks failed ("Vi phạm") }
         unclear: { type: integer, description: Clarity checks failed plus the vague-wording and conflicting-value document checks VB-05, VB-06 ("Chưa rõ ràng") }
         missing: { type: integer, description: Completeness checks failed ("Thiếu nội dung") }
         negotiable: { type: integer, description: Balance checks failed ("Nên thương lượng") }
         drafting: { type: integer, description: Document errors VB-01..VB-04 ("Lỗi soạn thảo") }
+        policy: { type: integer, description: Criteria of the organization review policy failed ("Trái chuẩn công ty") }
         unverified: { type: integer, description: Compliance checks that could not be verified ("Chưa xác minh được") }
         referrals: { type: integer, description: Points suggested for a lawyer to check }
         total: { type: integer }
@@ -1832,7 +1915,7 @@ components:
           description: added = the expert created the finding. Rejected findings stay in the list and are left out of issueCounts once the verification is approved.
         originalGroup:
           type: string
-          enum: [clarity, completeness, balance, compliance, drafting, referral]
+          enum: [clarity, completeness, balance, compliance, drafting, policy, referral]
           description: Group the review gave before an expert changed it (an expert may turn a referral into an issue). Absent on findings the expert added.
         reason:
           type: string
@@ -1902,7 +1985,7 @@ components:
           enum: [clause_risk, missing_clause, referral]
         checkGroup:
           type: string
-          enum: [clarity, completeness, balance, compliance, drafting, referral]
+          enum: [clarity, completeness, balance, compliance, drafting, policy, referral]
         label:
           type: string
         title:
@@ -3988,6 +4071,69 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
 
+  /organizations/{id}/review-policy:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: string, pattern: '^[a-f\d]{24}$' }
+    get:
+      tags: [Organizations]
+      summary: The company's own review criteria
+      description: Owner and staff of the organization. Rules are applied on top of the platform criteria when a member reviews a contract of the same type.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReviewPolicy' }
+        '403': { description: Not a member of this organization }
+    put:
+      tags: [Organizations]
+      summary: Owner replaces the company's review criteria
+      description: Replaces every rule. Keep a rule by sending its code; rules without a code get a new one. Rules can only use values the platform already reads, so saving a policy never adds AI calls.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [revision, rules]
+              additionalProperties: false
+              properties:
+                revision: { type: integer, minimum: 0, description: The revision last read }
+                rules: { type: array, maxItems: 100, items: { $ref: '#/components/schemas/PolicyRuleInput' } }
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReviewPolicy' }
+        '400': { description: INVALID_POLICY_RULE, the message names the rule and the problem }
+        '403': { description: Not the owner of this organization }
+        '409': { description: REVIEW_POLICY_CHANGED, someone saved the policy since it was read }
+
+  /organizations/{id}/review-policy/options:
+    get:
+      tags: [Organizations]
+      summary: What a company rule can use, per contract type
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, pattern: '^[a-f\d]{24}$' }
+        - in: query
+          name: contractType
+          schema: { type: string, enum: [sales, service, office_lease, labor] }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReviewPolicyOptions' }
+        '400': { description: Contract type not reviewed by business accounts }
+        '403': { description: Not a member of this organization }
+
   /organizations/{id}:
     parameters:
       - in: path
@@ -4389,7 +4535,7 @@ paths:
     get:
       tags: [Contracts]
       summary: Criteria a review of this contract will apply
-      description: Uses the confirmed contract type, the user's party and the active playbook. Criteria written for the other party are marked other_party.
+      description: Uses the confirmed contract type, the user's party and the active playbook. Criteria written for the other party are marked other_party. For an organization contract, the criteria of the organization review policy for this contract type are added as the topic "Chính sách công ty" (group policy, basis company).
       parameters:
         - in: path
           name: id
@@ -4964,6 +5110,7 @@ paths:
                           missing: { type: integer }
                           negotiable: { type: integer }
                           drafting: { type: integer }
+                          policy: { type: integer }
                           unverified: { type: integer }
                           total: { type: integer }
         '404':

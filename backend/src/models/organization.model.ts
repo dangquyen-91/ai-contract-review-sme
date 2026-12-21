@@ -31,6 +31,42 @@ const verificationSchema = new Schema(
   { _id: false },
 );
 
+export const POLICY_TEST_KINDS = ['stated', 'at_most', 'at_least', 'clause_present'] as const;
+
+const policyTestSchema = new Schema(
+  {
+    kind: { type: String, enum: POLICY_TEST_KINDS, required: true },
+    field: { type: String },
+    limit: { type: Number },
+    clauseType: { type: String },
+  },
+  { _id: false },
+);
+
+export const policyRuleSchema = new Schema(
+  {
+    code: { type: String, required: true },
+    contractType: { type: String, required: true },
+    party: { type: String },
+    title: { type: String, required: true },
+    reason: { type: String },
+    baseCheck: { type: String },
+    test: { type: policyTestSchema, required: true },
+  },
+  { _id: false },
+);
+
+export const reviewPolicySchema = new Schema(
+  {
+    rules: { type: [policyRuleSchema], default: [] },
+    revision: { type: Number, required: true },
+    nextCode: { type: Number, required: true },
+    updatedAt: { type: Date, required: true },
+    updatedBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+  },
+  { _id: false },
+);
+
 const organizationSchema = new Schema(
   {
     name: { type: String, required: true, trim: true },
@@ -53,6 +89,7 @@ const organizationSchema = new Schema(
     verification: { type: verificationSchema, default: undefined },
     // Set once, by the first approval: the 7-day trial runs from that day.
     trialStartedAt: Date,
+    reviewPolicy: { type: reviewPolicySchema, default: undefined, select: false },
   },
   { timestamps: true },
 );

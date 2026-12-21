@@ -1,10 +1,12 @@
 import type { ClauseCategory } from '../../models/clauseTypeTaxonomy.model';
 import { DOCUMENT_CHECKS, DocumentCheck, VAGUE_TERMS } from './documentChecks.data';
 import { DocumentFinding, runDocumentChecks } from './documentChecks.service';
+import type { PolicyRule } from './companyPolicy.service';
 import {
   ArticleRefResult,
   ArticleRefStatus,
   applicableChecks,
+  fieldsUsedBy,
   playbookArticleRefs,
   verifyPlaybookArticleRefs,
 } from './playbook.service';
@@ -16,11 +18,12 @@ import {
 } from './playbookEvidence.service';
 import {
   CheckBasis,
-  CheckGroup,
+  CheckTest,
   ContractFact,
   FAILED_CHECK_LABELS,
   FieldCondition,
   FieldKind,
+  IssueGroup,
   LegalArticleRef,
   LimitTier,
   NOT_CHECKED_LABEL,
@@ -34,6 +37,10 @@ import { foldForMatch } from './quoteMatching';
 
 export type CheckOutcome = 'passed' | 'failed' | 'not_applicable' | 'not_checked' | 'unverified';
 
+export type ResultBasis = CheckBasis | { kind: 'company'; statement: string };
+
+export const COMPANY_TOPIC = 'Chính sách công ty';
+
 export interface VerifiedArticle {
   ref: LegalArticleRef;
   status: ArticleRefStatus;
@@ -42,7 +49,7 @@ export interface VerifiedArticle {
 
 export interface CheckResult {
   code: string;
-  group: CheckGroup;
+  group: IssueGroup;
   topic: string;
   title: string;
   outcome: CheckOutcome;
@@ -58,7 +65,8 @@ export interface CheckResult {
   conditions?: FieldCondition[];
   limitKind?: 'at_most' | 'at_least';
   facts: FactEvidence[];
-  basis: CheckBasis;
+  basis: ResultBasis;
+  expectedClauseType?: ClauseCategory;
   legalArticles: VerifiedArticle[];
   fallback?: { statement: string; article: VerifiedArticle };
   noVerifiedLegalBasis?: boolean;
@@ -101,6 +109,7 @@ export interface EvaluateInput {
   clauses: EvidenceClause[];
   evidence: ContractEvidence;
   playbook: PlaybookRegistry;
+  policyRules?: PolicyRule[];
 }
 
 type RawStatus = 'pass' | 'fail' | 'na' | 'unknown';
@@ -125,6 +134,9 @@ export const UNIT_SUFFIX: Partial<Record<FieldKind, string>> = {
 };
 const UNCERTAIN_REASON = 'Không xác minh được thông tin trích từ hợp đồng.';
 const OTHER_PARTY_REASON = 'Tiêu chí này dành cho bên còn lại của hợp đồng.';
+const NO_PARTY_REASON = 'Chưa chọn bên của bạn trong hợp đồng nên chưa áp dụng tiêu chí dành riêng cho một bên.';
+const FIELD_NOT_READ_REASON = 'Thông tin này không còn được hệ thống đọc cho loại hợp đồng này.';
+const COMPANY_WHY = 'Công ty đã đặt tiêu chí này làm chuẩn nội bộ cho hợp đồng loại này.';
 const lowerFirst = (text: string) => text.charAt(0).toLocaleLowerCase('vi') + text.slice(1);
 
 function vagueTermIn(value: string): string | undefined {
@@ -155,7 +167,7 @@ function numericValue(evidence: FieldEvidence): number | 'absent' | 'unknown' {
 }
 
 function runTest(
-  check: PlaybookCheck,
+  test: CheckTest,
   fieldOf: (key: string) => FieldEvidence,
   definitionOf: (key: string) => PlaybookField | undefined,
   factOf: FactLookup,
@@ -163,7 +175,6 @@ function runTest(
   presentClauseTypes: Set<ClauseCategory>,
   evidence: ContractEvidence,
 ): RawResult {
-  const test = check.test;
   switch (test.kind) {
     case 'stated': {
       const field = fieldOf(test.field);
@@ -240,7 +251,7 @@ function runTest(
 
 const refKey = (ref: LegalArticleRef) => `${ref.sourceCode}:${ref.article}:${ref.clause ?? ''}:${ref.verifyText}`;
 
-function labelFor(group: CheckGroup, outcome: CheckOutcome) {
+function labelFor(group: IssueGroup, outcome: CheckOutcome) {
   if (outcome === 'failed') return FAILED_CHECK_LABELS[group];
   if (outcome === 'unverified') return UNVERIFIED_COMPLIANCE_LABEL;
   if (outcome === 'not_checked') return NOT_CHECKED_LABEL;
@@ -291,7 +302,7 @@ function evaluateCheck(check: PlaybookCheck, ctx: CheckContext): CheckResult {
   }
   const neutral = Boolean((partyRoles || requiresUserParty) && !ctx.userParty) || undefined;
 
-  const raw = runTest(check, ctx.fieldOf, ctx.definitionOf, factOf, ctx.factLabel, ctx.presentClauseTypes, ctx.evidence);
+  const raw = runTest(check.test, ctx.fieldOf, ctx.definitionOf, factOf, ctx.factLabel, ctx.presentClauseTypes, ctx.evidence);
   let outcome: CheckOutcome =
     raw.status === 'pass' ? 'passed' : raw.status === 'na' ? 'not_applicable' : raw.status === 'unknown' ? 'not_checked' : 'failed';
   let reason = raw.reason;
@@ -358,11 +369,142 @@ function evaluateCheck(check: PlaybookCheck, ctx: CheckContext): CheckResult {
   return result;
 }
 
+interface PolicySource {
+  topic: string;
+  fields: Record<string, FieldEvidence>;
+  definitions: PlaybookField[];
+  usedKeys: Set<string>;
+  collected: boolean;
+}
+
+interface PolicyContext {
+  userParty?: string;
+  sources: PolicySource[];
+  evidence: ContractEvidence;
+  presentClauseTypes: Set<ClauseCategory>;
+  factLabel: (fact: ContractFact) => string;
+}
+
+type PolicyCheckTest = Extract<CheckTest, { kind: PolicyRule['test']['kind'] }>;
+
+function policyTestOf(rule: PolicyRule): PolicyCheckTest | undefined {
+  const { kind, field, limit, clauseType } = rule.test;
+  if (kind === 'clause_present') return clauseType ? { kind, clauseType: clauseType as ClauseCategory } : undefined;
+  if (!field) return undefined;
+  if (kind === 'stated') return { kind, field };
+  return limit === undefined ? undefined : { kind, field, limit };
+}
+
+function evaluatePolicyRule(rule: PolicyRule, ctx: PolicyContext): CheckResult {
+  const base: Omit<CheckResult, 'outcome'> = {
+    code: rule.code,
+    group: 'policy',
+    topic: COMPANY_TOPIC,
+    title: rule.title,
+    evidence: [],
+    fields: {},
+    facts: [],
+    basis: { kind: 'company', statement: rule.reason ?? rule.title },
+    legalArticles: [],
+    whyItMatters: rule.reason ?? COMPANY_WHY,
+  };
+  const notChecked = (reason: string): CheckResult => ({ ...base, outcome: 'not_checked', label: NOT_CHECKED_LABEL, reason });
+  if (rule.party && !ctx.userParty) return { ...base, outcome: 'not_applicable', reason: NO_PARTY_REASON };
+  if (rule.party && rule.party !== ctx.userParty) return { ...base, outcome: 'not_applicable', reason: OTHER_PARTY_REASON };
+  const test = policyTestOf(rule);
+  if (!test) return notChecked('Tiêu chí công ty thiếu thông tin cần để đối chiếu.');
+
+  let source: PolicySource | undefined;
+  if (test.kind !== 'clause_present') {
+    const owners = ctx.sources.filter((item) => item.usedKeys.has(test.field));
+    if (owners.length === 0) return notChecked(FIELD_NOT_READ_REASON);
+    source = owners.find((item) => item.collected);
+    if (!source) {
+      return notChecked(`Hợp đồng không có điều khoản về ${lowerFirst(owners[0].topic)} nên hệ thống chưa đọc thông tin này.`);
+    }
+  }
+  const fieldOf = (key: string) => source?.fields[key] ?? { key, state: 'absent' as const };
+  const definitionOf = (key: string) => source?.definitions.find((field) => field.key === key);
+  const raw = runTest(test, fieldOf, definitionOf, () => 'unknown', ctx.factLabel, ctx.presentClauseTypes, ctx.evidence);
+  const outcome: CheckOutcome =
+    raw.status === 'pass' ? 'passed' : raw.status === 'na' ? 'not_applicable' : raw.status === 'unknown' ? 'not_checked' : 'failed';
+  let reason = raw.reason;
+  if (outcome === 'not_applicable' && !reason) {
+    reason = `Hợp đồng không ghi ${lowerFirst(definitionOf(raw.used[0]?.key ?? '')?.label ?? 'thông tin này')}, nên không có giá trị để đối chiếu.`;
+  }
+  return {
+    ...base,
+    outcome,
+    label: labelFor('policy', outcome),
+    clauseIndex:
+      test.kind === 'clause_present'
+        ? ctx.evidence.clauseCoverage[test.clauseType]?.clauseIndex
+        : raw.used.find((field) => field.clauseIndex !== undefined)?.clauseIndex,
+    observed: raw.observed,
+    limit: raw.limit,
+    vagueTerm: raw.vagueTerm,
+    reason,
+    evidence: raw.used,
+    fields: Object.fromEntries(
+      raw.used.map((field) => {
+        const definition = definitionOf(field.key);
+        return [field.key, { label: definition?.label ?? field.key, unit: (definition && UNIT_SUFFIX[definition.kind]) ?? '' }];
+      }),
+    ),
+    limitKind: test.kind === 'at_least' ? 'at_least' : test.kind === 'at_most' ? 'at_most' : undefined,
+    expectedClauseType: test.kind === 'clause_present' ? test.clauseType : undefined,
+  };
+}
+
+function policySources(playbook: PlaybookRegistry, contractType: string, evidence: ContractEvidence): PolicySource[] {
+  const usedKeys = (checks: PlaybookCheck[]) =>
+    new Set(applicableChecks(checks, contractType).flatMap((check) => fieldsUsedBy(check.test).map((use) => use.field)));
+  const contractPlaybook = playbook.getContractPlaybook(contractType);
+  return [
+    ...playbook.clausePlaybooks.map((clausePlaybook) => {
+      const collected = evidence.playbooks.find((group) => group.playbook === clausePlaybook);
+      return {
+        topic: clausePlaybook.title,
+        fields: collected?.fields ?? {},
+        definitions: clausePlaybook.fields,
+        usedKeys: usedKeys(clausePlaybook.checks),
+        collected: Boolean(collected),
+      };
+    }),
+    ...(contractPlaybook
+      ? [
+          {
+            topic: contractPlaybook.title,
+            fields: evidence.contractFields,
+            definitions: contractPlaybook.fields,
+            usedKeys: usedKeys(contractPlaybook.checks),
+            collected: true,
+          },
+        ]
+      : []),
+  ];
+}
+
+export function policyCoverageTopics(rules: PolicyRule[] | undefined, topicOf: (clauseType: string) => string) {
+  return (rules ?? []).flatMap((rule) =>
+    rule.test.kind === 'clause_present' && rule.test.clauseType
+      ? [{ clauseType: rule.test.clauseType as ClauseCategory, topic: topicOf(rule.test.clauseType) }]
+      : [],
+  );
+}
+
 function overlaps(a: { startOffset?: number; endOffset?: number }, b: { startOffset: number; endOffset: number }) {
   return a.startOffset !== undefined && a.endOffset !== undefined && a.startOffset < b.endOffset && b.startOffset < a.endOffset;
 }
 
-export async function evaluateContract({ contractType, userParty, clauses, evidence, playbook }: EvaluateInput): Promise<PlaybookEvaluation> {
+export async function evaluateContract({
+  contractType,
+  userParty,
+  clauses,
+  evidence,
+  playbook,
+  policyRules,
+}: EvaluateInput): Promise<PlaybookEvaluation> {
   const presentClauseTypes = new Set(clauses.flatMap((clause) => clause.clauseTypes));
   const contractPlaybook = playbook.getContractPlaybook(contractType);
   const factLabel = (fact: ContractFact) => playbook.fact(fact)?.label ?? fact;
@@ -391,7 +533,7 @@ export async function evaluateContract({ contractType, userParty, clauses, evide
   const statuses = await verifyPlaybookArticleRefs(playbookArticleRefs(units.flatMap((unit) => unit.checks)));
   const articleStatus = new Map(statuses.map((result) => [refKey(result.ref), result]));
 
-  const results = units.flatMap((unit) =>
+  const playbookResults = units.flatMap((unit) =>
     unit.checks.map((check) =>
       evaluateCheck(check, {
         topic: unit.topic,
@@ -407,6 +549,12 @@ export async function evaluateContract({ contractType, userParty, clauses, evide
       }),
     ),
   );
+  const companyRules = (policyRules ?? []).filter((rule) => rule.contractType === contractType);
+  const sources = companyRules.length ? policySources(playbook, contractType, evidence) : [];
+  const results = [
+    ...playbookResults,
+    ...companyRules.map((rule) => evaluatePolicyRule(rule, { userParty, sources, evidence, presentClauseTypes, factLabel })),
+  ];
 
   const conflictFields = evidence.playbooks.flatMap((group) =>
     group.playbook.fields.flatMap((field) => {

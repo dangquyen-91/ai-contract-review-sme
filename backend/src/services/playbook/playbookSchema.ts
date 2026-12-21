@@ -5,7 +5,7 @@ import { LEGAL_SOURCE_CATALOG, LegalSourceCode } from '../legal/legalSourceCatal
 export const CHECK_GROUPS = ['clarity', 'completeness', 'balance', 'compliance'] as const;
 export type CheckGroup = (typeof CHECK_GROUPS)[number];
 
-export const ISSUE_GROUPS = [...CHECK_GROUPS, 'drafting'] as const;
+export const ISSUE_GROUPS = [...CHECK_GROUPS, 'drafting', 'policy'] as const;
 export type IssueGroup = (typeof ISSUE_GROUPS)[number];
 
 export const FAILED_CHECK_LABELS: Record<IssueGroup, string> = {
@@ -14,6 +14,7 @@ export const FAILED_CHECK_LABELS: Record<IssueGroup, string> = {
   balance: 'Nên thương lượng',
   compliance: 'Vi phạm',
   drafting: 'Lỗi soạn thảo',
+  policy: 'Trái chuẩn công ty',
 };
 
 export const UNVERIFIED_COMPLIANCE_LABEL = 'Chưa xác minh được';
