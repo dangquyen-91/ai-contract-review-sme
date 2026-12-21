@@ -16,6 +16,8 @@ export const policyTestSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('stated'), field: identifier }).strict(),
   z.object({ kind: z.literal('at_most'), field: identifier, limit }).strict(),
   z.object({ kind: z.literal('at_least'), field: identifier, limit }).strict(),
+  z.object({ kind: z.literal('is_true'), field: identifier }).strict(),
+  z.object({ kind: z.literal('is_false'), field: identifier }).strict(),
   z.object({ kind: z.literal('clause_present'), clauseType: z.enum(CLAUSE_CATEGORIES) }).strict(),
 ]);
 

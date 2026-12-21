@@ -431,6 +431,7 @@ components:
         aspect: { type: string, enum: [who, what, how_much, when, where, how, condition] }
         kind: { type: string, enum: [party, text, money, number, percent, interest_rate, months, days, hours, date_or_event, boolean] }
         deferrable: { type: boolean, description: The contract may defer this value to another document }
+        contractTypes: { type: array, items: { type: string }, description: 'Contract types whose organization review policy may use this field even when no criterion of that type uses it; the field is then read only for organizations whose policy needs it' }
         extraction: { type: string, maxLength: 2000, description: Instruction sent to the AI to read this value from the contract }
     PlaybookLimitTier:
       type: object
@@ -1771,8 +1772,11 @@ components:
       type: object
       required: [kind]
       properties:
-        kind: { type: string, enum: [stated, at_most, at_least, clause_present] }
-        field: { type: string, description: Field key from the options; required except for clause_present }
+        kind:
+          type: string
+          enum: [stated, at_most, at_least, is_true, is_false, clause_present]
+          description: 'stated = a text field must be written clearly; at_most / at_least = a numeric field within the limit; is_true = a yes/no field must hold ("Phải có"); is_false = it must not hold ("Không được có"); clause_present = the contract must have a clause of clauseType'
+        field: { type: string, description: Field key from the options; required except for clause_present. Yes/no fields take only is_true or is_false }
         limit: { type: number, minimum: 0, description: Required for at_most and at_least }
         clauseType: { type: string, description: Clause type code; required for clause_present }
 
@@ -1813,7 +1817,7 @@ components:
       type: object
       properties:
         playbookVersion: { type: string }
-        testKinds: { type: array, items: { type: object, properties: { code: { type: string }, label: { type: string }, needsField: { type: boolean }, numeric: { type: boolean } } } }
+        testKinds: { type: array, items: { type: object, properties: { code: { type: string }, label: { type: string }, needsField: { type: boolean }, fieldKind: { type: string, nullable: true, enum: [text, numeric, boolean], description: Kind of field the test takes } } } }
         clauseTypes: { type: array, items: { type: object, properties: { code: { type: string }, name: { type: string } } } }
         contractTypes:
           type: array
@@ -1824,7 +1828,7 @@ components:
               parties: { type: array, items: { type: object, properties: { code: { type: string }, name: { type: string } } } }
               fields:
                 type: array
-                description: Contract values the platform already reads for this contract type; rules can only use these
+                description: Contract values declared by the playbooks that apply to this contract type; rules can only use these. A field no criterion uses is read only for organizations whose policy needs it
                 items:
                   type: object
                   properties:
@@ -1833,6 +1837,7 @@ components:
                     kind: { type: string }
                     unit: { type: string }
                     numeric: { type: boolean }
+                    boolean: { type: boolean, description: Yes/no field, used with is_true or is_false }
                     topic: { type: string }
               checks:
                 type: array

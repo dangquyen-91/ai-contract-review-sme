@@ -563,6 +563,7 @@ export async function runPlaybookReview(
       signal,
       playbook: registry,
       coverageTopics: policyCoverageTopics(policyRules, (clauseType) => getTaxonomyByCodes([clauseType])[0]?.name ?? clauseType),
+      extraFields: policyRules.flatMap((rule) => (rule.test.field ? [rule.test.field] : [])),
     });
 
     onProgress?.('evaluating_checks');

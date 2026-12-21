@@ -3,7 +3,7 @@ import { ContractProfileModel } from '../../models/contractProfile.model';
 import { OrganizationModel } from '../../models/organization.model';
 import { getTaxonomyByCodes } from '../analysis/clauseTypeTaxonomy.service';
 import { BUSINESS_REVIEW_TYPES } from '../contract/personalReviewPolicy';
-import { applicableChecks, fieldsUsedBy } from './playbook.service';
+import { applicableChecks, policyFieldKeys } from './playbook.service';
 import { UNIT_SUFFIX } from './playbookEvaluation.service';
 import type { PlaybookRegistry } from './playbookRegistry';
 import { getActivePlaybook } from './playbookRelease.service';
@@ -11,7 +11,7 @@ import { CheckBasis, NUMERIC_FIELD_KINDS, PlaybookCheck, PlaybookField } from '.
 import type { PolicyRuleInput, SaveReviewPolicyInput } from '../../validations/reviewPolicy.validation';
 
 export interface PolicyTest {
-  kind: 'stated' | 'at_most' | 'at_least' | 'clause_present';
+  kind: 'stated' | 'at_most' | 'at_least' | 'is_true' | 'is_false' | 'clause_present';
   field?: string;
   limit?: number;
   clauseType?: string;
@@ -38,6 +38,7 @@ interface PolicyField {
   kind: PlaybookField['kind'];
   unit: string;
   numeric: boolean;
+  boolean: boolean;
   topic: string;
 }
 
@@ -94,19 +95,22 @@ function optionsFor(
   const units = [
     ...registry.clausePlaybooks.map((playbook) => ({ topic: playbook.title, playbook })),
     ...(contractPlaybook ? [{ topic: contractPlaybook.title, playbook: contractPlaybook }] : []),
-  ].map(({ topic, playbook }) => ({ topic, fields: playbook.fields, checks: applicableChecks(playbook.checks, profile.code) }));
+  ].map(({ topic, playbook }) => {
+    const keys = policyFieldKeys(playbook, profile.code);
+    return { topic, fields: playbook.fields.filter((field) => keys.has(field.key)), checks: applicableChecks(playbook.checks, profile.code) };
+  });
 
   const fields = new Map<string, PolicyField>();
   for (const unit of units) {
-    const used = new Set(unit.checks.flatMap((check) => fieldsUsedBy(check.test).map((use) => use.field)));
     for (const field of unit.fields) {
-      if (!used.has(field.key) || fields.has(field.key)) continue;
+      if (fields.has(field.key)) continue;
       fields.set(field.key, {
         key: field.key,
         label: field.label,
         kind: field.kind,
         unit: UNIT_SUFFIX[field.kind] ?? '',
         numeric: NUMERIC_FIELD_KINDS.includes(field.kind),
+        boolean: field.kind === 'boolean',
         topic: unit.topic,
       });
     }
@@ -145,10 +149,12 @@ export async function getReviewPolicyOptions(contractType?: string) {
   return {
     playbookVersion: registry.version,
     testKinds: [
-      { code: 'stated', label: 'Phải ghi rõ', needsField: true, numeric: false },
-      { code: 'at_most', label: 'Tối đa', needsField: true, numeric: true },
-      { code: 'at_least', label: 'Tối thiểu', needsField: true, numeric: true },
-      { code: 'clause_present', label: 'Phải có điều khoản', needsField: false, numeric: false },
+      { code: 'stated', label: 'Phải ghi rõ', needsField: true, fieldKind: 'text' },
+      { code: 'at_most', label: 'Tối đa', needsField: true, fieldKind: 'numeric' },
+      { code: 'at_least', label: 'Tối thiểu', needsField: true, fieldKind: 'numeric' },
+      { code: 'is_true', label: 'Phải có', needsField: true, fieldKind: 'boolean' },
+      { code: 'is_false', label: 'Không được có', needsField: true, fieldKind: 'boolean' },
+      { code: 'clause_present', label: 'Phải có điều khoản', needsField: false, fieldKind: null },
     ],
     clauseTypes: getTaxonomyByCodes(
       [...new Set(registry.clausePlaybooks.flatMap((playbook) => playbook.clauseTypes))].sort(),
@@ -171,6 +177,10 @@ function defaultTitle(test: PolicyTest, field?: PolicyField) {
       return `${measured} tối đa ${formatNumber(test.limit ?? 0)}${field?.unit ?? ''}`;
     case 'at_least':
       return `${measured} ít nhất ${formatNumber(test.limit ?? 0)}${field?.unit ?? ''}`;
+    case 'is_true':
+      return `Phải có: ${label}`;
+    case 'is_false':
+      return `Không được có: ${label}`;
     case 'clause_present':
       return `Phải có điều khoản ${lowerFirst(clauseTypeName(test.clauseType) ?? test.clauseType ?? '')}`;
   }
@@ -187,6 +197,12 @@ function problemOf(rule: PolicyRule | PolicyRuleInput, options?: ContractTypeOpt
   if (!field) return `thông tin "${test.field}" không được hệ thống đọc cho ${options.contractType.name}`;
   if ((test.kind === 'at_most' || test.kind === 'at_least') && !field.numeric) {
     return `"${field.label}" không phải giá trị số nên không so ngưỡng được`;
+  }
+  if ((test.kind === 'is_true' || test.kind === 'is_false') && !field.boolean) {
+    return `"${field.label}" không phải thông tin có/không`;
+  }
+  if (test.kind === 'stated' && field.boolean) {
+    return `"${field.label}" là thông tin có/không, hãy dùng "Phải có" hoặc "Không được có"`;
   }
   if (!rule.baseCheck) return undefined;
   const base = options.checks.find((check) => check.code === rule.baseCheck);

@@ -31,7 +31,7 @@ const verificationSchema = new Schema(
   { _id: false },
 );
 
-export const POLICY_TEST_KINDS = ['stated', 'at_most', 'at_least', 'clause_present'] as const;
+export const POLICY_TEST_KINDS = ['stated', 'at_most', 'at_least', 'is_true', 'is_false', 'clause_present'] as const;
 
 const policyTestSchema = new Schema(
   {

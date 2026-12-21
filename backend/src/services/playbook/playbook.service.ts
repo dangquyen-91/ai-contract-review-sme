@@ -166,6 +166,14 @@ export function findPlaybookProblems(
     checkCodes.add(code);
   };
 
+  const checkFieldScopes = (label: string, fields: PlaybookField[]) => {
+    for (const field of fields) {
+      for (const code of field.contractTypes ?? []) {
+        if (!profiles.some((profile) => profile.code === code)) problems.push(`${label} field ${field.key}: unknown contract type "${code}"`);
+      }
+    }
+  };
+
   const clauseTypes = new Set<string>();
   for (const playbook of clausePlaybooks) {
     const label = playbook.clauseTypes.join('/');
@@ -175,6 +183,7 @@ export function findPlaybookProblems(
       clauseTypes.add(type);
     }
     const fields = indexFields(label, playbook.fields, problems);
+    checkFieldScopes(label, playbook.fields);
     for (const { aspect } of playbook.notApplicable) {
       if (playbook.fields.some((field) => field.aspect === aspect)) {
         problems.push(`${label}: aspect "${aspect}" is marked not applicable but has fields`);
@@ -195,6 +204,7 @@ export function findPlaybookProblems(
       problems.push(`${label}: unknown contract type`);
     }
     const fields = indexFields(label, playbook.fields, problems);
+    checkFieldScopes(label, playbook.fields);
     for (const check of playbook.checks) {
       claimCode(label, check.code);
       problems.push(...findCheckProblems(check, { label, contractType: playbook.contractType, fields, profiles, facts }));
@@ -242,6 +252,15 @@ function findRequiredContentProblems(playbook: ContractPlaybook, checkByCode: Ma
 export function applicableChecks(checks: PlaybookCheck[], contractType: string) {
   return checks.filter(
     (check) => check.review.status === 'approved' && check.appliesTo.contractTypes.includes(contractType),
+  );
+}
+
+export function policyFieldKeys(playbook: { fields: PlaybookField[]; checks: PlaybookCheck[] }, contractType: string) {
+  const checks = applicableChecks(playbook.checks, contractType);
+  if (checks.length === 0) return new Set<string>();
+  const used = new Set(checks.flatMap((check) => fieldsUsedBy(check.test).map((use) => use.field)));
+  return new Set(
+    playbook.fields.filter((field) => used.has(field.key) || field.contractTypes?.includes(contractType)).map((field) => field.key),
   );
 }
 

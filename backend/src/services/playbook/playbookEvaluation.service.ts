@@ -6,8 +6,8 @@ import {
   ArticleRefResult,
   ArticleRefStatus,
   applicableChecks,
-  fieldsUsedBy,
   playbookArticleRefs,
+  policyFieldKeys,
   verifyPlaybookArticleRefs,
 } from './playbook.service';
 import {
@@ -385,13 +385,15 @@ interface PolicyContext {
   factLabel: (fact: ContractFact) => string;
 }
 
-type PolicyCheckTest = Extract<CheckTest, { kind: PolicyRule['test']['kind'] }>;
+type PolicyCheckTest = Extract<CheckTest, { kind: PolicyRule['test']['kind'] | 'fails_when_all' }>;
 
 function policyTestOf(rule: PolicyRule): PolicyCheckTest | undefined {
   const { kind, field, limit, clauseType } = rule.test;
   if (kind === 'clause_present') return clauseType ? { kind, clauseType: clauseType as ClauseCategory } : undefined;
   if (!field) return undefined;
   if (kind === 'stated') return { kind, field };
+  if (kind === 'is_true') return { kind: 'fails_when_all', conditions: [{ field, op: 'not_stated' }] };
+  if (kind === 'is_false') return { kind: 'fails_when_all', conditions: [{ field, op: 'is_true' }] };
   return limit === undefined ? undefined : { kind, field, limit };
 }
 
@@ -415,8 +417,9 @@ function evaluatePolicyRule(rule: PolicyRule, ctx: PolicyContext): CheckResult {
   if (!test) return notChecked('Tiêu chí công ty thiếu thông tin cần để đối chiếu.');
 
   let source: PolicySource | undefined;
-  if (test.kind !== 'clause_present') {
-    const owners = ctx.sources.filter((item) => item.usedKeys.has(test.field));
+  if (rule.test.field) {
+    const field = rule.test.field;
+    const owners = ctx.sources.filter((item) => item.usedKeys.has(field));
     if (owners.length === 0) return notChecked(FIELD_NOT_READ_REASON);
     source = owners.find((item) => item.collected);
     if (!source) {
@@ -451,14 +454,13 @@ function evaluatePolicyRule(rule: PolicyRule, ctx: PolicyContext): CheckResult {
         return [field.key, { label: definition?.label ?? field.key, unit: (definition && UNIT_SUFFIX[definition.kind]) ?? '' }];
       }),
     ),
+    conditions: test.kind === 'fails_when_all' ? test.conditions : undefined,
     limitKind: test.kind === 'at_least' ? 'at_least' : test.kind === 'at_most' ? 'at_most' : undefined,
     expectedClauseType: test.kind === 'clause_present' ? test.clauseType : undefined,
   };
 }
 
 function policySources(playbook: PlaybookRegistry, contractType: string, evidence: ContractEvidence): PolicySource[] {
-  const usedKeys = (checks: PlaybookCheck[]) =>
-    new Set(applicableChecks(checks, contractType).flatMap((check) => fieldsUsedBy(check.test).map((use) => use.field)));
   const contractPlaybook = playbook.getContractPlaybook(contractType);
   return [
     ...playbook.clausePlaybooks.map((clausePlaybook) => {
@@ -467,7 +469,7 @@ function policySources(playbook: PlaybookRegistry, contractType: string, evidenc
         topic: clausePlaybook.title,
         fields: collected?.fields ?? {},
         definitions: clausePlaybook.fields,
-        usedKeys: usedKeys(clausePlaybook.checks),
+        usedKeys: policyFieldKeys(clausePlaybook, contractType),
         collected: Boolean(collected),
       };
     }),
@@ -477,7 +479,7 @@ function policySources(playbook: PlaybookRegistry, contractType: string, evidenc
             topic: contractPlaybook.title,
             fields: evidence.contractFields,
             definitions: contractPlaybook.fields,
-            usedKeys: usedKeys(contractPlaybook.checks),
+            usedKeys: policyFieldKeys(contractPlaybook, contractType),
             collected: true,
           },
         ]

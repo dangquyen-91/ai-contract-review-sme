@@ -102,6 +102,7 @@ export const playbookFieldSchema = z
     aspect: z.enum(ASPECTS),
     kind: z.enum(FIELD_KINDS),
     deferrable: z.boolean().optional(),
+    contractTypes: z.array(contractTypeSchema).min(1).optional(),
     extraction: text(2000),
   })
   .strict();

@@ -81,6 +81,7 @@ export interface CollectEvidenceInput {
   redactor: Redactor;
   playbook: PlaybookRegistry;
   coverageTopics?: { clauseType: ClauseCategory; topic: string }[];
+  extraFields?: string[];
   signal?: AbortSignal;
 }
 
@@ -90,9 +91,11 @@ const BATCH_CONCURRENCY = 3;
 const MAX_SEARCH_REQUESTS = 40;
 const MAX_VERIFY_ITEMS = 60;
 
-function neededFields(fields: PlaybookField[], checks: PlaybookCheck[]) {
+function neededFields(fields: PlaybookField[], checks: PlaybookCheck[], extra: ReadonlySet<string> = new Set(), contractType = '') {
   const used = new Set(checks.flatMap((check) => fieldsUsedBy(check.test).map((use) => use.field)));
-  return fields.filter((field) => used.has(field.key));
+  return fields.filter(
+    (field) => used.has(field.key) || (checks.length > 0 && extra.has(field.key) && field.contractTypes?.includes(contractType)),
+  );
 }
 
 export function factsUsedBy(checks: PlaybookCheck[], contractType: string): ContractFact[] {
@@ -567,8 +570,10 @@ export async function collectContractEvidence({
   redactor,
   playbook: registry,
   coverageTopics = [],
+  extraFields = [],
   signal,
 }: CollectEvidenceInput): Promise<ContractEvidence> {
+  const extra = new Set(extraFields);
   const contractType = context.profileCode;
   const factExtraction = (fact: ContractFact) => registry.fact(fact)?.extraction ?? fact;
   const pending: PendingClaim[] = [];
@@ -582,7 +587,7 @@ export async function collectContractEvidence({
       let group = groups.get(playbook);
       if (!group) {
         const checks = applicableChecks(playbook.checks, contractType);
-        group = { clauses: [], fields: neededFields(playbook.fields, checks), checks };
+        group = { clauses: [], fields: neededFields(playbook.fields, checks, extra, contractType), checks };
         groups.set(playbook, group);
       }
       if (!group.clauses.includes(clause)) group.clauses.push(clause);
@@ -593,7 +598,7 @@ export async function collectContractEvidence({
     if (groups.has(playbook) || !playbook.clauseTypes.some((type) => context.clauseCategories.includes(type))) continue;
     const checks = applicableChecks(playbook.checks, contractType);
     if (checks.length === 0) continue;
-    groups.set(playbook, { clauses: [], fields: neededFields(playbook.fields, checks), checks });
+    groups.set(playbook, { clauses: [], fields: neededFields(playbook.fields, checks, extra, contractType), checks });
     searchedOnly.add(playbook);
   }
 
@@ -658,7 +663,7 @@ export async function collectContractEvidence({
   }
   const contractPlaybook = registry.getContractPlaybook(contractType);
   const contractChecks = contractPlaybook ? applicableChecks(contractPlaybook.checks, contractType) : [];
-  const contractFieldList = contractPlaybook ? neededFields(contractPlaybook.fields, contractChecks) : [];
+  const contractFieldList = contractPlaybook ? neededFields(contractPlaybook.fields, contractChecks, extra, contractType) : [];
   for (const field of contractFieldList) {
     requests.push({ id: `contract.${field.key}`, field, scope: 'the whole contract', playbook: null });
   }
