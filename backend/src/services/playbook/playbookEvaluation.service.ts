@@ -43,6 +43,7 @@ export interface VerifiedArticle {
 export interface CheckResult {
   code: string;
   group: CheckGroup;
+  topic: string;
   title: string;
   outcome: CheckOutcome;
   label?: string;
@@ -115,7 +116,7 @@ interface RawResult {
 
 const TEXT_KINDS = new Set(['text', 'date_or_event', 'party']);
 const foldedVague = VAGUE_TERMS.map((term) => ({ term, folded: foldForMatch(term) }));
-const UNIT_SUFFIX: Partial<Record<FieldKind, string>> = {
+export const UNIT_SUFFIX: Partial<Record<FieldKind, string>> = {
   percent: '%',
   interest_rate: '%/năm',
   months: ' tháng',
@@ -123,6 +124,8 @@ const UNIT_SUFFIX: Partial<Record<FieldKind, string>> = {
   hours: ' giờ',
 };
 const UNCERTAIN_REASON = 'Không xác minh được thông tin trích từ hợp đồng.';
+const OTHER_PARTY_REASON = 'Tiêu chí này dành cho bên còn lại của hợp đồng.';
+const lowerFirst = (text: string) => text.charAt(0).toLocaleLowerCase('vi') + text.slice(1);
 
 function vagueTermIn(value: string): string | undefined {
   const folded = ` ${foldForMatch(value)} `;
@@ -212,7 +215,7 @@ function runTest(
       }
       const unit = UNIT_SUFFIX[definitionOf(test.field)?.kind ?? 'text'] ?? '';
       const tiers = possible
-        .map((tier) => `${tier.limit.toLocaleString('vi-VN')}${unit} nếu ${tier.facts.map((fact) => factLabel(fact).charAt(0).toLocaleLowerCase('vi') + factLabel(fact).slice(1)).join(' và ')}`)
+        .map((tier) => `${tier.limit.toLocaleString('vi-VN')}${unit} nếu ${tier.facts.map((fact) => lowerFirst(factLabel(fact))).join(' và ')}`)
         .join('; ');
       return {
         status: 'unknown',
@@ -245,6 +248,7 @@ function labelFor(group: CheckGroup, outcome: CheckOutcome) {
 }
 
 interface CheckContext {
+  topic: string;
   contractType: string;
   userParty?: string;
   fieldOf: (key: string) => FieldEvidence;
@@ -268,6 +272,7 @@ function evaluateCheck(check: PlaybookCheck, ctx: CheckContext): CheckResult {
   const base: Omit<CheckResult, 'outcome'> = {
     code: check.code,
     group: check.group,
+    topic: ctx.topic,
     title: check.title,
     evidence: [],
     fields: {},
@@ -281,7 +286,9 @@ function evaluateCheck(check: PlaybookCheck, ctx: CheckContext): CheckResult {
   };
 
   const { partyRoles, requiresUserParty, facts = [] } = check.appliesTo;
-  if (partyRoles && ctx.userParty && !partyRoles.includes(ctx.userParty)) return { ...base, outcome: 'not_applicable' };
+  if (partyRoles && ctx.userParty && !partyRoles.includes(ctx.userParty)) {
+    return { ...base, outcome: 'not_applicable', reason: OTHER_PARTY_REASON };
+  }
   const neutral = Boolean((partyRoles || requiresUserParty) && !ctx.userParty) || undefined;
 
   const raw = runTest(check, ctx.fieldOf, ctx.definitionOf, factOf, ctx.factLabel, ctx.presentClauseTypes, ctx.evidence);
@@ -289,12 +296,18 @@ function evaluateCheck(check: PlaybookCheck, ctx: CheckContext): CheckResult {
     raw.status === 'pass' ? 'passed' : raw.status === 'na' ? 'not_applicable' : raw.status === 'unknown' ? 'not_checked' : 'failed';
   let reason = raw.reason;
   if (outcome === 'not_checked' && check.group === 'compliance' && raw.observed !== undefined) outcome = 'unverified';
+  if (outcome === 'not_applicable' && !reason) {
+    const field = raw.used[0];
+    reason = `Hợp đồng không ghi ${lowerFirst(ctx.definitionOf(field?.key ?? '')?.label ?? 'thông tin này')}, nên không có giá trị để đối chiếu.`;
+  }
 
   const factEvidence = facts.map((fact) => ctx.evidence.facts[fact] ?? { fact, value: 'unknown' as const });
   if (outcome === 'failed' && facts.length > 0) {
     const states = facts.map(factOf);
-    if (states.includes(false)) outcome = 'not_applicable';
-    else if (states.includes('unknown')) {
+    if (states.includes(false)) {
+      outcome = 'not_applicable';
+      reason = `Hợp đồng không thuộc trường hợp: ${facts.filter((fact) => factOf(fact) === false).map((fact) => lowerFirst(ctx.factLabel(fact))).join('; ')}.`;
+    } else if (states.includes('unknown')) {
       outcome = check.group === 'compliance' ? 'unverified' : 'not_checked';
       reason = `Chưa xác định được: ${factEvidence.filter((f) => f.value === 'unknown').map((f) => f.fact).join(', ')}.`;
     }
@@ -356,6 +369,7 @@ export async function evaluateContract({ contractType, userParty, clauses, evide
 
   const units = [
     ...evidence.playbooks.map((group) => ({
+      topic: group.playbook.title,
       checks: applicableChecks(group.playbook.checks, contractType),
       fields: group.fields,
       definitions: group.playbook.fields,
@@ -364,6 +378,7 @@ export async function evaluateContract({ contractType, userParty, clauses, evide
     ...(contractPlaybook
       ? [
           {
+            topic: contractPlaybook.title,
             checks: applicableChecks(contractPlaybook.checks, contractType),
             fields: evidence.contractFields,
             definitions: contractPlaybook.fields,
@@ -379,6 +394,7 @@ export async function evaluateContract({ contractType, userParty, clauses, evide
   const results = units.flatMap((unit) =>
     unit.checks.map((check) =>
       evaluateCheck(check, {
+        topic: unit.topic,
         contractType,
         userParty,
         fieldOf: (key) => unit.fields[key] ?? { key, state: 'absent' },

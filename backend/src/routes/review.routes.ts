@@ -28,6 +28,7 @@ import {
 import { reviewIdParamSchema } from '../validations/review.validation';
 import { analysisFocusBodySchema } from '../validations/contract.validation';
 import { listExpertMessagesHandler, sendExpertMessageHandler } from '../controllers/expertChat.controller';
+import { getReviewCriteriaHandler } from '../controllers/criteria.controller';
 import { expertChatQuerySchema, sendExpertMessageSchema } from '../validations/expertChat.validation';
 import {
   addFindingBodySchema,
@@ -71,6 +72,8 @@ router.get(
 );
 
 router.get('/:reviewId', validate({ params: reviewIdParamSchema }), getReviewHandler);
+
+router.get('/:reviewId/criteria', validate({ params: reviewIdParamSchema }), getReviewCriteriaHandler);
 
 router.get('/:reviewId/events', validate({ params: reviewIdParamSchema }), streamReviewHandler);
 

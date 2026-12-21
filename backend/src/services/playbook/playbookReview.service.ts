@@ -7,6 +7,7 @@ import { ClauseModel } from '../../models/clause.model';
 import type { ClauseCategory } from '../../models/clauseTypeTaxonomy.model';
 import { ContractModel } from '../../models/contract.model';
 import { ContractVersionModel } from '../../models/contractVersion.model';
+import { ReviewModel } from '../../models/review.model';
 import { RiskFindingModel } from '../../models/riskFinding.model';
 import { createRedactor, placeholderInstruction, Redactor } from '../ai/redaction.service';
 import { loadChunkSnapshots } from '../analysis/risk.service';
@@ -29,6 +30,7 @@ import { CheckResult, evaluateContract, PlaybookEvaluation } from './playbookEva
 import { FALLBACK_RULE_PREFIX, FieldCondition } from './playbookSchema';
 import { foldForMatch, locateQuote } from './quoteMatching';
 import { AssessmentPoint, writeAssessment } from './reviewAssessment.service';
+import { buildCriteria } from './reviewCriteria';
 
 export type PlaybookReviewStage = 'collecting_evidence' | 'evaluating_checks' | 'preparing_suggestions' | 'saving_findings';
 
@@ -753,6 +755,7 @@ export async function runPlaybookReview(
       );
     }
     await RiskFindingModel.deleteMany({ _id: { $in: oldFindingIds } });
+    await ReviewModel.updateOne({ _id: reviewId }, { $set: { criteria: buildCriteria(evaluation) } });
 
     const issueCounts = countIssues(pending.map((item) => item.doc as IssueCountInput));
     const assessment = describeOutcome(

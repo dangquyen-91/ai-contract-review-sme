@@ -1646,6 +1646,127 @@ components:
         startOffset: { type: integer, description: 'Offset into GET /contracts/{id}/text' }
         endOffset: { type: integer }
 
+    CriterionDefinition:
+      type: object
+      description: One review criterion as it will be applied, before any contract is reviewed
+      properties:
+        code: { type: string, example: TT-06 }
+        group: { type: string, enum: [clarity, completeness, balance, compliance, drafting] }
+        failedLabel: { type: string, description: Label shown when the criterion fails, e.g. "Vi phạm" }
+        title: { type: string }
+        question: { type: string }
+        whyItMatters: { type: string }
+        basis:
+          type: object
+          properties:
+            kind: { type: string, enum: [law, criterion, practice, policy] }
+            label: { type: string, example: Quy định pháp luật }
+            statement: { type: string }
+            legalRefs: { type: array, items: { type: string }, example: ['khoản 1 Điều 468 Bộ luật Dân sự 2015'] }
+        threshold:
+          type: object
+          description: Present only for numeric limits
+          properties:
+            kind: { type: string, enum: [at_most, at_least] }
+            field: { type: string, description: Label of the contract value that is compared }
+            unit: { type: string, description: 'Suffix appended to the number as is, e.g. " ngày", "%/năm"' }
+            limit: { type: number, description: The limit, or the absolute limit of a tiered criterion }
+            tiers:
+              type: array
+              description: Limits that depend on the case; when holds the case
+              items:
+                type: object
+                properties:
+                  limit: { type: number }
+                  when: { type: string }
+        conditions: { type: array, items: { type: string }, description: Cases the criterion applies to; empty when it always applies }
+        applies:
+          type: string
+          enum: ['yes', conditional, other_party]
+          description: yes = always checked; conditional = checked only in the listed cases; other_party = written for the other party and reported as not applicable
+        notes: { type: array, items: { type: string } }
+
+    CriteriaCatalog:
+      type: object
+      properties:
+        contractType: { type: object, properties: { code: { type: string }, name: { type: string } } }
+        party: { type: object, nullable: true, properties: { code: { type: string }, name: { type: string } } }
+        parties: { type: array, items: { type: object, properties: { code: { type: string }, name: { type: string } } } }
+        playbookVersion: { type: string, description: Active playbook release whose criteria are listed }
+        summary:
+          type: object
+          properties:
+            total: { type: integer }
+            applicable: { type: integer, description: Always checked }
+            conditional: { type: integer, description: Checked only in some cases or when the contract has the clause }
+            otherParty: { type: integer }
+        requiredContent:
+          type: array
+          description: Content the law (binding law) or practice (binding practice) expects in this contract type, and the criteria that cover it
+          items:
+            type: object
+            properties:
+              legalRef: { type: string }
+              content: { type: string }
+              binding: { type: string, enum: [law, practice] }
+              checks: { type: array, items: { type: string } }
+              notChecked: { type: string }
+        topics:
+          type: array
+          items:
+            type: object
+            properties:
+              topic: { type: string, example: Giá và thanh toán }
+              scope:
+                type: string
+                enum: [always, when_clause_present]
+                description: when_clause_present = the topic is checked only if the contract has one of clauseTypes
+              clauseTypes: { type: array, items: { type: object, properties: { code: { type: string }, name: { type: string } } } }
+              criteria: { type: array, items: { $ref: '#/components/schemas/CriterionDefinition' } }
+
+    CriterionResult:
+      type: object
+      properties:
+        code: { type: string }
+        source: { type: string, enum: [playbook, document], description: document = whole-text checks VB-01..VB-06 }
+        group: { type: string, enum: [clarity, completeness, balance, compliance, drafting] }
+        topic: { type: string }
+        title: { type: string }
+        outcome: { type: string, enum: [passed, failed, not_applicable, not_checked, unverified] }
+        label: { type: string, example: Đạt, description: '"Đạt", "Không áp dụng", "Không kiểm tra được", "Chưa xác minh được" or the failed label of the group' }
+        reason: { type: string, description: Why the criterion was not applicable, not checked or unverified }
+        clauseIndex: { type: integer }
+        clauseTitle: { type: string }
+        observed: { description: Number or boolean read from the contract; text values are not kept here, oneOf: [{ type: number }, { type: boolean }] }
+        limit: { type: number }
+        limitKind: { type: string, enum: [at_most, at_least] }
+        unit: { type: string }
+        basisKind: { type: string, enum: [law, criterion, practice, policy] }
+        occurrences: { type: integer, description: Number of places a failed whole-text check was found }
+
+    ReviewCriteria:
+      type: object
+      properties:
+        reviewId: { type: string }
+        status: { type: string, enum: [queued, running, completed, failed, cancelled] }
+        available: { type: boolean, description: false for reviews that have not reached risk detection or ran before criteria were stored }
+        summary:
+          type: object
+          properties:
+            total: { type: integer }
+            passed: { type: integer }
+            failed: { type: integer }
+            notApplicable: { type: integer }
+            notChecked: { type: integer }
+            unverified: { type: integer }
+        topics:
+          type: array
+          items:
+            type: object
+            properties:
+              topic: { type: string }
+              criteria: { type: array, items: { $ref: '#/components/schemas/CriterionResult' } }
+
     IssueCounts:
       type: object
       description: Number of issues found by the playbook review of a version. total = violations + unclear + missing + negotiable + drafting; unverified points and expert referrals are counted separately and are not issues.
@@ -4264,6 +4385,28 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
 
+  /contracts/{id}/review-scope:
+    get:
+      tags: [Contracts]
+      summary: Criteria a review of this contract will apply
+      description: Uses the confirmed contract type, the user's party and the active playbook. Criteria written for the other party are marked other_party.
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, pattern: '^[a-f\d]{24}$' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CriteriaCatalog'
+        '404':
+          description: Contract not accessible in the current account
+        '409':
+          description: CONTRACT_NOT_CONFIRMED, the contract type is not confirmed yet
+
   /contracts/{id}/versions:
     parameters:
       - in: path
@@ -5132,6 +5275,32 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
 
+  /reviews/{reviewId}/criteria:
+    parameters:
+      - in: path
+        name: reviewId
+        required: true
+        schema:
+          type: string
+          pattern: '^[a-f\d]{24}$'
+    get:
+      tags: [Reviews]
+      summary: Every criterion the review checked, with its outcome
+      description: Owner, staff or personal user of the account. Lists passed, failed, not applicable, not checked and unverified criteria grouped by topic, so the result is not only the list of issues. Expert verdicts change findings, not this table.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewCriteria'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
   /reviews/{reviewId}/cancel:
     parameters:
       - in: path
@@ -5825,6 +5994,30 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/ContractProfile'
+
+  /contract-profiles/{code}/criteria:
+    get:
+      tags: [ContractProfiles]
+      summary: Published review criteria of a contract type
+      description: Any signed-in user. Lists the criteria of the active playbook for the contract type, with their legal basis and limits. With party, criteria written for the other party are marked other_party.
+      parameters:
+        - in: path
+          name: code
+          required: true
+          schema: { type: string, example: office_lease }
+        - in: query
+          name: party
+          schema: { type: string, example: lessee }
+          description: Code of one of the contract type's parties
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CriteriaCatalog'
+        '400':
+          description: Unknown contract type or a party not in it
 
   /playbook/meta:
     get:

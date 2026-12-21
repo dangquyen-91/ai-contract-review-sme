@@ -63,6 +63,13 @@ export const CHECK_TEST_KINDS = [
 ] as const;
 export const FIELD_CONDITION_OPS = ['greater_than', 'less_than', 'is_true', 'not_stated'] as const;
 export const BASIS_KINDS = ['criterion', 'practice', 'policy', 'law'] as const;
+
+export const BASIS_LABELS: Record<(typeof BASIS_KINDS)[number], string> = {
+  law: 'Quy định pháp luật',
+  criterion: 'Tiêu chí chuyên môn',
+  practice: 'Thông lệ',
+  policy: 'Chính sách hệ thống',
+};
 export const REVIEW_STATUSES = ['draft', 'approved', 'rejected'] as const;
 export type ReviewStatus = (typeof REVIEW_STATUSES)[number];
 

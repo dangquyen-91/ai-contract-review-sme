@@ -9,6 +9,7 @@ import { activeReleaseUnitIds, FACTS_UNIT_TITLE, hasPendingChanges } from './pla
 import {
   ASPECT_NAMES,
   ASPECTS,
+  BASIS_LABELS,
   CHECK_GROUPS,
   ClausePlaybook,
   clausePlaybookSchema,
@@ -291,13 +292,6 @@ async function setUnitStatus(userId: string, id: string, revision: number, statu
 
 export const retirePlaybookUnit = (userId: string, id: string, revision: number) => setUnitStatus(userId, id, revision, 'retired');
 export const restorePlaybookUnit = (userId: string, id: string, revision: number) => setUnitStatus(userId, id, revision, 'active');
-
-const BASIS_LABELS = {
-  law: 'Quy định pháp luật',
-  criterion: 'Tiêu chí chuyên môn',
-  practice: 'Thông lệ',
-  policy: 'Chính sách hệ thống',
-};
 
 const TEST_KINDS = [
   { kind: 'stated', label: 'Hợp đồng có nêu nội dung', params: ['field'], fieldNeed: 'any' },

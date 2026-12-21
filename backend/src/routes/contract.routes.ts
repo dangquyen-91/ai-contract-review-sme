@@ -27,6 +27,7 @@ import {
 } from '../controllers/contract.controller';
 import { listClausesHandler } from '../controllers/clause.controller';
 import { getShareSummaryHandler } from '../controllers/shareSummary.controller';
+import { getReviewScopeHandler } from '../controllers/criteria.controller';
 import {
   removeProposedRevisionHandler,
   updateProposedRevisionHandler,
@@ -75,6 +76,7 @@ router.post(
 
 router.get('/:id', validate({ params: contractIdParamSchema }), getContractHandler);
 router.get('/:id/review-payment', validate({ params: contractIdParamSchema }), contractReviewQuoteHandler);
+router.get('/:id/review-scope', validate({ params: contractIdParamSchema }), getReviewScopeHandler);
 
 router.get('/:id/versions', validate({ params: contractIdParamSchema }), listContractVersionsHandler);
 router.get('/:id/version-match', validate({ params: contractIdParamSchema }), getVersionMatchHandler);

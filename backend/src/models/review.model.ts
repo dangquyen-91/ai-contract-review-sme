@@ -1,6 +1,6 @@
 import { Schema, model, Types, InferSchemaType } from 'mongoose';
 import { assessmentSourceSchema, checkCoverageSchema, issueCountsSchema, keyTermSchema, summarySourceSchema } from './contractVersion.model';
-import { FINDING_GROUPS, FINDING_OUTCOMES, RISK_DETECTED_BY, RISK_FINDING_TYPES } from './riskFinding.model';
+import { BASIS_KINDS, FINDING_GROUPS, FINDING_OUTCOMES, RISK_DETECTED_BY, RISK_FINDING_TYPES } from './riskFinding.model';
 
 export const REVIEW_STATUSES = ['queued', 'running', 'completed', 'failed', 'cancelled'] as const;
 
@@ -36,6 +36,31 @@ const findingSnapshotSchema = new Schema(
     clauseIndex: { type: Number },
     clauseTitle: { type: String },
     detectedBy: { type: String, enum: RISK_DETECTED_BY },
+  },
+  { _id: false },
+);
+
+export const CRITERION_OUTCOMES = ['passed', 'failed', 'not_applicable', 'not_checked', 'unverified'] as const;
+
+export const CRITERION_SOURCES = ['playbook', 'document'] as const;
+
+const criterionResultSchema = new Schema(
+  {
+    code: { type: String, required: true },
+    source: { type: String, enum: CRITERION_SOURCES, required: true },
+    group: { type: String, enum: FINDING_GROUPS, required: true },
+    topic: { type: String, required: true },
+    title: { type: String, required: true },
+    outcome: { type: String, enum: CRITERION_OUTCOMES, required: true },
+    label: { type: String, required: true },
+    reason: { type: String },
+    clauseIndex: { type: Number },
+    observed: { type: Schema.Types.Mixed },
+    limit: { type: Number },
+    limitKind: { type: String, enum: ['at_most', 'at_least'] },
+    unit: { type: String },
+    basisKind: { type: String, enum: BASIS_KINDS, required: true },
+    occurrences: { type: Number },
   },
   { _id: false },
 );
@@ -82,6 +107,7 @@ const reviewSchema = new Schema(
     startedAt: { type: Date },
     finishedAt: { type: Date },
     result: { type: reviewResultSchema, default: undefined },
+    criteria: { type: [criterionResultSchema], default: undefined, select: false },
   },
   { timestamps: true },
 );
