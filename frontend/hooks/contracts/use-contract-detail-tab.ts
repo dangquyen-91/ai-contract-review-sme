@@ -2,7 +2,7 @@
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
-export const contractDetailTabs = ["overview", "risks", "terms", "chat", "versions"] as const;
+export const contractDetailTabs = ["overview", "risks", "criteria", "terms", "chat", "versions"] as const;
 export type ContractDetailTab = (typeof contractDetailTabs)[number];
 
 function isTab(value: string | null): value is ContractDetailTab {

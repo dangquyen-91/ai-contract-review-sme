@@ -7,6 +7,7 @@ import { IssueSummary } from "@/components/review/results/issue-summary";
 import { ReviewCoverage } from "@/components/review/results/review-coverage";
 import { ExecutiveSummary } from "@/components/review/results/executive-summary";
 import { RiskDetails } from "@/components/review/results/risk-details";
+import { ReviewCriteriaTable } from "@/components/review/criteria/review-criteria-table";
 import { FindingVerificationBadge } from "@/components/expert-verification/finding-verification-info";
 import { routes } from "@/config/routes";
 import { clauseLabel } from "@/lib/review/clause-label";
@@ -149,6 +150,11 @@ export function ReviewVersionResult({ contractId, title, run, version, current, 
         <ol className="m-0 list-none space-y-3 p-0">
           {sorted.map((finding) => <FindingItem key={finding._id ?? finding.id ?? finding.title} finding={finding} />)}
         </ol>
+      )}
+      {run.status === "completed" && (
+        <div className="overflow-hidden rounded-[14px] border border-[#e4e8ef]">
+          <ReviewCriteriaTable reviewId={run._id} />
+        </div>
       )}
     </section>
   );

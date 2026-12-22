@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react";
 import { CircleAlert, LoaderCircle } from "lucide-react";
 import { toast } from "sonner";
 import { AnalysisFocusDialog } from "@/components/review/upload/analysis-focus-dialog";
+import { CriteriaScopeDialog, type CriteriaScopeSource } from "@/components/review/criteria/criteria-scope-dialog";
 import { Button } from "@/components/ui/button";
 import { reviewableTypeLabels } from "@/config/contract-display";
 import { useDashboardOverview } from "@/hooks/dashboard/use-dashboard";
@@ -70,6 +71,7 @@ export function ContractConfirmationDialog({ contractId, contractTitle, isReview
   const [editing, setEditing] = useState<boolean | null>(null);
   const [choice, setChoice] = useState<Choice | null>(null);
   const [identity, setIdentity] = useState<UploadIdentity | null>(null);
+  const [scopeOpen, setScopeOpen] = useState(false);
   const attach = useAttachVersionMutation();
   const earlyView = contract ? confirmationView(contract) : null;
   const matchQuery = useVersionMatch(contractId, Boolean(earlyView) && earlyView !== "reading" && earlyView !== "classifying" && earlyView !== "extraction_failed");
@@ -107,6 +109,13 @@ export function ContractConfirmationDialog({ contractId, contractTitle, isReview
   const industryName = (code: string | null) => industries.find((item) => item.code === code)?.name ?? null;
   const effectiveIndustryName = selectedIndustry ? industryName(selectedIndustry) ?? selectedIndustry : organizationIndustryName;
   const changed = !contract.type || selected.type !== contract.type || selectedParty !== contract.ourParty || selectedIndustry !== storedIndustry;
+
+  const scopeSource: CriteriaScopeSource | null = !selected.type
+    ? null
+    : contract.type && !changed
+      ? { kind: "contract", contractId }
+      : { kind: "type", contractType: selected.type, party: selectedParty, industry: selectedIndustry ?? (organizationIndustryName ? organizationIndustry ?? undefined : undefined), withoutPolicy: !personal };
+  const scopeButton = scopeSource && <Button variant="link" size="sm" className="h-auto p-0" onClick={() => setScopeOpen(true)}>Xem các tiêu chí sẽ kiểm tra</Button>;
 
   function startEditing() {
     setChoice(selected);
@@ -207,7 +216,7 @@ export function ContractConfirmationDialog({ contractId, contractTitle, isReview
     {selectedParty && <><dt>Bạn là</dt><dd>{withNames(selectedParty)}</dd></>}
     {otherPartyNames(contract, selectedParty).length > 0 && <><dt>Bên còn lại</dt><dd>{otherPartyNames(contract, selectedParty).join(", ")}</dd></>}
     <dt>Ngành</dt><dd>{effectiveIndustryName ?? "Không áp dụng tiêu chí ngành"}{!selectedIndustry && organizationIndustryName && <span className="ml-2 font-normal text-muted-foreground">(theo tổ chức)</span>}</dd>
-    <dd className="col-span-2"><Button variant="ghost" size="sm" className="-ml-2" onClick={startEditing} disabled={busy}>Sửa</Button></dd>
+    <dd className="col-span-2 flex flex-wrap items-center gap-3"><Button variant="ghost" size="sm" className="-ml-2" onClick={startEditing} disabled={busy}>Sửa</Button>{scopeButton}</dd>
   </dl>;
 
   const editor = canChoose && showEdit && <div className="mb-4 rounded-lg border border-border p-3.5">
@@ -225,6 +234,7 @@ export function ContractConfirmationDialog({ contractId, contractTitle, isReview
       {industries.map((item) => <Chip key={item.code} selected={selectedIndustry === item.code} disabled={busy} onClick={() => setChoice({ ...selected, ourParty: selectedParty, industry: item.code })}>{item.name}</Chip>)}
     </div>
     <p className="mb-0 mt-2 text-ui-meta leading-5 text-muted-foreground">AI kiểm tra thêm các tiêu chí riêng của ngành đã chọn, ví dụ an toàn thực phẩm cho F&B hoặc sở hữu trí tuệ, dữ liệu cá nhân cho CNTT.</p>
+    {scopeButton && <div className="mt-3">{scopeButton}</div>}
     {view === "blocked" && <p className="mb-0 mt-3 text-ui-meta leading-5 text-[#80572a]">Nếu chọn sai loại, AI sẽ đối chiếu sai điều khoản và nguồn luật, kết quả có thể không chính xác.</p>}
   </div>;
 
@@ -244,7 +254,7 @@ export function ContractConfirmationDialog({ contractId, contractTitle, isReview
       : contract.status === "reviewed"
         ? `AI sẽ rà soát lại “${contractTitle}” trên phiên bản hiện tại. Kết quả cũ vẫn được giữ trong lịch sử phiên bản.`
         : `Đã tải lên “${contractTitle}”. Kiểm tra loại hợp đồng và vai trò của bạn trước khi rà soát.`}
-    confirmation={<>{shownStatus}{identityBlock}{!asVersion && summary}{!asVersion && editor}</>}
+    confirmation={<>{shownStatus}{identityBlock}{!asVersion && summary}{!asVersion && editor}{scopeOpen && scopeSource && <CriteriaScopeDialog source={scopeSource} onClose={() => setScopeOpen(false)} />}</>}
     hideFocus={waiting || view === "extraction_failed" || (!asVersion && view === "blocked" && !showEdit)}
     submitDisabled={asVersion ? false : !canStart}
     secondaryAction={asVersion ? { label: "Lưu phiên bản, rà soát sau", onClick: () => { void saveAsVersion(); } } : undefined}

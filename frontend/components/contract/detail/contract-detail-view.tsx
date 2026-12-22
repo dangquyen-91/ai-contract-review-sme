@@ -10,6 +10,7 @@ import { ContractChat } from "@/components/review/results/contract-chat";
 import { KeyTerms } from "@/components/review/results/key-terms";
 import { ClauseSummaries } from "@/components/review/results/clause-summaries";
 import { ReviewWorkbench } from "@/components/review/results/review-results";
+import { ReviewCriteriaTable } from "@/components/review/criteria/review-criteria-table";
 import { ShareSummaryDialog } from "@/components/review/sharing/share-summary-dialog";
 import { ReviewProgressStrip } from "@/components/review/timeline/review-progress-strip";
 import { routes } from "@/config/routes";
@@ -80,8 +81,9 @@ function NotReviewed({ contract, contractId, versions, canReview, busy, onStart 
   );
 }
 
-function ResultTabs({ result, contractId, role, canAsk, canUpload, versionCount }: {
+function ResultTabs({ result, contractId, reviewId, role, canAsk, canUpload, versionCount }: {
   result: ContractReviewResult;
+  reviewId?: string | null;
   contractId: string;
   role: string;
   canAsk: boolean;
@@ -102,6 +104,7 @@ function ResultTabs({ result, contractId, role, canAsk, canUpload, versionCount 
             <ReviewWorkbench key={sourceRequest?.id ?? "default"} result={result} showSummary={false} initialSource={sourceRequest?.source} />
           </div>
         ),
+        criteria: () => <ReviewCriteriaTable reviewId={reviewId} />,
         terms: () => <TermsPanel contractId={contractId} />,
         chat: () => <ContractChat key={contractId} contractId={contractId} contractTitle={result.contract.title} canAsk={canAsk} canManagePlan={canBuyTopUp(role)} personal={role === "user"} />,
         versions: () => <ContractVersionsPanel contractId={contractId} embedded canUpload={canUpload} />,
@@ -128,6 +131,8 @@ export function ContractDetailView({ contractId, context }: { contractId: string
   const result = reviewResult && idOf(reviewResult.contract) === contractId ? reviewResult : null;
   const contract = result?.contract ?? contractQuery.data;
   const versions = versionsQuery.data ?? [];
+  const currentReview = versions.find((item) => item.isCurrent)?.latestReview;
+  const currentReviewId = currentReview?.status === "completed" ? currentReview.id : null;
   const tracking = selectedContractId === contractId;
   const running = tracking && (stage === "reviewing" || loadingResult || reconnecting);
   const loadingSaved = running && loadingResult && !reviewProgress;
@@ -156,7 +161,7 @@ export function ContractDetailView({ contractId, context }: { contractId: string
   if (result && !running) {
     body = (
       <div ref={reviewResultRef} tabIndex={-1} className="scroll-mt-6 space-y-0 focus:outline-none">
-        <ResultTabs key={contractId} result={result} contractId={contractId} role={data.role} canAsk={access.review} canUpload={access.upload} versionCount={versions.length || undefined} />
+        <ResultTabs key={contractId} result={result} contractId={contractId} reviewId={currentReviewId} role={data.role} canAsk={access.review} canUpload={access.upload} versionCount={versions.length || undefined} />
       </div>
     );
   } else if ((running && !loadingSaved) || failed) {
