@@ -11,6 +11,7 @@ import { useApprovalAction, useClearIssueDecision, useContractIssues, useDecideI
 import { isApiClientError } from "@/lib/api/client";
 import { formatVietnamDateTime } from "@/lib/format/date-time";
 import { formatAmount } from "@/lib/review/criteria-display";
+import { NegotiationLetter } from "./negotiation-letter";
 import type { ApprovalStatus, ContractApproval, ContractIssue, ContractIssues, IssueDecisionKind, IssuePerson } from "@/types/issues";
 
 const reviewRoles = ["owner", "staff", "user"];
@@ -443,6 +444,7 @@ function IssuesContent({ contractId, role }: { contractId: string; role: string 
           onReject={() => { setDialogError(null); setRequest({ kind: "reject" }); }}
         />
       )}
+      <NegotiationLetter contractId={contractId} editable={reviewRoles.includes(role)} enabled={readiness.requestChange > 0} />
       {data.issues.length === 0 ? (
         <div className="rounded-xl border border-dashed border-[#cfd9e8] bg-white px-6 py-8 text-center text-ui text-muted-foreground">
           Phiên bản này không có tiêu chí nào không đạt hoặc không xác minh được.

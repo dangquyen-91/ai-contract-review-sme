@@ -66,3 +66,30 @@ export type ContractIssues = {
   closed: ClosedIssueDecision[];
   approval: ContractApproval | null;
 };
+
+export type NegotiationItem = {
+  number: number;
+  code: string;
+  source: CriterionSource;
+  title: string;
+  clause: { index: number; title: string | null } | null;
+  kind: "amend" | "add";
+  currentText: string | null;
+  revisedText: string | null;
+  reason: string | null;
+  references: string[];
+  edited: { revisedText: boolean; reason: boolean };
+  suggested: { revisedText: string | null; reason: string | null };
+  needsContent: boolean;
+  needsContentLabel: string | null;
+  needsReview: boolean;
+};
+
+export type Negotiation = {
+  contractId: string;
+  title: string;
+  versionNumber: number;
+  reviewId: string | null;
+  items: NegotiationItem[];
+  summary: { total: number; needsContent: number; needsReview: number; exportable: boolean };
+};

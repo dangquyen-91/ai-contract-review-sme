@@ -23,7 +23,7 @@ function useIssueMutation<TInput>(contractId: string, run: (input: TInput) => Pr
     mutationFn: run,
     onSuccess: (data) => {
       queryClient.setQueryData(issueKeys.list(contractId), data);
-      void queryClient.invalidateQueries({ queryKey: ["contracts", contractId, "negotiation"] });
+      void queryClient.invalidateQueries({ queryKey: issueKeys.negotiation(contractId) });
     },
     onError: (error) => {
       if (isApiClientError(error) && error.serverCode && staleCodes.has(error.serverCode)) {
@@ -41,6 +41,34 @@ export function useDecideIssue(contractId: string) {
 export function useClearIssueDecision(contractId: string) {
   return useIssueMutation(contractId, (input: { code: string; source: CriterionSource }) =>
     issuesApi.clear(contractId, input.code, input.source));
+}
+
+export function useNegotiation(contractId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: issueKeys.negotiation(contractId),
+    queryFn: ({ signal }) => issuesApi.negotiation(contractId, signal),
+    enabled: Boolean(contractId) && enabled,
+    retry: false,
+  });
+}
+
+export function useUpdateProposal(contractId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { code: string; source: CriterionSource; revisedText: string | null; reason: string | null }) =>
+      issuesApi.updateProposal(contractId, input.code, { source: input.source, revisedText: input.revisedText, reason: input.reason }),
+    onSuccess: (data) => queryClient.setQueryData(issueKeys.negotiation(contractId), data),
+    onError: (error) => {
+      if (isApiClientError(error) && error.serverCode === "NOT_A_CHANGE_REQUEST") {
+        void queryClient.invalidateQueries({ queryKey: issueKeys.negotiation(contractId) });
+        void queryClient.invalidateQueries({ queryKey: issueKeys.list(contractId) });
+      }
+    },
+  });
+}
+
+export function useDownloadNegotiation(contractId: string) {
+  return useMutation({ mutationFn: () => issuesApi.downloadNegotiation(contractId) });
 }
 
 export function useApprovalAction(contractId: string) {
