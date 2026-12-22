@@ -64,6 +64,7 @@ export function getDashboardNavigation(role: DashboardRole): NavigationItem[] {
     { key: "contracts", href: organizationDashboardPath(role, "contracts"), label: "Hợp đồng", icon: "document", count: true, mobile: true, workspaceTab: true },
     ...(["owner", "staff"].includes(role) ? [{ key: "drafts", href: "/contract-drafts", label: "Tạo hợp đồng", icon: "document" as const, mobile: true }] : []),
     ...reports,
+    ...(permissions.reviewPolicy(role) ? [{ key: "review-policy", href: routes.reviewPolicy, label: "Chính sách rà soát", icon: "scales" as const, mobile: true }] : []),
     ...(role === "owner" ? [
       { key: "administration", href: organizationDashboardPath(role, "administration"), label: "Quản trị", icon: "team" as const, mobile: true, workspaceTab: true },
       { key: "members", href: organizationDashboardPath(role, "members"), label: "Thành viên & lời mời", icon: "team" as const, mobile: true, workspaceTab: true },

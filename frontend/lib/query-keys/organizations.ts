@@ -5,6 +5,11 @@ export const organizationKeys = {
   list: (page: number, limit: number, filters: { search?: string; industry?: string; verification?: string } = {}) => ["organizations", "list", { page, limit, search: filters.search ?? "", industry: filters.industry ?? "", verification: filters.verification ?? "" }] as const,
 };
 
+export const reviewPolicyKeys = {
+  policy: (orgId: string) => ["review-policy", orgId] as const,
+  options: (orgId: string) => ["review-policy", orgId, "options"] as const,
+};
+
 export const organizationMutationKeys = {
   all: ["organizations"] as const,
   create: ["organizations", "create"] as const,
