@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { emptyField, issuesUnder, withOptional } from "@/lib/playbooks/editor";
-import type { Aspect, FieldKind, PlaybookCheck, PlaybookField, PlaybookIssue, PlaybookMeta } from "@/types/playbooks";
+import type { Aspect, EvidenceStandard, FieldKind, PlaybookCheck, PlaybookField, PlaybookIssue, PlaybookMeta } from "@/types/playbooks";
 import { EditorCard, FormRow, IssueList, SelectInput, TextArea, TextInput } from "./editor-controls";
 
 function usedBy(checks: PlaybookCheck[], key: string) {
@@ -94,6 +94,22 @@ export function FieldsEditor({
                   <Trash2 size={16} />
                 </Button>
               </div>
+              <FormRow
+                label="Mức chứng minh"
+                hint={meta.evidenceStandards.find((item) => item.code === (field.evidenceStandard ?? "standard"))?.description}
+              >
+                <SelectInput<EvidenceStandard>
+                  value={field.evidenceStandard ?? "standard"}
+                  options={meta.evidenceStandards.map((item) => ({ value: item.code, label: item.label }))}
+                  onChange={(standard) =>
+                    onChange(
+                      fields.map((item, i) =>
+                        i === index ? withOptional(item, "evidenceStandard", standard === "strict" ? "strict" : undefined) : item,
+                      ),
+                    )
+                  }
+                />
+              </FormRow>
               <FormRow label="Câu lệnh cho AI" required hint="Sửa câu lệnh thì phải chạy thử trước khi áp dụng.">
                 <TextArea value={field.extraction} onChange={(extraction) => update(index, { extraction })} />
               </FormRow>

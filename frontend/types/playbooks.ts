@@ -33,12 +33,15 @@ export type PlaybookFact = {
   extraction: string;
 };
 
+export type EvidenceStandard = "standard" | "strict";
+
 export type PlaybookField = {
   key: string;
   label: string;
   aspect: Aspect;
   kind: FieldKind;
   deferrable?: boolean;
+  evidenceStandard?: EvidenceStandard;
   extraction: string;
 };
 
@@ -84,6 +87,7 @@ export type PlaybookCheck = {
     partyRoles?: string[];
     requiresUserParty?: boolean;
     facts?: string[];
+    industries?: string[];
   };
   test: CheckTest;
   basis: CheckBasis;
@@ -155,6 +159,7 @@ export type PlaybookMeta = {
   conditionOps: { op: ConditionOp; label: string; fieldNeed: string; needsValue: boolean }[];
   fieldKinds: { code: FieldKind; label: string; numeric: boolean }[];
   aspects: { code: Aspect; label: string }[];
+  evidenceStandards: { code: EvidenceStandard; label: string; description: string }[];
   reviewStatuses: { code: CheckReviewStatus; label: string }[];
   clauseTypes: { code: string; name: string }[];
   contractTypes: { code: string; name: string; parties: { code: string; name: string }[]; clauseTypes: string[] }[];
@@ -281,6 +286,7 @@ export type PlaybookTestRunSummary = {
   fileName: string;
   contractType: string;
   ourParty: string | null;
+  industry?: string | null;
   baseReleaseId: string;
   baseVersion: string;
   promptFingerprint: string;

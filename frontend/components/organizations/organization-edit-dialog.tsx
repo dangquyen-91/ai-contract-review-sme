@@ -1,13 +1,13 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-import { FormProvider, useForm } from "react-hook-form";
+import { useRef } from "react";
+import { Controller, FormProvider, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { useUpdateOrganization } from "@/hooks/organizations/use-organizations";
 import { useIndustryOptionsQuery } from "@/hooks/organizations/use-industry-options";
-import { IndustryInput } from "./industry-input";
-import { industryLabel, industryValue } from "@/lib/organizations/industry";
+import { IndustryField } from "./industry-input";
+import { industryValue } from "@/lib/organizations/industry";
 import {
   organizationCreateFormSchema,
   type OrganizationCreateFormValues,
@@ -40,19 +40,12 @@ export function OrganizationEditDialog({
     defaultValues: {
       name: organization.name,
       taxCode: organization.taxCode ?? "",
-      industry: industryLabel(organization.industry, industryQuery.industries),
+      industry: organization.industry ?? "",
       provinceCode: organization.addressDetails?.provinceCode ?? "",
       wardCode: organization.addressDetails?.wardCode ?? "",
       addressLine: organization.addressDetails?.addressLine ?? "",
     },
   });
-  // Suggestions load after the form opens: show a stored catalog code by its name.
-  const { industries } = industryQuery;
-  useEffect(() => {
-    const stored = form.getValues("industry");
-    const name = industryLabel(stored, industries);
-    if (name !== stored) form.setValue("industry", name);
-  }, [industries, form]);
   async function save(values: OrganizationCreateFormValues) {
     if (lock.current) return;
     lock.current = true;
@@ -119,16 +112,25 @@ export function OrganizationEditDialog({
                   {...form.register("taxCode")}
                 />
               </label>
-              <label className="grid gap-2 text-sm">
-                Ngành kinh doanh *
-                <IndustryInput
-                  id={`organization-edit-${organization.id}-industry`}
-                  className="min-h-11 w-full rounded-lg border border-input bg-card px-3"
-                  required
-                  aria-invalid={!!form.formState.errors.industry}
-                  {...form.register("industry")}
+              <div className="grid gap-2 text-sm">
+                <label htmlFor={`organization-edit-${organization.id}-industry`}>Ngành kinh doanh *</label>
+                <Controller
+                  control={form.control}
+                  name="industry"
+                  render={({ field }) => (
+                    <IndustryField
+                      id={`organization-edit-${organization.id}-industry`}
+                      className="min-h-11 w-full rounded-lg border border-input bg-card px-3"
+                      required
+                      options={industryQuery.industries}
+                      invalid={!!form.formState.errors.industry}
+                      value={field.value}
+                      onChange={field.onChange}
+                      onBlur={field.onBlur}
+                    />
+                  )}
                 />
-              </label>
+              </div>
               {!organization.addressDetails && organization.address && (
                 <p className="text-xs text-muted-foreground">
                   Địa chỉ đang lưu: {organization.address}. Vui lòng chọn lại

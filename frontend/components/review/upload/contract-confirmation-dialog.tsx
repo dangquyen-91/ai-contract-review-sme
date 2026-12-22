@@ -6,6 +6,8 @@ import { toast } from "sonner";
 import { AnalysisFocusDialog } from "@/components/review/upload/analysis-focus-dialog";
 import { Button } from "@/components/ui/button";
 import { reviewableTypeLabels } from "@/config/contract-display";
+import { useDashboardOverview } from "@/hooks/dashboard/use-dashboard";
+import { useIndustryOptions } from "@/hooks/organizations/use-industry-options";
 import { useAttachVersionMutation, useConfirmProfileMutation, useContractClassification, useContractProfiles, useDeleteContract, useRetryClassificationMutation, useVersionMatch } from "@/hooks/contracts/use-contracts";
 import { confirmationView, detectedNamesFor, extractionFailureCopy, LOW_CONFIDENCE, otherPartyNames, suggestedProfile } from "@/lib/contracts/contract-classification";
 import { classificationOutcomeCopy, serverCodeMessage } from "@/lib/review/review-error-codes";
@@ -28,7 +30,7 @@ type ContractConfirmationDialogProps = {
   role?: string;
 };
 
-type Choice = { type?: string; ourParty?: string };
+type Choice = { type?: string; ourParty?: string; industry?: string | null };
 
 function errorMessage(error: unknown) {
   if (isApiClientError(error)) return serverCodeMessage(error.serverCode) ?? error.message;
@@ -60,6 +62,8 @@ export function ContractConfirmationDialog({ contractId, contractTitle, isReview
   const allowedTypes = Object.keys(typeLabels);
   const { data: contract, error: loadError } = useContractClassification(contractId);
   const { data: profiles } = useContractProfiles();
+  const industries = useIndustryOptions();
+  const { data: overview } = useDashboardOverview();
   const confirm = useConfirmProfileMutation();
   const reclassify = useRetryClassificationMutation();
   const remove = useDeleteContract();
@@ -96,7 +100,13 @@ export function ContractConfirmationDialog({ contractId, contractTitle, isReview
   const showEdit = editing ?? autoEdit;
   const canChoose = view === "ready" || view === "classify_failed" || (view === "blocked" && showEdit);
   const canStart = canChoose && Boolean(selected.type) && (!partyRequired || Boolean(selectedParty));
-  const changed = !contract.type || selected.type !== contract.type || selectedParty !== contract.ourParty;
+  const storedIndustry = contract.industry ?? null;
+  const selectedIndustry = selected.industry === undefined ? storedIndustry : selected.industry;
+  const organizationIndustry = personal ? null : overview?.organization?.industry ?? null;
+  const organizationIndustryName = industries.find((item) => item.code === organizationIndustry)?.name ?? null;
+  const industryName = (code: string | null) => industries.find((item) => item.code === code)?.name ?? null;
+  const effectiveIndustryName = selectedIndustry ? industryName(selectedIndustry) ?? selectedIndustry : organizationIndustryName;
+  const changed = !contract.type || selected.type !== contract.type || selectedParty !== contract.ourParty || selectedIndustry !== storedIndustry;
 
   function startEditing() {
     setChoice(selected);
@@ -104,7 +114,7 @@ export function ContractConfirmationDialog({ contractId, contractTitle, isReview
   }
 
   function pickType(type: string) {
-    setChoice({ type, ourParty: type === suggestion.type ? suggestion.ourParty : undefined });
+    setChoice({ type, ourParty: type === suggestion.type ? suggestion.ourParty : undefined, industry: selected.industry });
   }
 
   async function deleteFile() {
@@ -153,7 +163,7 @@ export function ContractConfirmationDialog({ contractId, contractTitle, isReview
     if (!selected.type) return;
     if (changed) {
       try {
-        await confirm.mutateAsync({ contractId, type: selected.type, ourParty: selectedParty });
+        await confirm.mutateAsync({ contractId, type: selected.type, ourParty: selectedParty, industry: selectedIndustry });
       } catch (error) {
         toast.error("Chưa xác nhận được hợp đồng", { description: errorMessage(error) });
         return;
@@ -196,6 +206,7 @@ export function ContractConfirmationDialog({ contractId, contractTitle, isReview
     <dt>Loại hợp đồng</dt><dd>{typeName(selected.type)}{classification?.source === "ai" && !contract.type && <span className="ml-2 font-normal text-muted-foreground">{lowConfidence ? "(cần bạn kiểm tra)" : "(AI nhận diện)"}</span>}</dd>
     {selectedParty && <><dt>Bạn là</dt><dd>{withNames(selectedParty)}</dd></>}
     {otherPartyNames(contract, selectedParty).length > 0 && <><dt>Bên còn lại</dt><dd>{otherPartyNames(contract, selectedParty).join(", ")}</dd></>}
+    <dt>Ngành</dt><dd>{effectiveIndustryName ?? "Không áp dụng tiêu chí ngành"}{!selectedIndustry && organizationIndustryName && <span className="ml-2 font-normal text-muted-foreground">(theo tổ chức)</span>}</dd>
     <dd className="col-span-2"><Button variant="ghost" size="sm" className="-ml-2" onClick={startEditing} disabled={busy}>Sửa</Button></dd>
   </dl>;
 
@@ -205,9 +216,15 @@ export function ContractConfirmationDialog({ contractId, contractTitle, isReview
     {profile && !partyLocked && profile.parties.length > 0 && <>
       <p className="mb-2 mt-4 text-ui font-semibold text-card-foreground">Bạn là bên nào?</p>
       {missingParty && <p className="mb-2 mt-0 text-ui-meta leading-5 text-muted-foreground">Chọn vai trò của bạn trong hợp đồng để bắt đầu rà soát.</p>}
-      <div className="flex flex-wrap gap-2">{profile.parties.map((party) => <Chip key={party.code} selected={selectedParty === party.code} disabled={busy} onClick={() => setChoice({ type: selected.type, ourParty: party.code })}>{withNames(party.code)}</Chip>)}</div>
+      <div className="flex flex-wrap gap-2">{profile.parties.map((party) => <Chip key={party.code} selected={selectedParty === party.code} disabled={busy} onClick={() => setChoice({ type: selected.type, ourParty: party.code, industry: selected.industry })}>{withNames(party.code)}</Chip>)}</div>
     </>}
     {partyLocked && <p className="mb-0 mt-3 text-ui-meta text-muted-foreground">Tài khoản cá nhân rà soát hợp đồng lao động từ phía người lao động.</p>}
+    <p className="mb-2 mt-4 text-ui font-semibold text-card-foreground">Ngành của hợp đồng</p>
+    <div className="flex flex-wrap gap-2">
+      <Chip selected={!selectedIndustry} disabled={busy} onClick={() => setChoice({ ...selected, ourParty: selectedParty, industry: null })}>{organizationIndustryName ? `Theo ngành tổ chức — ${organizationIndustryName}` : "Không chọn ngành"}</Chip>
+      {industries.map((item) => <Chip key={item.code} selected={selectedIndustry === item.code} disabled={busy} onClick={() => setChoice({ ...selected, ourParty: selectedParty, industry: item.code })}>{item.name}</Chip>)}
+    </div>
+    <p className="mb-0 mt-2 text-ui-meta leading-5 text-muted-foreground">AI kiểm tra thêm các tiêu chí riêng của ngành đã chọn, ví dụ an toàn thực phẩm cho F&B hoặc sở hữu trí tuệ, dữ liệu cá nhân cho CNTT.</p>
     {view === "blocked" && <p className="mb-0 mt-3 text-ui-meta leading-5 text-[#80572a]">Nếu chọn sai loại, AI sẽ đối chiếu sai điều khoản và nguồn luật, kết quả có thể không chính xác.</p>}
   </div>;
 

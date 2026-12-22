@@ -4,6 +4,7 @@ import { ChevronDown, ChevronRight, Lock, Plus, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { useIndustryOptions } from "@/hooks/organizations/use-industry-options";
 import { emptyArticle, withOptional } from "@/lib/playbooks/editor";
 import type {
   CheckGroup,
@@ -99,6 +100,8 @@ export function CheckEditor({ check, onChange, onRemove, fields, meta, contractT
     .filter((type) => check.appliesTo.contractTypes.includes(type.code))
     .flatMap((type) => type.parties.map((party) => ({ value: party.code, label: `${party.name} · ${type.name}` })))
     .filter((option, index, all) => all.findIndex((other) => other.value === option.value) === index);
+  const industries = useIndustryOptions();
+  const industryNames = (check.appliesTo.industries ?? []).map((code) => industries.find((item) => item.code === code)?.name ?? code);
   const clauseTypesForTest = contractType ? (meta.contractTypes.find((type) => type.code === contractType)?.clauseTypes ?? []) : [];
 
   return (
@@ -117,6 +120,7 @@ export function CheckEditor({ check, onChange, onRemove, fields, meta, contractT
         <span className="flex flex-wrap items-center gap-2">
           {published && <Lock size={14} className="text-slate-400" aria-label="Đã áp dụng" />}
           {group && <Badge variant="outline">{group.failedLabel}</Badge>}
+          {industryNames.length > 0 && <Badge variant="info">Ngành: {industryNames.join(", ")}</Badge>}
           {status && <Badge variant={statusVariant[check.review.status]}>{status.label}</Badge>}
           {issues.length > 0 && <Badge variant="danger">{issues.length} lỗi</Badge>}
         </span>
@@ -186,6 +190,13 @@ export function CheckEditor({ check, onChange, onRemove, fields, meta, contractT
               />
               Cần biết người dùng là bên nào (nếu không, báo trung lập)
             </label>
+            <FormRow label="Chỉ áp dụng cho ngành" hint="Bỏ trống để áp dụng cho mọi ngành. Tiêu chí có chọn ngành chỉ được chấm khi hợp đồng thuộc ngành đó.">
+              <ChipSelect
+                options={industries.map((item) => ({ value: item.code, label: item.name }))}
+                value={check.appliesTo.industries ?? []}
+                onChange={(next) => onChange({ ...check, appliesTo: withOptional(check.appliesTo, "industries", next.length ? next : undefined) })}
+              />
+            </FormRow>
             <FormRow label="Chỉ khi các điều kiện sau đúng">
               <ChipSelect
                 options={meta.facts.map((fact) => ({ value: fact.code, label: fact.label }))}

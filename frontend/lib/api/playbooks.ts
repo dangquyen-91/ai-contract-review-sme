@@ -52,10 +52,11 @@ export const playbooksApi = {
   refreshLegalCheck: () => apiRequest<PlaybookLegalCheck>({ url: `${base}/legal-check`, method: "POST", timeout: SLOW }),
   testRuns: () => apiRequest<PlaybookTestRunSummary[]>({ url: `${base}/test-runs` }),
   testRun: (id: string) => apiRequest<PlaybookTestRun>({ url: `${base}/test-runs/${id}` }),
-  startTestRun: (input: { contractType: string; ourParty?: string; file?: File; sourceRunId?: string }) => {
+  startTestRun: (input: { contractType: string; ourParty?: string; industry?: string; file?: File; sourceRunId?: string }) => {
     const form = new FormData();
     form.append("contractType", input.contractType);
     if (input.ourParty) form.append("ourParty", input.ourParty);
+    if (input.industry) form.append("industry", input.industry);
     if (input.sourceRunId) form.append("sourceRunId", input.sourceRunId);
     if (input.file) form.append("file", input.file);
     return apiRequest<PlaybookTestRunSummary>({ url: `${base}/test-runs`, method: "POST", data: form, timeout: 120_000 });

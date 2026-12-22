@@ -5,6 +5,7 @@ import { ArrowLeft, ArrowRight, FlaskConical } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { usePlaybookTestRuns } from "@/hooks/playbooks/use-playbook-test-runs";
+import { useIndustryOptions } from "@/hooks/organizations/use-industry-options";
 import {
   playbooksPath,
   playbookTestRunPath,
@@ -18,7 +19,7 @@ import { FormRow, SelectInput } from "./editor/editor-controls";
 
 const ACCEPTED = ".pdf,.docx,.png,.jpg,.jpeg";
 
-function RunRow({ run, contractName }: { run: PlaybookTestRunSummary; contractName: string }) {
+function RunRow({ run, contractName, industryName }: { run: PlaybookTestRunSummary; contractName: string; industryName?: string }) {
   return (
     <Link
       href={playbookTestRunPath(run.id)}
@@ -27,7 +28,8 @@ function RunRow({ run, contractName }: { run: PlaybookTestRunSummary; contractNa
       <div className="min-w-0">
         <p className="truncate font-medium">{run.fileName}</p>
         <p className="text-xs text-slate-500">
-          {contractName} · so với {run.baseVersion} · {formatVietnamDateTime(run.createdAt)}
+          {contractName}
+          {industryName ? ` · ngành ${industryName}` : ""} · so với {run.baseVersion} · {formatVietnamDateTime(run.createdAt)}
         </p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
@@ -53,6 +55,9 @@ export function PlaybookTestRuns() {
   const [sourceRunId, setSourceRunId] = useState("");
   const [contractType, setContractType] = useState("");
   const [ourParty, setOurParty] = useState("");
+  const [industry, setIndustry] = useState("");
+  const industries = useIndustryOptions();
+  const industryName = (code?: string | null) => (code ? industries.find((item) => item.code === code)?.name ?? code : undefined);
   const contractTypes = meta.data?.contractTypes ?? [];
   const parties = contractTypes.find((type) => type.code === contractType)?.parties ?? [];
   const reusable = (runs.data ?? []).filter((run) => run.status === "completed");
@@ -83,6 +88,7 @@ export function PlaybookTestRuns() {
           start.mutate({
             contractType,
             ourParty: ourParty || undefined,
+            industry: industry || undefined,
             ...(mode === "file" ? { file: file ?? undefined } : { sourceRunId }),
           });
         }}
@@ -129,13 +135,14 @@ export function PlaybookTestRuns() {
                 if (source) {
                   setContractType(source.contractType);
                   setOurParty(source.ourParty ?? "");
+                  setIndustry(source.industry ?? "");
                 }
               }}
             />
           </FormRow>
         )}
 
-        <div className="grid gap-3 md:grid-cols-2">
+        <div className="grid gap-3 md:grid-cols-3">
           <FormRow label="Loại hợp đồng">
             <SelectInput
               value={contractType}
@@ -154,6 +161,14 @@ export function PlaybookTestRuns() {
               disabled={!parties.length}
               options={parties.map((party) => ({ value: party.code, label: party.name }))}
               onChange={setOurParty}
+            />
+          </FormRow>
+          <FormRow label="Ngành" hint="Không bắt buộc; chọn ngành để chấm cả các tiêu chí riêng của ngành đó.">
+            <SelectInput
+              value={industry}
+              placeholder="Không chọn"
+              options={industries.map((item) => ({ value: item.code, label: item.name }))}
+              onChange={setIndustry}
             />
           </FormRow>
         </div>
@@ -176,7 +191,7 @@ export function PlaybookTestRuns() {
         ) : runs.data?.length ? (
           <div className="space-y-2">
             {runs.data.map((run) => (
-              <RunRow key={run.id} run={run} contractName={nameOf(run.contractType)} />
+              <RunRow key={run.id} run={run} contractName={nameOf(run.contractType)} industryName={industryName(run.industry)} />
             ))}
           </div>
         ) : (
