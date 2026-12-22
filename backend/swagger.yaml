@@ -4710,6 +4710,152 @@ paths:
         '400': { description: The from version is not older than the to version }
         '404': { description: Contract or version not found in this account }
         '409': { description: 'NO_PREVIOUS_VERSION, VERSION_NOT_REVIEWED (a version has no completed review) or CRITERIA_UNAVAILABLE (the review predates stored criteria tables); error.meta names the version' }
+  /reports/contracts:
+    get:
+      tags: [Dashboard]
+      summary: Contract management report for the organization owner
+      description: >-
+        Owner only, computed from the organization's contracts at request time. overview counts contracts, current
+        versions with a completed review, internal approval states (outdated = approved or submitted for an older review)
+        and the open issues of current versions by decision. pendingApprovals lists versions waiting for the owner.
+        acceptedRisks lists the risks accepted in current internal approvals, with reasons. topFailed ranks, per contract
+        type, the criteria that failed most often in current versions. negotiation compares each contract's first and
+        latest reviewed versions; a criterion that turned to passed while its cited clause text stayed identical is
+        counted in resolvedWithoutClauseChange instead of resolved.
+      parameters:
+        - in: query
+          name: contractType
+          schema: { type: string, pattern: '^[a-z_]{1,40}$' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean, example: true }
+                  data:
+                    type: object
+                    properties:
+                      generatedAt: { type: string, format: date-time }
+                      contractType: { type: string, nullable: true }
+                      overview:
+                        type: object
+                        properties:
+                          contracts: { type: integer }
+                          reviewed: { type: integer }
+                          approval:
+                            type: object
+                            properties:
+                              none: { type: integer }
+                              submitted: { type: integer }
+                              approved: { type: integer }
+                              rejected: { type: integer }
+                              withdrawn: { type: integer }
+                              outdated: { type: integer }
+                          openIssues: { type: integer }
+                          undecided: { type: integer }
+                          requestChange: { type: integer }
+                          acceptRisk: { type: integer }
+                      pendingApprovals:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            contractId: { type: string }
+                            title: { type: string }
+                            contractType: { type: string, nullable: true }
+                            versionNumber: { type: integer }
+                            submittedBy: { $ref: '#/components/schemas/IssuePerson' }
+                            submittedAt: { type: string, format: date-time, nullable: true }
+                            waitingDays: { type: integer, nullable: true }
+                      acceptedRisks:
+                        type: object
+                        properties:
+                          total: { type: integer }
+                          byCriterion:
+                            type: array
+                            items:
+                              type: object
+                              properties:
+                                code: { type: string }
+                                source: { type: string }
+                                title: { type: string }
+                                contracts: { type: integer }
+                          items:
+                            type: array
+                            items:
+                              type: object
+                              properties:
+                                contractId: { type: string }
+                                title: { type: string }
+                                contractType: { type: string, nullable: true }
+                                versionNumber: { type: integer }
+                                code: { type: string }
+                                source: { type: string }
+                                criterion: { type: string }
+                                reason: { type: string, nullable: true }
+                                decidedBy: { $ref: '#/components/schemas/IssuePerson' }
+                                approvedBy: { $ref: '#/components/schemas/IssuePerson' }
+                                approvedAt: { type: string, format: date-time, nullable: true }
+                      topFailed:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            contractType: { type: string }
+                            reviewedContracts: { type: integer }
+                            criteria:
+                              type: array
+                              items:
+                                type: object
+                                properties:
+                                  code: { type: string }
+                                  source: { type: string }
+                                  topic: { type: string }
+                                  title: { type: string }
+                                  failedContracts: { type: integer }
+                                  failedRate: { type: number, nullable: true, description: Percent of reviewed contracts of this type }
+                      negotiation:
+                        type: object
+                        properties:
+                          contracts: { type: integer }
+                          resolved: { type: integer }
+                          remaining: { type: integer }
+                          new: { type: integer }
+                          resolvedWithoutClauseChange: { type: integer }
+                          resolvedRate: { type: number, nullable: true, description: 'Percent: resolved / (resolved + remaining)' }
+                          byCriterion:
+                            type: array
+                            items:
+                              type: object
+                              properties:
+                                code: { type: string }
+                                source: { type: string }
+                                title: { type: string }
+                                resolved: { type: integer }
+                                remaining: { type: integer }
+                                resolvedRate: { type: number, nullable: true }
+                          items:
+                            type: array
+                            items:
+                              type: object
+                              properties:
+                                contractId: { type: string }
+                                title: { type: string }
+                                contractType: { type: string, nullable: true }
+                                fromVersionNumber: { type: integer }
+                                toVersionNumber: { type: integer }
+                                sameBasis: { type: boolean }
+                                resolved: { type: integer }
+                                remaining: { type: integer }
+                                new: { type: integer }
+                                resolvedWithoutClauseChange: { type: integer }
+                                resolvedRate: { type: number, nullable: true }
+        '400': { description: Validation error }
+        '401': { description: Unauthorized }
+        '403': { description: Not the organization owner }
   /contracts/{id}/issues:
     parameters:
       - in: path
@@ -4864,8 +5010,9 @@ paths:
       tags: [Contracts]
       summary: Preview the change requests to send to the counterparty
       description: >-
-        One item per open issue of the current version whose decision is request_change. currentText is the cited
-        clause text (or the part the suggestion replaces); kind add means the contract has no such clause yet.
+        One item per open issue of the current version whose decision is request_change. currentText is the exact
+        passage the suggestion replaces (kind amend); otherwise the item is kind add, an addition to the cited clause or a
+        new clause.
         revisedText and reason come from the user's edit, otherwise from the review's suggestion and the criterion's
         reason. references lists legal articles only when the finding's legal basis was verified against the legal
         knowledge base. needsContent marks an item without a proposal or a reason; such items block the export.
@@ -4914,7 +5061,7 @@ paths:
         schema: { type: string, enum: [submit, approve, reject] }
     post:
       tags: [Contracts]
-      summary: Submit, approve or reject the current version for signing
+      summary: Submit, approve or reject the current version in internal approval
       description: >-
         Organization contracts only. submit is open to owner and staff; approve and reject are owner only. submit and
         approve require readiness.ready. approve works from a submitted or a not yet submitted version and snapshots the

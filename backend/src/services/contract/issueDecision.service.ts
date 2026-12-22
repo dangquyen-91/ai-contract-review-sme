@@ -18,7 +18,7 @@ export const DECISION_LABELS: Record<IssueDecision, string> = {
 const APPROVAL_LABELS = {
   none: 'Chưa gửi duyệt',
   submitted: 'Đang chờ duyệt',
-  approved: 'Đã duyệt ký',
+  approved: 'Đã duyệt nội bộ',
   rejected: 'Bị từ chối',
   withdrawn: 'Đã rút lại do quyết định thay đổi',
   outdated: 'Hết hiệu lực do có phiên bản hoặc lượt rà soát mới',
@@ -291,7 +291,7 @@ export function requireReview(state: State) {
 function lockedByApproval(state: State) {
   if (approvalState(state) === 'approved') {
     throw AppError.conflict(
-      'Phiên bản này đã được duyệt ký nên không thể đổi quyết định.',
+      'Phiên bản này đã được duyệt nội bộ nên không thể đổi quyết định.',
       'APPROVAL_LOCKED',
     );
   }
@@ -440,7 +440,7 @@ export async function decideApproval(
       throw AppError.badRequest('Vui lòng ghi lý do từ chối.', 'REJECT_REASON_REQUIRED');
   } else {
     if (status === 'approved')
-      throw AppError.conflict('Phiên bản này đã được duyệt ký.', 'APPROVAL_ALREADY_APPROVED');
+      throw AppError.conflict('Phiên bản này đã được duyệt nội bộ.', 'APPROVAL_ALREADY_APPROVED');
     requireReady(state);
   }
   const acceptedRisks =

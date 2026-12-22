@@ -100,8 +100,7 @@ async function loadNegotiation(orgId: string, contractId: string) {
       text(issue.reason);
     const revisedText = text(decision.proposal?.revisedText) ?? suggestedText;
     const reason = text(decision.proposal?.reason) ?? suggestedReason;
-    const currentText =
-      text(finding?.proposedRevision?.originalText) ?? (clause ? text(clause.text) : null);
+    const currentText = clause ? text(finding?.proposedRevision?.originalText) : null;
     return {
       number: position + 1,
       code: issue.code,
@@ -268,7 +267,10 @@ export async function exportNegotiationDocx(orgId: string, contractId: string) {
       );
     } else {
       blocks.push(
-        paragraph('Đề xuất bổ sung:', { italic: true }),
+        paragraph(
+          item.clause?.title ? `Đề xuất bổ sung vào ${item.clause.title}:` : 'Đề xuất bổ sung:',
+          { italic: true },
+        ),
         paragraph(item.revisedText!, { indent: true }),
       );
     }
