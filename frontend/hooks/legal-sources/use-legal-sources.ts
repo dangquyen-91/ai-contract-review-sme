@@ -34,6 +34,22 @@ export function useAppendLegalSourcePartMutation(id: string) {
   });
 }
 
+export function useReplaceLegalContentMutation(id: string) {
+  const client = useQueryClient();
+  return useMutation({ mutationFn: (data: FormData) => legalSourcesApi.replaceContent(id, data),
+    onSuccess: (source) => { client.setQueryData(legalSourceKeys.detail(id), source); },
+    onSettled: () => client.invalidateQueries({ queryKey: legalSourceKeys.list }),
+  });
+}
+
+export function useReparseLegalSourceMutation(id: string) {
+  const client = useQueryClient();
+  return useMutation({ mutationFn: (expectedArticleCount?: number) => legalSourcesApi.reparse(id, expectedArticleCount),
+    onSuccess: (source) => { client.setQueryData(legalSourceKeys.detail(id), source); },
+    onSettled: () => client.invalidateQueries({ queryKey: legalSourceKeys.list }),
+  });
+}
+
 export function useUpdateLegalSourceMutation(id: string) {
   const client = useQueryClient();
   return useMutation({ mutationFn: (data: LegalSourceUpdate) => legalSourcesApi.update(id, data),

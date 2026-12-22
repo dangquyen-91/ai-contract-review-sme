@@ -17,7 +17,10 @@ export type LegalSource = {
   origin?: LegalSourceOrigin;
   coverage?: LegalCoverage;
   ingestion?: { status: "queued" | "running" | "paused" | "completed" | "failed"; totalChunks: number; embeddedChunks: number; error?: string; resumeAt?: string };
-  parts?: { fileName?: string; articleFrom?: number; articleTo?: number; chunkCount: number; skippedArticles: string[]; uploadedAt: string }[];
+  parts?: LegalSourcePartDetail[];
+  previousParts?: LegalSourcePartDetail[];
+  textKind?: LegalTextKind;
+  consolidatedThrough?: string[];
 };
 
 export type LegalSourcePublisher = "official_gazette" | "national_database" | "issuing_authority" | "other";
@@ -51,3 +54,64 @@ export type LegalSourceCatalogEntry = {
 };
 
 export type AdminHealth = { status: "ok" };
+
+export type LegalTextKind = "original" | "consolidated";
+
+export type LegalTextCleanup = { pageFurnitureLines: number; footnoteLines: number; droppedTailLines: number; stoppedAt?: string; stoppedAtKind?: "signature" | "consolidation" | "appendix" };
+export type LegalExtraction = { method: "text_layer" | "ocr" | "mixed" | "docx" | "doc" | "txt"; pageCount?: number; ocrPageCount: number; ocrConfidence?: number; lowConfidence: boolean };
+export type LegalArticleDifference = { article: string; kind: "different" | "missing_in_reference"; similarity?: number; main?: string; reference?: string };
+
+export type LegalSourcePartDetail = {
+  fileName?: string;
+  articleFrom?: number;
+  articleTo?: number;
+  chunkCount: number;
+  skippedArticles: string[];
+  uploadedAt: string;
+  replacedAt?: string;
+  cleanup?: LegalTextCleanup;
+  extraction?: LegalExtraction;
+  notes?: string[];
+  hasFile?: boolean;
+  fileSize?: number;
+  crossCheck?: {
+    result: "same" | "different";
+    referenceFileName?: string;
+    hasReferenceFile: boolean;
+    compared: number;
+    differing: number;
+    onlyInReference: number;
+    differences: string[];
+    acknowledged: boolean;
+    checkedAt: string;
+  };
+};
+
+
+export type LegalContentChecks = {
+  origin?: { ok: boolean; message?: string };
+  documentNumber?: { result: "match" | "mismatch" | "consolidated_number" | "not_checked"; entered?: string; detected?: string };
+  anchors?: { result: "ok" | "failed" | "not_applicable"; checked: number; failures: { article: number; clause?: number; verifyText: string; checks: string[]; message: string }[] };
+  crossCheck?: { result: "same" | "different" | "not_required" | "missing_reference"; required: boolean; compared: number; differing: number; differences: LegalArticleDifference[]; onlyInReference: number; sameFile?: boolean };
+};
+
+export type LegalContentChanges = {
+  unchanged: number;
+  changed: number;
+  added: number;
+  removed: number;
+  changedRefs: string[];
+  addedRefs: string[];
+  removedRefs: string[];
+  removedCitations: number;
+};
+
+export type LegalContentPreview = {
+  documentNumber?: string;
+  coverage: LegalCoverage;
+  parts: { fileName?: string; chunkCount: number; skippedArticles: string[]; cleanup?: LegalTextCleanup; extraction?: LegalExtraction; notes: string[] }[];
+  checks: LegalContentChecks;
+  changes: LegalContentChanges;
+};
+
+export type LegalFileLink = { url: string; expiresAt: string; fileName?: string };

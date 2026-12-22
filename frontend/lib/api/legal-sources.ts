@@ -1,5 +1,8 @@
 import { apiClient, apiRequest } from "@/lib/api/client";
-import type { AdminHealth, LegalSource, LegalSourceCatalogEntry, LegalSourcePreview, LegalSourceUpdate } from "@/types/legal-sources";
+import type { AdminHealth, LegalContentChanges, LegalContentPreview, LegalFileLink, LegalSource, LegalSourceCatalogEntry, LegalSourcePreview, LegalSourceUpdate } from "@/types/legal-sources";
+
+export type LegalFileKind = "part" | "part-reference" | "previous" | "previous-reference";
+export type LegalContentResult = LegalSource & { changes: LegalContentChanges };
 
 export const legalSourcesApi = {
   catalog(signal?: AbortSignal) {
@@ -16,6 +19,21 @@ export const legalSourcesApi = {
   },
   appendPart(id: string, data: FormData) {
     return apiRequest<LegalSource>({ url: `/manager/legal-sources/${encodeURIComponent(id)}/parts`, method: "POST", data, timeout: 190_000 });
+  },
+  previewContent(id: string, data: FormData) {
+    return apiRequest<LegalContentPreview>({ url: `/manager/legal-sources/${encodeURIComponent(id)}/content/preview`, method: "POST", data, timeout: 190_000 });
+  },
+  replaceContent(id: string, data: FormData) {
+    return apiRequest<LegalContentResult>({ url: `/manager/legal-sources/${encodeURIComponent(id)}/content`, method: "PUT", data, timeout: 190_000 });
+  },
+  previewReparse(id: string, expectedArticleCount?: number) {
+    return apiRequest<LegalContentPreview>({ url: `/manager/legal-sources/${encodeURIComponent(id)}/reparse/preview`, method: "POST", data: expectedArticleCount ? { expectedArticleCount } : {}, timeout: 190_000 });
+  },
+  reparse(id: string, expectedArticleCount?: number) {
+    return apiRequest<LegalContentResult>({ url: `/manager/legal-sources/${encodeURIComponent(id)}/reparse`, method: "POST", data: expectedArticleCount ? { expectedArticleCount } : {}, timeout: 190_000 });
+  },
+  fileLink(id: string, kind: LegalFileKind, partIndex: number) {
+    return apiRequest<LegalFileLink>({ url: `/manager/legal-sources/${encodeURIComponent(id)}/files/${kind}/${partIndex}` });
   },
   resume(id: string) {
     return apiRequest<LegalSource>({ url: `/manager/legal-sources/${encodeURIComponent(id)}/resume`, method: "POST", timeout: 190_000 });

@@ -1,20 +1,22 @@
 "use client";
 
 import { useState } from "react";
-import { FilePlus2, Pencil, RefreshCw, Trash2 } from "lucide-react";
+import { FilePlus2, FileUp, Pencil, RefreshCcw, RefreshCw, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
-export function LegalSourceDetailActions({ busy, fetching, onAppend, onEdit, onRefresh }: {
-  busy: boolean; fetching: boolean; onAppend: () => void; onEdit: () => void; onRefresh: () => Promise<unknown>;
+export function LegalSourceDetailActions({ busy, fetching, canReparse, onAppend, onEdit, onReplace, onReparse, onRefresh }: {
+  busy: boolean; fetching: boolean; canReparse: boolean; onAppend: () => void; onEdit: () => void; onReplace: () => void; onReparse: () => void; onRefresh: () => Promise<unknown>;
 }) {
   const [refreshing, setRefreshing] = useState(false);
   async function refresh() {
     setRefreshing(true);
     try { await onRefresh(); } finally { setRefreshing(false); }
   }
-  return <div className="flex flex-col gap-3 sm:flex-row">
+  return <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
     <Button onClick={onAppend} disabled={busy}><FilePlus2 aria-hidden="true" />Bổ sung tài liệu</Button>
     <Button variant="outline" onClick={onEdit} disabled={busy}><Pencil aria-hidden="true" />Sửa thông tin</Button>
+    <Button variant="outline" onClick={onReplace} disabled={busy}><FileUp aria-hidden="true" />Thay nội dung</Button>
+    <Button variant="outline" onClick={onReparse} disabled={busy || !canReparse} title={canReparse ? undefined : "Có phần được tải lên trước khi hệ thống lưu tệp gốc; hãy dùng Thay nội dung."}><RefreshCcw aria-hidden="true" />Phân tích lại</Button>
     <Button variant="outline" className="min-w-32" loading={refreshing} disabled={fetching || busy} onClick={() => void refresh()}>
       {!refreshing && <RefreshCw aria-hidden="true" />}Làm mới
     </Button>

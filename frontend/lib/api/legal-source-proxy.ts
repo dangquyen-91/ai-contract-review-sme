@@ -56,3 +56,34 @@ export async function proxyLegalSource(request: Request, action: LegalSourceActi
 export function mutateLegalSource(request: Request, id?: string) {
   return proxyLegalSource(request, id ? "delete" : "create", id);
 }
+
+export async function proxyLegalSourcePath(
+  request: Request,
+  id: string,
+  path: string,
+  method: "GET" | "POST" | "PUT",
+  body: "form" | "json" | "none",
+) {
+  try {
+    const session = await getApiSession();
+    if (session.error) return session.error;
+    if (session.user.role !== "manager")
+      return NextResponse.json({ success: false, error: { message: "Bạn không có quyền quản lý kho pháp lý." } }, { status: 403 });
+    if (!/^[a-f\d]{24}$/i.test(id))
+      return NextResponse.json({ success: false, error: { message: "Mã nguồn pháp lý không hợp lệ." } }, { status: 400 });
+    const payload = body === "form" ? await request.formData() : body === "json" ? await request.text() : undefined;
+    const upstream = await fetch(backendApiUrl(`/kb/legal-sources/${id}${path}`), {
+      method,
+      headers: { Authorization: `Bearer ${session.accessToken}`, ...(body === "json" ? { "Content-Type": "application/json" } : {}) },
+      body: payload || (body === "json" ? "{}" : undefined),
+      cache: "no-store",
+      signal: AbortSignal.timeout(180000),
+    });
+    return NextResponse.json(await upstream.json(), { status: upstream.status });
+  } catch {
+    return NextResponse.json(
+      { success: false, error: { message: "Chưa xác nhận được kết quả thao tác. Hãy làm mới chi tiết nguồn trước khi thử lại." } },
+      { status: 503 },
+    );
+  }
+}
