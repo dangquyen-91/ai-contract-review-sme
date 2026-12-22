@@ -11,6 +11,7 @@ import { KeyTerms } from "@/components/review/results/key-terms";
 import { ClauseSummaries } from "@/components/review/results/clause-summaries";
 import { ReviewWorkbench } from "@/components/review/results/review-results";
 import { ReviewCriteriaTable } from "@/components/review/criteria/review-criteria-table";
+import { ContractIssuesPanel } from "@/components/contract/issues/contract-issues-panel";
 import { ShareSummaryDialog } from "@/components/review/sharing/share-summary-dialog";
 import { ReviewProgressStrip } from "@/components/review/timeline/review-progress-strip";
 import { routes } from "@/config/routes";
@@ -105,6 +106,7 @@ function ResultTabs({ result, contractId, reviewId, role, canAsk, canUpload, ver
           </div>
         ),
         criteria: () => <ReviewCriteriaTable reviewId={reviewId} />,
+        issues: () => <ContractIssuesPanel key={reviewId ?? "none"} contractId={contractId} role={role} />,
         terms: () => <TermsPanel contractId={contractId} />,
         chat: () => <ContractChat key={contractId} contractId={contractId} contractTitle={result.contract.title} canAsk={canAsk} canManagePlan={canBuyTopUp(role)} personal={role === "user"} />,
         versions: () => <ContractVersionsPanel contractId={contractId} embedded canUpload={canUpload} />,
