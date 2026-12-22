@@ -413,7 +413,10 @@ interface PendingClaim {
 interface Acceptance {
   evidence: FieldEvidence;
   pending?: Omit<PendingClaim, 'id' | 'apply'>;
+  requiresProof?: boolean;
 }
+
+const requiresProof = (field: PlaybookField) => field.evidenceStandard === 'strict';
 
 function fieldClaim(field: PlaybookField, value: number | boolean) {
   const stated = typeof value === 'boolean' ? (value ? 'TRUE' : 'FALSE') : `equal to ${value}`;
@@ -471,7 +474,7 @@ function acceptField(
   if (field.kind === 'boolean') {
     if (typeof raw.booleanValue !== 'boolean') return null;
     const evidence = { ...base, value: raw.booleanValue };
-    return { evidence, pending: { quote: original, claim: fieldClaim(field, raw.booleanValue) } };
+    return { evidence, pending: { quote: original, claim: fieldClaim(field, raw.booleanValue) }, requiresProof: requiresProof(field) };
   }
 
   if (NUMERIC_FIELD_KINDS.includes(field.kind)) {
@@ -483,11 +486,12 @@ function acceptField(
         : undefined;
     if (value === undefined) {
       if (containsBlank(original)) return blankField;
+      if (requiresProof(field)) return { evidence: { key: field.key, state: 'absent', foundBy } };
       return { evidence: { ...base, state: 'uncertain', uncertainReason: 'value_not_supported' } };
     }
     const evidence = { ...base, value };
     if (numberSupportedByQuote(field.kind, original, value)) return { evidence };
-    return { evidence, pending: { quote: original, claim: fieldClaim(field, value) } };
+    return { evidence, pending: { quote: original, claim: fieldClaim(field, value) }, requiresProof: requiresProof(field) };
   }
 
   const text = raw.value ? redactor.unmask(raw.value).trim() : '';
@@ -625,7 +629,7 @@ export async function collectContractEvidence({
         ...acceptance.pending,
         apply: (verdict) => {
           if (verdict === 'supported') return;
-          if (evidence.value === false || (evidence.value === true && verdict === 'contradicted')) {
+          if (acceptance.requiresProof || evidence.value === false || (evidence.value === true && verdict === 'contradicted')) {
             evidence.state = 'absent';
             delete evidence.value;
             return;
@@ -714,7 +718,7 @@ export async function collectContractEvidence({
         'contract_search',
       );
       if (acceptance) keepAcceptance(request.playbook, acceptance, contractFields);
-      else if (raw.state !== 'absent' && raw.state !== 'blank' && !(raw.state === 'deferred' && !request.field.deferrable)) {
+      else if (!requiresProof(request.field) && raw.state !== 'absent' && raw.state !== 'blank' && !(raw.state === 'deferred' && !request.field.deferrable)) {
         const missing: FieldEvidence = { key: request.field.key, state: 'uncertain', uncertainReason: 'quote_not_found', foundBy: 'contract_search' };
         if (request.playbook) addCandidate(request.playbook, missing);
         else contractFields[missing.key] = missing;

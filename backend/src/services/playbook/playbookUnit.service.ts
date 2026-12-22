@@ -12,6 +12,8 @@ import {
   BASIS_LABELS,
   CHECK_GROUPS,
   ClausePlaybook,
+  EVIDENCE_STANDARD_LABELS,
+  EVIDENCE_STANDARDS,
   clausePlaybookSchema,
   ContractPlaybook,
   contractPlaybookSchema,
@@ -345,6 +347,7 @@ export async function getPlaybookMeta() {
     conditionOps: CONDITION_OPS,
     fieldKinds: FIELD_KINDS.map((code) => ({ code, label: FIELD_KIND_LABELS[code], numeric: NUMERIC_FIELD_KINDS.includes(code) })),
     aspects: ASPECTS.map((code) => ({ code, label: ASPECT_NAMES[code] })),
+    evidenceStandards: EVIDENCE_STANDARDS.map((code) => ({ code, ...EVIDENCE_STANDARD_LABELS[code] })),
     reviewStatuses: REVIEW_STATUSES.map((code) => ({ code, label: REVIEW_STATUS_LABELS[code] })),
     clauseTypes: taxonomy.map((entry) => ({ code: entry.code, name: entry.name })),
     contractTypes: profiles.map((profile) => ({

@@ -432,6 +432,7 @@ components:
         aspect: { type: string, enum: [who, what, how_much, when, where, how, condition] }
         kind: { type: string, enum: [party, text, money, number, percent, interest_rate, months, days, hours, date_or_event, boolean] }
         deferrable: { type: boolean, description: The contract may defer this value to another document }
+        evidenceStandard: { type: string, enum: [standard, strict], description: "standard (default): a value the quote does not prove makes the criterion not_checked. strict: a value counts only when the quote proves it; otherwise the field is treated as not stated" }
         contractTypes: { type: array, items: { type: string }, description: 'Contract types whose organization review policy may use this field even when no criterion of that type uses it; the field is then read only for organizations whose policy needs it' }
         extraction: { type: string, maxLength: 2000, description: Instruction sent to the AI to read this value from the contract }
     PlaybookLimitTier:
@@ -6216,6 +6217,7 @@ paths:
                   fieldKinds: { type: array, items: { type: object, properties: { code: { type: string }, label: { type: string }, numeric: { type: boolean } } } }
                   aspects: { type: array, items: { type: object, properties: { code: { type: string }, label: { type: string } } } }
                   reviewStatuses: { type: array, items: { type: object, properties: { code: { type: string }, label: { type: string } } } }
+                  evidenceStandards: { type: array, items: { type: object, properties: { code: { type: string, enum: [standard, strict] }, label: { type: string }, description: { type: string } } } }
                   clauseTypes: { type: array, items: { type: object, properties: { code: { type: string }, name: { type: string } } } }
                   contractTypes:
                     type: array

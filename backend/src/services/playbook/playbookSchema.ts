@@ -25,6 +25,20 @@ export const FALLBACK_RULE_PREFIX = 'Quy định áp dụng khi hợp đồng kh
 export const ASPECTS = ['who', 'what', 'how_much', 'when', 'where', 'how', 'condition'] as const;
 export type Aspect = (typeof ASPECTS)[number];
 
+export const EVIDENCE_STANDARDS = ['standard', 'strict'] as const;
+export type EvidenceStandard = (typeof EVIDENCE_STANDARDS)[number];
+
+export const EVIDENCE_STANDARD_LABELS: Record<EvidenceStandard, { label: string; description: string }> = {
+  standard: {
+    label: 'Thông thường',
+    description: 'Thông tin AI đọc được nhưng trích dẫn không chứng minh được thì tiêu chí được ghi là không kiểm tra được.',
+  },
+  strict: {
+    label: 'Chặt chẽ',
+    description: 'Thông tin chỉ được ghi nhận khi trích dẫn từ hợp đồng chứng minh được; không chứng minh được thì coi như hợp đồng không nêu.',
+  },
+};
+
 export const ASPECT_NAMES: Record<Aspect, string> = {
   who: 'Ai',
   what: 'Cái gì',
@@ -102,6 +116,7 @@ export const playbookFieldSchema = z
     aspect: z.enum(ASPECTS),
     kind: z.enum(FIELD_KINDS),
     deferrable: z.boolean().optional(),
+    evidenceStandard: z.enum(EVIDENCE_STANDARDS).optional(),
     contractTypes: z.array(contractTypeSchema).min(1).optional(),
     extraction: text(2000),
   })
