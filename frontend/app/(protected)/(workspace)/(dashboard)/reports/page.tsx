@@ -4,6 +4,7 @@ import { requirePermission } from "@/lib/auth/access";
 import { requireSession } from "@/lib/auth/session";
 import { ReportsOverview } from "@/components/reports/reports-overview";
 import { RoleInsights } from "@/components/overview/role-insights";
+import { ContractManagementReport } from "@/components/reports/contract-management-report";
 
 export const metadata: Metadata = {
   title: "Báo cáo công việc | LawScan",
@@ -16,7 +17,10 @@ export default async function OrganizationReportsPage() {
   const { user } = await requirePermission("reports");
   if (user.role === "owner")
     return (
-      <ReportsOverview organizationOnly scopeId={user.orgId ?? undefined} />
+      <div className="space-y-10">
+        <ReportsOverview organizationOnly scopeId={user.orgId ?? undefined} />
+        <ContractManagementReport />
+      </div>
     );
   return (
     <RoleInsights
