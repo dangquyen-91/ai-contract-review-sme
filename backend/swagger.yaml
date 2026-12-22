@@ -60,6 +60,53 @@ components:
       bearerFormat: JWT
 
   schemas:
+    ContractNegotiation:
+      type: object
+      properties:
+        contractId: { type: string }
+        title: { type: string }
+        versionNumber: { type: integer }
+        reviewId: { type: string, nullable: true }
+        summary:
+          type: object
+          properties:
+            total: { type: integer }
+            needsContent: { type: integer }
+            needsReview: { type: integer }
+            exportable: { type: boolean }
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              number: { type: integer }
+              code: { type: string }
+              source: { type: string, enum: [playbook, document, company] }
+              title: { type: string }
+              clause:
+                type: object
+                nullable: true
+                properties:
+                  index: { type: integer }
+                  title: { type: string, nullable: true }
+              kind: { type: string, enum: [amend, add] }
+              currentText: { type: string, nullable: true }
+              revisedText: { type: string, nullable: true }
+              reason: { type: string, nullable: true }
+              references: { type: array, items: { type: string } }
+              edited:
+                type: object
+                properties:
+                  revisedText: { type: boolean }
+                  reason: { type: boolean }
+              suggested:
+                type: object
+                properties:
+                  revisedText: { type: string, nullable: true }
+                  reason: { type: string, nullable: true }
+              needsContent: { type: boolean }
+              needsContentLabel: { type: string, nullable: true }
+              needsReview: { type: boolean, description: The decision was carried from an earlier review and the value or clause changed }
     ContractIssues:
       type: object
       properties:
@@ -4759,6 +4806,100 @@ paths:
                   data: { $ref: '#/components/schemas/ContractIssues' }
         '404': { description: Contract or decision not found }
         '409': { description: APPROVAL_LOCKED }
+  /contracts/{id}/issues/{code}/proposal:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          pattern: '^[a-f\d]{24}$'
+      - in: path
+        name: code
+        required: true
+        schema:
+          type: string
+          pattern: '^[A-Za-z0-9_-]{1,40}$'
+    put:
+      tags: [Contracts]
+      summary: Edit the proposed revision and the reason sent to the counterparty
+      description: >-
+        Only for an open issue whose decision is request_change. The edit is kept with the decision, so it carries to
+        later versions. Send null or an empty string for a field to return it to the review's suggestion. Internal
+        decision notes are never part of the proposal.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [source]
+              additionalProperties: false
+              properties:
+                source: { type: string, enum: [playbook, document, company] }
+                revisedText: { type: string, nullable: true, maxLength: 10000 }
+                reason: { type: string, nullable: true, maxLength: 2000 }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean, example: true }
+                  data: { $ref: '#/components/schemas/ContractNegotiation' }
+        '400': { description: Validation error }
+        '404': { description: Contract not found or outside the caller's scope }
+        '409': { description: 'NOT_A_CHANGE_REQUEST, VERSION_NOT_REVIEWED or CRITERIA_UNAVAILABLE' }
+  /contracts/{id}/negotiation:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          pattern: '^[a-f\d]{24}$'
+    get:
+      tags: [Contracts]
+      summary: Preview the change requests to send to the counterparty
+      description: >-
+        One item per open issue of the current version whose decision is request_change. currentText is the cited
+        clause text (or the part the suggestion replaces); kind add means the contract has no such clause yet.
+        revisedText and reason come from the user's edit, otherwise from the review's suggestion and the criterion's
+        reason. references lists legal articles only when the finding's legal basis was verified against the legal
+        knowledge base. needsContent marks an item without a proposal or a reason; such items block the export.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean, example: true }
+                  data: { $ref: '#/components/schemas/ContractNegotiation' }
+        '404': { description: Contract not found or outside the caller's scope }
+        '409': { description: 'VERSION_NOT_REVIEWED or CRITERIA_UNAVAILABLE' }
+  /contracts/{id}/negotiation/docx:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          pattern: '^[a-f\d]{24}$'
+    get:
+      tags: [Contracts]
+      summary: Download the change request letter as a Word file
+      responses:
+        '200':
+          description: Word document
+          content:
+            application/vnd.openxmlformats-officedocument.wordprocessingml.document:
+              schema: { type: string, format: binary }
+        '404': { description: Contract not found or outside the caller's scope }
+        '409': { description: 'NO_CHANGE_REQUESTS, PROPOSAL_INCOMPLETE (meta.codes), VERSION_NOT_REVIEWED or CRITERIA_UNAVAILABLE' }
   /contracts/{id}/approval/{action}:
     parameters:
       - in: path

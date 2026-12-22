@@ -64,12 +64,16 @@ import {
   issueSourceQuerySchema,
   approvalActionParamSchema,
   approvalBodySchema,
+  issueProposalBodySchema,
 } from '../validations/contract.validation';
 import {
   approvalActionHandler,
   clearIssueDecisionHandler,
   decideIssueHandler,
   getContractIssuesHandler,
+  getNegotiationHandler,
+  updateProposalHandler,
+  exportNegotiationHandler,
 } from '../controllers/issue.controller';
 
 const router = Router();
@@ -110,6 +114,14 @@ router.delete(
   validate({ params: issueParamSchema, query: issueSourceQuerySchema }),
   clearIssueDecisionHandler,
 );
+router.put(
+  '/:id/issues/:code/proposal',
+  requireRole(...CONTRACT_REVIEW_ROLES),
+  validate({ params: issueParamSchema, body: issueProposalBodySchema }),
+  updateProposalHandler,
+);
+router.get('/:id/negotiation', validate({ params: contractIdParamSchema }), getNegotiationHandler);
+router.get('/:id/negotiation/docx', validate({ params: contractIdParamSchema }), exportNegotiationHandler);
 router.post(
   '/:id/approval/:action',
   requireRole('owner', 'staff'),

@@ -64,6 +64,8 @@ const actionLabels: Record<string, string> = {
   "contract.approval_submit": "Gửi duyệt hợp đồng",
   "contract.approval_approve": "Duyệt ký hợp đồng",
   "contract.approval_reject": "Từ chối duyệt hợp đồng",
+  "contract.proposal_edit": "Sửa đề xuất sửa đổi gửi đối tác",
+  "contract.negotiation_export": "Xuất thư đề nghị sửa đổi",
   "review.start": "Bắt đầu rà soát AI",
   "review.cancel": "Hủy rà soát AI",
   "draft.create": "Tạo bản nháp",

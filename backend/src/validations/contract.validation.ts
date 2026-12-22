@@ -145,3 +145,14 @@ export const approvalActionParamSchema = contractIdParamSchema.extend({
 export const approvalBodySchema = z
   .object({ note: z.string().trim().max(2000).optional() })
   .strict();
+
+export const issueProposalBodySchema = z
+  .object({
+    source: issueSourceSchema,
+    revisedText: z.string().max(10000).nullable().optional(),
+    reason: z.string().max(2000).nullable().optional(),
+  })
+  .strict()
+  .refine((v) => v.revisedText !== undefined || v.reason !== undefined, {
+    message: 'Vui lòng nhập nội dung đề xuất hoặc lý do.',
+  });

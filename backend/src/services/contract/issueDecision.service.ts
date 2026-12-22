@@ -33,7 +33,7 @@ export interface IssueActor {
   orgId: string;
 }
 
-interface StoredDecision {
+export interface StoredDecision {
   code: string;
   source: CriterionResult['source'];
   title: string;
@@ -45,6 +45,12 @@ interface StoredDecision {
   reviewId: Types.ObjectId;
   observed?: unknown;
   clauseFingerprint?: string | null;
+  proposal?: {
+    revisedText?: string | null;
+    reason?: string | null;
+    editedBy: Types.ObjectId;
+    editedAt: Date;
+  } | null;
 }
 
 interface StoredApproval {
@@ -67,7 +73,7 @@ interface StoredApproval {
     | null;
 }
 
-const keyOf = (item: { source: string; code: string }) => `${item.source}:${item.code}`;
+export const keyOf = (item: { source: string; code: string }) => `${item.source}:${item.code}`;
 const isOpenIssue = (item: CriterionResult) =>
   item.outcome === 'failed' || item.outcome === 'unverified';
 const fingerprint = (text: string | undefined) =>
@@ -76,9 +82,9 @@ const sameValue = (a: unknown, b: unknown) =>
   JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 const plain = (value: unknown) => (value == null ? null : String(decryptField(value)));
 
-async function loadState(orgId: string, contractId: string) {
+export async function loadState(orgId: string, contractId: string) {
   const contract = await ContractModel.findOne({ _id: contractId, orgId })
-    .select('+issueDecisions +approval ownerType title')
+    .select('+issueDecisions +approval ownerType orgId title')
     .lean();
   if (!contract) throw AppError.notFound('Không tìm thấy hợp đồng.');
   const versions = await ContractVersionModel.find({ contractId })
@@ -117,7 +123,7 @@ async function loadState(orgId: string, contractId: string) {
   };
 }
 
-type State = Awaited<ReturnType<typeof loadState>>;
+export type State = Awaited<ReturnType<typeof loadState>>;
 
 function clauseFingerprintOf(state: State, issue: CriterionResult) {
   return issue.clauseIndex == null
@@ -125,7 +131,7 @@ function clauseFingerprintOf(state: State, issue: CriterionResult) {
     : (state.clauseFingerprints.get(issue.clauseIndex) ?? null);
 }
 
-function needsReview(state: State, issue: CriterionResult, decision: StoredDecision) {
+export function needsReview(state: State, issue: CriterionResult, decision: StoredDecision) {
   if (!state.review || String(decision.reviewId) === String(state.review._id)) return false;
   return (
     !sameValue(decision.observed, issue.observed) ||
@@ -269,7 +275,7 @@ export async function getContractIssues(orgId: string, contractId: string) {
   return view(await loadState(orgId, contractId));
 }
 
-function requireReview(state: State) {
+export function requireReview(state: State) {
   if (state.review) return state.review;
   throw state.unavailableReason === 'CRITERIA_UNAVAILABLE'
     ? AppError.conflict(
@@ -329,6 +335,10 @@ export async function decideIssue(
     reviewId: review._id as Types.ObjectId,
     observed: issue.observed ?? null,
     clauseFingerprint: clauseFingerprintOf(state, issue),
+    proposal:
+      input.decision === 'request_change'
+        ? state.decisions.find((entry) => keyOf(entry) === keyOf(issue))?.proposal
+        : undefined,
   };
   const decisions = [...state.decisions.filter((entry) => keyOf(entry) !== keyOf(issue)), decision];
   await saveDecisions(state, decisions, approvalState(state) === 'submitted');

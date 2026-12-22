@@ -62,6 +62,8 @@ export const AUDIT_ACTIONS = [
   'contract.approval_submit',
   'contract.approval_approve',
   'contract.approval_reject',
+  'contract.proposal_edit',
+  'contract.negotiation_export',
   'review.start',
   'review.cancel',
   'draft.create',

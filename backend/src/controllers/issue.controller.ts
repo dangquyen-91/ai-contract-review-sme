@@ -12,6 +12,11 @@ import {
   getContractIssues,
   submitApproval,
 } from '../services/contract/issueDecision.service';
+import {
+  exportNegotiationDocx,
+  getNegotiation,
+  updateProposal,
+} from '../services/contract/negotiation.service';
 import type { IssueDecision } from '../models/contract.model';
 
 type IssueSource = 'playbook' | 'document' | 'company';
@@ -92,4 +97,49 @@ export const approvalActionHandler = asyncHandler(async (req: Request, res: Resp
     { versionNumber: result.versionNumber, ...(note ? { note } : {}) },
   );
   ok(res, result);
+});
+
+export const getNegotiationHandler = asyncHandler(async (req: Request, res: Response) => {
+  const user = getContractUser(req);
+  ok(res, await getNegotiation(user.orgId, req.params.id));
+});
+
+export const updateProposalHandler = asyncHandler(async (req: Request, res: Response) => {
+  const body = req.body as {
+    source: IssueSource;
+    revisedText?: string | null;
+    reason?: string | null;
+  };
+  const { result, title, issue } = await updateProposal(
+    actorOf(req),
+    req.params.id,
+    req.params.code,
+    body,
+  );
+  await recordActivity(
+    req.user,
+    'contract.proposal_edit',
+    { type: 'contract', id: req.params.id, label: title },
+    { criterion: issue.code, title: issue.title },
+  );
+  ok(res, result);
+});
+
+export const exportNegotiationHandler = asyncHandler(async (req: Request, res: Response) => {
+  const user = getContractUser(req);
+  const file = await exportNegotiationDocx(user.orgId, req.params.id);
+  await recordActivity(
+    req.user,
+    'contract.negotiation_export',
+    { type: 'contract', id: req.params.id, label: file.title },
+    { versionNumber: file.versionNumber, items: file.count },
+  );
+  res
+    .type('application/vnd.openxmlformats-officedocument.wordprocessingml.document')
+    .setHeader(
+      'Content-Disposition',
+      `attachment; filename="de-nghi-sua-doi-v${file.versionNumber}.docx"`,
+    )
+    .setHeader('Cache-Control', 'no-store')
+    .send(file.buffer);
 });

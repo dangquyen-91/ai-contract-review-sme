@@ -81,6 +81,16 @@ const reviewChatSchema = new Schema(
   { _id: false },
 );
 
+const issueProposalSchema = new Schema(
+  {
+    revisedText: { type: String, ...encryptedString },
+    reason: { type: String, ...encryptedString },
+    editedBy: { type: Types.ObjectId, ref: 'User', required: true },
+    editedAt: { type: Date, required: true },
+  },
+  { _id: false },
+);
+
 const issueDecisionSchema = new Schema(
   {
     code: { type: String, required: true },
@@ -94,6 +104,7 @@ const issueDecisionSchema = new Schema(
     reviewId: { type: Types.ObjectId, ref: 'Review', required: true },
     observed: { type: Schema.Types.Mixed },
     clauseFingerprint: { type: String },
+    proposal: { type: issueProposalSchema, default: undefined },
   },
   { _id: false },
 );
