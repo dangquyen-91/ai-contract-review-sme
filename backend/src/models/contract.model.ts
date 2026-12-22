@@ -1,4 +1,5 @@
 import { Schema, model, Types, InferSchemaType } from 'mongoose';
+import { encryptedString } from '../utils/fieldEncryption';
 
 export const CONTRACT_STATUSES = [
   'uploaded',
@@ -18,6 +19,12 @@ export const CLASSIFICATION_OUTCOMES = [
 export const CLASSIFICATION_SOURCES = ['ai', 'user'] as const;
 export const OWNER_TYPES = ['organization', 'personal'] as const;
 export type OwnerType = (typeof OWNER_TYPES)[number];
+
+export const ISSUE_DECISIONS = ['request_change', 'accept_risk'] as const;
+export type IssueDecision = (typeof ISSUE_DECISIONS)[number];
+export const ISSUE_SOURCES = ['playbook', 'document', 'company'] as const;
+export const APPROVAL_STATUSES = ['submitted', 'approved', 'rejected', 'withdrawn'] as const;
+export type ApprovalStatus = (typeof APPROVAL_STATUSES)[number];
 
 export function ownerRef(this: { ownerType?: string }) {
   return this.ownerType === 'personal' ? 'User' : 'Organization';
@@ -74,6 +81,49 @@ const reviewChatSchema = new Schema(
   { _id: false },
 );
 
+const issueDecisionSchema = new Schema(
+  {
+    code: { type: String, required: true },
+    source: { type: String, enum: ISSUE_SOURCES, required: true },
+    title: { type: String, required: true },
+    decision: { type: String, enum: ISSUE_DECISIONS, required: true },
+    note: { type: String, ...encryptedString },
+    decidedBy: { type: Types.ObjectId, ref: 'User', required: true },
+    decidedAt: { type: Date, required: true },
+    versionId: { type: Types.ObjectId, ref: 'ContractVersion', required: true },
+    reviewId: { type: Types.ObjectId, ref: 'Review', required: true },
+    observed: { type: Schema.Types.Mixed },
+    clauseFingerprint: { type: String },
+  },
+  { _id: false },
+);
+
+const acceptedRiskSchema = new Schema(
+  {
+    code: { type: String, required: true },
+    source: { type: String, enum: ISSUE_SOURCES, required: true },
+    title: { type: String, required: true },
+    note: { type: String, ...encryptedString },
+    decidedBy: { type: Types.ObjectId, ref: 'User', required: true },
+  },
+  { _id: false },
+);
+
+const approvalSchema = new Schema(
+  {
+    status: { type: String, enum: APPROVAL_STATUSES, required: true },
+    versionId: { type: Types.ObjectId, ref: 'ContractVersion', required: true },
+    reviewId: { type: Types.ObjectId, ref: 'Review', required: true },
+    submittedBy: { type: Types.ObjectId, ref: 'User' },
+    submittedAt: { type: Date },
+    decidedBy: { type: Types.ObjectId, ref: 'User' },
+    decidedAt: { type: Date },
+    note: { type: String, ...encryptedString },
+    acceptedRisks: { type: [acceptedRiskSchema], default: undefined },
+  },
+  { _id: false },
+);
+
 const contractSchema = new Schema(
   {
     ownerType: { type: String, enum: OWNER_TYPES, required: true, index: true },
@@ -87,6 +137,8 @@ const contractSchema = new Schema(
     classification: { type: classificationSchema, default: undefined },
     paidReview: { type: paidReviewSchema, default: undefined, select: false },
     reviewChat: { type: reviewChatSchema, default: undefined, select: false },
+    issueDecisions: { type: [issueDecisionSchema], default: undefined, select: false },
+    approval: { type: approvalSchema, default: undefined, select: false },
   },
   { timestamps: true },
 );

@@ -8,7 +8,7 @@ export async function proxyContractRequest(
   request: NextRequest,
   contractId: string,
   path: string,
-  options: { method?: "GET" | "POST" | "PATCH" | "DELETE"; findingId?: string } = {},
+  options: { method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE"; findingId?: string } = {},
 ) {
   const session = await getApiSession();
   if (session.error) return session.error;
@@ -32,10 +32,10 @@ export async function proxyContractRequest(
         method,
         headers: {
           Authorization: `Bearer ${accessToken}`,
-          ...(method === "POST" || method === "PATCH" ? { "Content-Type": "application/json" } : {}),
+          ...(method === "POST" || method === "PUT" || method === "PATCH" ? { "Content-Type": "application/json" } : {}),
           ...(method === "POST" && idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {}),
         },
-        ...(method === "POST" || method === "PATCH" ? { body: await request.text() } : {}),
+        ...(method === "POST" || method === "PUT" || method === "PATCH" ? { body: await request.text() } : {}),
         cache: "no-store",
       },
     );

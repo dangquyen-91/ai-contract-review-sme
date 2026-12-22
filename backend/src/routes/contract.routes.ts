@@ -59,7 +59,18 @@ import {
   findingParamSchema,
   listContractsQuerySchema,
   updateProposedRevisionBodySchema,
+  issueParamSchema,
+  issueDecisionBodySchema,
+  issueSourceQuerySchema,
+  approvalActionParamSchema,
+  approvalBodySchema,
 } from '../validations/contract.validation';
+import {
+  approvalActionHandler,
+  clearIssueDecisionHandler,
+  decideIssueHandler,
+  getContractIssuesHandler,
+} from '../controllers/issue.controller';
 
 const router = Router();
 
@@ -85,6 +96,25 @@ router.get(
   '/:id/versions/compare',
   validate({ params: contractIdParamSchema, query: versionCompareQuerySchema }),
   compareContractVersionsHandler,
+);
+router.get('/:id/issues', validate({ params: contractIdParamSchema }), getContractIssuesHandler);
+router.put(
+  '/:id/issues/:code',
+  requireRole(...CONTRACT_REVIEW_ROLES),
+  validate({ params: issueParamSchema, body: issueDecisionBodySchema }),
+  decideIssueHandler,
+);
+router.delete(
+  '/:id/issues/:code',
+  requireRole(...CONTRACT_REVIEW_ROLES),
+  validate({ params: issueParamSchema, query: issueSourceQuerySchema }),
+  clearIssueDecisionHandler,
+);
+router.post(
+  '/:id/approval/:action',
+  requireRole('owner', 'staff'),
+  validate({ params: approvalActionParamSchema, body: approvalBodySchema }),
+  approvalActionHandler,
 );
 router.get('/:id/version-match', validate({ params: contractIdParamSchema }), getVersionMatchHandler);
 router.post(

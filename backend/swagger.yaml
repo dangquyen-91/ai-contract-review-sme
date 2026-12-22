@@ -60,6 +60,96 @@ components:
       bearerFormat: JWT
 
   schemas:
+    ContractIssues:
+      type: object
+      properties:
+        contractId: { type: string }
+        ownerType: { type: string, enum: [organization, personal] }
+        versionId: { type: string }
+        versionNumber: { type: integer }
+        reviewId: { type: string, nullable: true }
+        available: { type: boolean }
+        unavailableReason: { type: string, nullable: true, enum: [NOT_REVIEWED, CRITERIA_UNAVAILABLE] }
+        readiness:
+          type: object
+          properties:
+            total: { type: integer }
+            undecided: { type: integer }
+            requestChange: { type: integer }
+            acceptRisk: { type: integer }
+            needsReview: { type: integer }
+            ready: { type: boolean }
+        issues:
+          type: array
+          items:
+            type: object
+            properties:
+              code: { type: string }
+              source: { type: string, enum: [playbook, document, company] }
+              topic: { type: string }
+              title: { type: string }
+              outcome: { type: string, enum: [failed, unverified] }
+              label: { type: string }
+              reason: { type: string, nullable: true }
+              observed: { nullable: true }
+              limit: { nullable: true }
+              unit: { type: string, nullable: true }
+              clauseIndex: { type: integer, nullable: true }
+              decision:
+                type: object
+                nullable: true
+                properties:
+                  decision: { type: string, enum: [request_change, accept_risk] }
+                  label: { type: string }
+                  note: { type: string, nullable: true }
+                  decidedBy: { $ref: '#/components/schemas/IssuePerson' }
+                  decidedAt: { type: string, format: date-time }
+                  versionNumber: { type: integer, nullable: true }
+                  carried: { type: boolean }
+                  needsReview: { type: boolean }
+                  needsReviewLabel: { type: string, nullable: true }
+        closed:
+          type: array
+          items:
+            type: object
+            properties:
+              code: { type: string }
+              source: { type: string }
+              title: { type: string }
+              decision: { type: string, enum: [request_change, accept_risk] }
+              label: { type: string }
+              note: { type: string, nullable: true }
+              decidedBy: { $ref: '#/components/schemas/IssuePerson' }
+              decidedAt: { type: string, format: date-time }
+              versionNumber: { type: integer, nullable: true }
+        approval:
+          type: object
+          nullable: true
+          properties:
+            status: { type: string, enum: [none, submitted, approved, rejected, withdrawn, outdated] }
+            label: { type: string }
+            versionNumber: { type: integer, nullable: true }
+            submittedBy: { $ref: '#/components/schemas/IssuePerson' }
+            submittedAt: { type: string, format: date-time, nullable: true }
+            decidedBy: { $ref: '#/components/schemas/IssuePerson' }
+            decidedAt: { type: string, format: date-time, nullable: true }
+            note: { type: string, nullable: true }
+            acceptedRisks:
+              type: array
+              items:
+                type: object
+                properties:
+                  code: { type: string }
+                  source: { type: string }
+                  title: { type: string }
+                  note: { type: string, nullable: true }
+                  decidedBy: { $ref: '#/components/schemas/IssuePerson' }
+    IssuePerson:
+      type: object
+      nullable: true
+      properties:
+        id: { type: string }
+        name: { type: string, nullable: true }
     DraftRevision:
       type: object
       additionalProperties: false
@@ -4573,6 +4663,148 @@ paths:
         '400': { description: The from version is not older than the to version }
         '404': { description: Contract or version not found in this account }
         '409': { description: 'NO_PREVIOUS_VERSION, VERSION_NOT_REVIEWED (a version has no completed review) or CRITERIA_UNAVAILABLE (the review predates stored criteria tables); error.meta names the version' }
+  /contracts/{id}/issues:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          pattern: '^[a-f\d]{24}$'
+    get:
+      tags: [Contracts]
+      summary: List open issues of the current version with their decisions and approval state
+      description: >-
+        Issues are the criteria of the current version's latest completed review whose outcome is failed or unverified.
+        Each issue carries its decision (request_change or accept_risk). Decisions are kept per criterion across versions;
+        carried marks a decision made on an earlier review, and needsReview marks a carried decision whose observed value
+        or cited clause text has changed since. closed lists decisions whose criterion is no longer an open issue.
+        readiness.ready is true when every issue has a decision, none is request_change and none needs review.
+        approval is null for personal accounts; its status is outdated when it was given for another review.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean, example: true }
+                  data: { $ref: '#/components/schemas/ContractIssues' }
+        '401': { description: Unauthorized }
+        '404': { description: Contract not found or outside the caller's scope }
+  /contracts/{id}/issues/{code}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          pattern: '^[a-f\d]{24}$'
+      - in: path
+        name: code
+        required: true
+        schema:
+          type: string
+          pattern: '^[A-Za-z0-9_-]{1,40}$'
+        description: Criterion code
+    put:
+      tags: [Contracts]
+      summary: Set the decision for an open issue
+      description: >-
+        Owner, staff or a personal user. accept_risk requires a note. A submitted approval is withdrawn by any decision
+        change; an approved version cannot be changed.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [source, decision]
+              additionalProperties: false
+              properties:
+                source: { type: string, enum: [playbook, document, company] }
+                decision: { type: string, enum: [request_change, accept_risk] }
+                note: { type: string, maxLength: 2000, description: Required for accept_risk }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean, example: true }
+                  data: { $ref: '#/components/schemas/ContractIssues' }
+        '400': { description: Validation error or ACCEPT_REASON_REQUIRED }
+        '404': { description: Contract not found or outside the caller's scope }
+        '409': { description: 'ISSUE_NOT_OPEN, APPROVAL_LOCKED, VERSION_NOT_REVIEWED or CRITERIA_UNAVAILABLE' }
+    delete:
+      tags: [Contracts]
+      summary: Remove the decision for a criterion
+      parameters:
+        - in: query
+          name: source
+          required: true
+          schema: { type: string, enum: [playbook, document, company] }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean, example: true }
+                  data: { $ref: '#/components/schemas/ContractIssues' }
+        '404': { description: Contract or decision not found }
+        '409': { description: APPROVAL_LOCKED }
+  /contracts/{id}/approval/{action}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          pattern: '^[a-f\d]{24}$'
+      - in: path
+        name: action
+        required: true
+        schema: { type: string, enum: [submit, approve, reject] }
+    post:
+      tags: [Contracts]
+      summary: Submit, approve or reject the current version for signing
+      description: >-
+        Organization contracts only. submit is open to owner and staff; approve and reject are owner only. submit and
+        approve require readiness.ready. approve works from a submitted or a not yet submitted version and snapshots the
+        accepted risks. reject requires a note and a submitted version. A new version or a new review makes an approval
+        outdated.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                note: { type: string, maxLength: 2000, description: Required for reject }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean, example: true }
+                  data: { $ref: '#/components/schemas/ContractIssues' }
+        '400': { description: Validation error or REJECT_REASON_REQUIRED }
+        '403': { description: 'APPROVAL_ORGANIZATION_ONLY, APPROVAL_OWNER_ONLY or role not allowed' }
+        '404': { description: Contract not found or outside the caller's scope }
+        '409':
+          description: >-
+            ISSUES_NOT_READY (meta undecided, requestChange, needsReview), APPROVAL_ALREADY_SUBMITTED,
+            APPROVAL_ALREADY_APPROVED, APPROVAL_NOT_SUBMITTED, VERSION_NOT_REVIEWED or CRITERIA_UNAVAILABLE
   /contracts/{id}/versions/attach:
     parameters:
       - in: path

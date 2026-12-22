@@ -57,6 +57,11 @@ export const AUDIT_ACTIONS = [
   // Members of an organization, shown to its Owner as the activity log
   'contract.upload',
   'contract.delete',
+  'contract.issue_decide',
+  'contract.issue_clear',
+  'contract.approval_submit',
+  'contract.approval_approve',
+  'contract.approval_reject',
   'review.start',
   'review.cancel',
   'draft.create',
