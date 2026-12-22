@@ -6,56 +6,31 @@ import { FileUp } from "lucide-react";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { legalSourcesApi } from "@/lib/api/legal-sources";
-import { legalSourcePublishers } from "@/config/legal-source-display";
 import { useReplaceLegalContentMutation } from "@/hooks/legal-sources/use-legal-sources";
 import { isReferenceDifference, legalContentErrorMessage } from "@/lib/legal-sources/legal-content-errors";
-import { legalSourceFormValues, prepareLegalUpload, readLegalOrigin } from "@/schemas/legal-source.schema";
+import { assertReferenceForOrigin, legalSourceFormValues, prepareLegalUpload, readLegalOrigin } from "@/schemas/legal-source.schema";
 import type { LegalContentPreview, LegalSource } from "@/types/legal-sources";
 import { LegalContentPreviewView } from "./legal-source-content-preview";
 import { LegalSourceDialogBody, LegalSourceDialogHeader, LegalSourceFieldGroup, LegalSourceFieldGroups, legalSourceDialogClass, legalSourceTallDialogClass } from "./legal-source-dialog-layout";
-import { LegalSourceFileFields, legalSourceFieldClass as field } from "./legal-source-file-fields";
+import { LegalSourceFileFields } from "./legal-source-file-fields";
+import { LegalReferenceAcknowledgement, LegalSourceReferenceFields, LegalTextKindFields } from "./legal-source-reference-fields";
 import { LegalSourceOriginFields } from "./legal-source-origin-fields";
 import { LegalSourceUploadActions } from "./legal-source-upload-actions";
 
-const fileInputClass = "w-full min-w-0 cursor-pointer rounded-lg border border-dashed border-input bg-muted/30 p-2 text-ui text-muted-foreground file:mr-3 file:cursor-pointer file:rounded-md file:border-0 file:bg-accent file:px-3 file:py-2 file:text-ui file:font-medium file:text-primary";
-
 function buildReplaceBody(form: HTMLFormElement, gazette?: string) {
   const raw = new FormData(form);
-  const reference = raw.get("referenceFile");
-  const hasReference = reference instanceof File && reference.size > 0;
   const body = prepareLegalUpload(form, false);
-  const request = new FormData();
-  request.set("file", body.get("file")!);
-  if (body.has("expectedArticleCount")) request.set("expectedArticleCount", body.get("expectedArticleCount")!);
+  body.delete("gazette");
   const origin = readLegalOrigin({
     originPublisher: String(raw.get("originPublisher") ?? ""),
     originUrl: String(raw.get("originUrl") ?? ""),
     originRetrievedAt: String(raw.get("originRetrievedAt") ?? ""),
     gazette: gazette ?? "",
   }, true);
-  request.set("origin", JSON.stringify(origin));
-  const textKind = String(raw.get("textKind") ?? "original");
-  request.set("textKind", textKind);
-  const through = String(raw.get("consolidatedThrough") ?? "").split(/[\n,;]/).map((item) => item.trim()).filter(Boolean);
-  if (textKind === "consolidated") {
-    if (!through.length) throw new Error("Văn bản hợp nhất cần ghi các văn bản sửa đổi đã được hợp nhất.");
-    if (new Set(through).size !== through.length) throw new Error("Danh sách văn bản sửa đổi có số hiệu bị lặp.");
-    if (through.some((item) => item.length > 60)) throw new Error("Mỗi số hiệu văn bản sửa đổi tối đa 60 ký tự.");
-    request.set("consolidatedThrough", JSON.stringify(through));
-  }
-  if (hasReference) {
-    if (reference.size > 20 * 1024 * 1024) throw new Error("Tệp tham chiếu không được vượt quá 20 MB.");
-    request.set("referenceFile", reference);
-    const referenceOrigin = readLegalOrigin({
-      originPublisher: String(raw.get("referencePublisher") ?? ""),
-      originUrl: String(raw.get("referenceUrl") ?? ""),
-      originRetrievedAt: String(raw.get("referenceRetrievedAt") ?? ""),
-    }, true);
-    request.set("referenceOrigin", JSON.stringify(referenceOrigin));
-  } else if (origin?.publisher === "other") {
-    throw new Error("Văn bản lấy từ nguồn khác (không chính thức) cần gửi kèm tệp tham chiếu lấy từ một nguồn khác để đối chiếu.");
-  }
-  return request;
+  body.set("origin", JSON.stringify(origin));
+  if (!body.has("textKind")) body.set("textKind", "original");
+  assertReferenceForOrigin(body, origin);
+  return body;
 }
 
 export function LegalSourceReplaceDialog({ source, onClose }: { source: LegalSource; onClose: () => void }) {
@@ -65,7 +40,6 @@ export function LegalSourceReplaceDialog({ source, onClose }: { source: LegalSou
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   const [acknowledged, setAcknowledged] = useState(false);
-  const [textKind, setTextKind] = useState(source.textKind ?? "original");
   const snapshot = useRef<FormData | null>(null);
   const lock = useRef(false);
   const differs = preview?.checks.crossCheck?.result === "different";
@@ -114,51 +88,15 @@ export function LegalSourceReplaceDialog({ source, onClose }: { source: LegalSou
               <LegalSourceFieldGroups>
                 <LegalSourceFieldGroup title="Tệp văn bản mới">
                   <LegalSourceFileFields />
-                  <label className="grid gap-2 text-ui">
-                    Loại văn bản
-                    <select name="textKind" value={textKind} onChange={(event) => setTextKind(event.target.value as typeof textKind)} className={field}>
-                      <option value="original">Văn bản gốc</option>
-                      <option value="consolidated">Văn bản hợp nhất</option>
-                    </select>
-                  </label>
-                  {textKind === "consolidated" && (
-                    <label className="grid gap-2 text-ui sm:col-span-2">
-                      Hợp nhất đến các văn bản *
-                      <textarea name="consolidatedThrough" rows={2} defaultValue={source.consolidatedThrough?.join(", ") ?? ""} placeholder="36/2009/QH12, 42/2019/QH14, 07/2022/QH15" className={cn(field, "py-2")} />
-                      <span className="text-ui-meta text-muted-foreground">Số hiệu các luật, nghị định sửa đổi mà bản hợp nhất đã gộp vào, theo phần đầu văn bản. Ngăn cách bằng dấu phẩy.</span>
-                    </label>
-                  )}
+                  <LegalTextKindFields defaultKind={source.textKind ?? "original"} defaultThrough={source.consolidatedThrough} />
                 </LegalSourceFieldGroup>
                 <LegalSourceOriginFields defaults={defaults} required />
-                <LegalSourceFieldGroup title="Tệp tham chiếu" description="Bắt buộc khi văn bản lấy từ nguồn khác (không chính thức). Hệ thống so từng điều giữa hai tệp để phát hiện chỗ sai lệch.">
-                  <label className="grid gap-2 text-ui sm:col-span-2">
-                    Tệp tham chiếu
-                    <input name="referenceFile" type="file" accept=".pdf,.docx,.txt" className={fileInputClass} />
-                  </label>
-                  <label className="grid gap-2 text-ui">
-                    Nơi lấy tệp tham chiếu
-                    <select name="referencePublisher" defaultValue="" className={field}>
-                      <option value="">Chọn nơi lấy văn bản</option>
-                      {Object.entries(legalSourcePublishers).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-                    </select>
-                  </label>
-                  <label className="grid gap-2 text-ui">
-                    Ngày truy cập
-                    <input name="referenceRetrievedAt" type="date" className={field} />
-                  </label>
-                  <label className="grid gap-2 text-ui sm:col-span-2">
-                    Đường link tệp tham chiếu
-                    <input name="referenceUrl" type="url" inputMode="url" maxLength={500} placeholder="https://..." className={field} />
-                  </label>
-                </LegalSourceFieldGroup>
+                <LegalSourceReferenceFields />
               </LegalSourceFieldGroups>
             </fieldset>
             {preview && <LegalContentPreviewView data={preview} />}
             {preview && differs && (
-              <label className="flex items-start gap-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-ui">
-                <input type="checkbox" checked={acknowledged} onChange={(event) => { event.stopPropagation(); setAcknowledged(event.target.checked); }} className="mt-1 size-4" />
-                <span>Tôi đã xem các điều khác tệp tham chiếu và vẫn giữ nội dung của tệp chính.</span>
-              </label>
+              <LegalReferenceAcknowledgement checked={acknowledged} onChange={setAcknowledged} />
             )}
             {error && <p role="alert" className="text-ui text-destructive">{error}</p>}
           </LegalSourceDialogBody>

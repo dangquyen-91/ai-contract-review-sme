@@ -82,7 +82,7 @@ export function LegalSourceDetailContent({ workflow }: { workflow: LegalSourceDe
     <LegalSourceHistory key={source._id} sourceId={source._id} />
     <LegalSourceDeleteSection disabled={busy || append || editing} processing={["queued", "running"].includes(source.ingestion?.status ?? "")} onDelete={workflow.openDeletion} />
     {deleting && <LegalSourceDeleteConfirmation source={source} pending={workflow.deletePending} error={error} onCancel={workflow.cancelDeletion} onConfirm={() => void workflow.deleteSource()} />}
-    {append && <LegalSourceAppendDialog id={source._id} title={source.title} onClose={workflow.closeAppend} />}
+    {append && <LegalSourceAppendDialog source={source} onClose={workflow.closeAppend} />}
     {editing && <LegalSourceEditDialog source={source} onClose={workflow.closeEdit} />}
     {contentDialog === "replace" && <LegalSourceReplaceDialog source={source} onClose={() => setContentDialog(null)} />}
     {contentDialog === "reparse" && <LegalSourceReparseDialog source={source} onClose={() => setContentDialog(null)} />}

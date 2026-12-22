@@ -73,9 +73,10 @@ export function LegalContentChecksList({ checks }: { checks: LegalContentChecks 
         )}
         {crossCheck && (
           <CheckRow
-            ok={crossCheck.result === "not_required" ? null : crossCheck.result === "same"}
+            ok={crossCheck.sameFile ? false : crossCheck.result === "not_required" ? null : crossCheck.result === "same"}
             label="Đối chiếu tệp tham chiếu"
-            detail={crossCheck.result === "same" ? `Khớp ${crossCheck.compared} điều với tệp tham chiếu.`
+            detail={crossCheck.sameFile ? "Tệp tham chiếu trùng với tệp chính. Hãy chọn tệp lấy từ một nguồn khác."
+              : crossCheck.result === "same" ? `Khớp ${crossCheck.compared} điều với tệp tham chiếu.`
               : crossCheck.result === "different" ? `${crossCheck.differing} điều khác tệp tham chiếu.`
               : crossCheck.result === "missing_reference" ? "Văn bản lấy từ nguồn khác (không chính thức) nên cần gửi kèm tệp tham chiếu."
               : "Không bắt buộc với nguồn chính thức."}
