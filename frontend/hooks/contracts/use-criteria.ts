@@ -21,6 +21,16 @@ export function useReviewScope(contractId: string, enabled = true) {
   });
 }
 
+export function useVersionComparison(contractId: string, from?: string, to?: string) {
+  return useQuery({
+    queryKey: criteriaKeys.compare(contractId, from ?? "", to ?? ""),
+    queryFn: ({ signal }) => criteriaApi.compare(contractId, from as string, to as string, signal),
+    enabled: Boolean(contractId && from && to),
+    retry: false,
+    staleTime: 60_000,
+  });
+}
+
 export function useContractTypeCriteria(code?: string, filters: { party?: string; industry?: string } = {}, enabled = true) {
   return useQuery({
     queryKey: criteriaKeys.contractType(code ?? "", filters.party, filters.industry),

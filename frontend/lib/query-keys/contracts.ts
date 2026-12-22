@@ -30,5 +30,6 @@ export const contractMutationKeys = {
 export const criteriaKeys = {
   review: (reviewId: string) => ["criteria", "review", reviewId] as const,
   scope: (contractId: string) => ["criteria", "scope", contractId] as const,
+  compare: (contractId: string, from: string, to: string) => ["criteria", "compare", contractId, from, to] as const,
   contractType: (code: string, party?: string, industry?: string) => ["criteria", "type", code, party ?? "", industry ?? ""] as const,
 };
