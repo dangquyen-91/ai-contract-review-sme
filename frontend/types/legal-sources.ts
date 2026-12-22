@@ -115,3 +115,16 @@ export type LegalContentPreview = {
 };
 
 export type LegalFileLink = { url: string; expiresAt: string; fileName?: string };
+
+export type LegalSourceHistoryAction = "created" | "part_appended" | "updated" | "status_changed" | "ingestion_resumed" | "reparsed" | "content_replaced" | "deleted";
+
+export type LegalSourceHistoryEvent = {
+  _id: string;
+  action: LegalSourceHistoryAction;
+  actor: { id: string; name: string | null; email: string | null };
+  actorRole?: string;
+  details: Record<string, unknown>;
+  createdAt: string;
+};
+
+export type LegalSourceHistory = { items: LegalSourceHistoryEvent[]; page: number; limit: number; total: number; totalPages: number };

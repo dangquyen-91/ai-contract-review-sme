@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { legalSourcesApi } from "@/lib/api/legal-sources";
 
 import { legalSourceKeys } from "@/lib/query-keys/legal-sources";
@@ -17,6 +17,10 @@ export function useLegalSource(id: string) {
   return useQuery({ queryKey: legalSourceKeys.detail(id), queryFn: ({ signal }) => legalSourcesApi.detail(id, signal), retry: false,
     refetchInterval: (query) => query.state.data?.ingestion && ["queued", "running", "paused"].includes(query.state.data.ingestion.status) ? 5000 : false,
   });
+}
+
+export function useLegalSourceHistory(id: string, page: number, action: string, enabled: boolean) {
+  return useQuery({ queryKey: legalSourceKeys.history(id, page, action), queryFn: ({ signal }) => legalSourcesApi.history(id, page, 10, action, signal), enabled, retry: false, placeholderData: keepPreviousData });
 }
 
 export function useLegalSourceCatalog() {

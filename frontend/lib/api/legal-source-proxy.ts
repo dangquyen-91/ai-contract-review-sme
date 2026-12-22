@@ -72,7 +72,7 @@ export async function proxyLegalSourcePath(
     if (!/^[a-f\d]{24}$/i.test(id))
       return NextResponse.json({ success: false, error: { message: "Mã nguồn pháp lý không hợp lệ." } }, { status: 400 });
     const payload = body === "form" ? await request.formData() : body === "json" ? await request.text() : undefined;
-    const upstream = await fetch(backendApiUrl(`/kb/legal-sources/${id}${path}`), {
+    const upstream = await fetch(backendApiUrl(`/kb/legal-sources/${id}${path}${method === "GET" ? new URL(request.url).search : ""}`), {
       method,
       headers: { Authorization: `Bearer ${session.accessToken}`, ...(body === "json" ? { "Content-Type": "application/json" } : {}) },
       body: payload || (body === "json" ? "{}" : undefined),

@@ -10,6 +10,7 @@ import type { LegalSourceDetailWorkflow } from "@/hooks/legal-sources/use-legal-
 import { LegalSourceCoverage } from "./legal-source-coverage";
 import { LegalSourceIngestionStatus, formatLegalDate } from "./legal-source-ingestion-status";
 import { LegalSourceParts } from "./legal-source-parts";
+import { LegalSourceHistory } from "./legal-source-history";
 import { LegalSourceAppendDialog } from "./legal-source-append-dialog";
 import { LegalSourceEditDialog } from "./legal-source-edit-dialog";
 import { LegalSourceReplaceDialog } from "./legal-source-replace-dialog";
@@ -78,6 +79,7 @@ export function LegalSourceDetailContent({ workflow }: { workflow: LegalSourceDe
     </dl>
     <div className="grid gap-5 lg:grid-cols-2"><LegalSourceIngestionStatus ingestion={source.ingestion} actions={source.ingestion?.status !== "completed" && <Button className="w-full sm:w-auto" disabled={busy || deleting || append || editing} loading={workflow.resumePending} variant="outline" onClick={() => void workflow.resumeSource()}>{!workflow.resumePending && <Play aria-hidden="true" />}Tiếp tục xử lý</Button>} /><LegalSourceCoverage coverage={source.coverage} /></div>
     <LegalSourceParts sourceId={source._id} parts={source.parts} previousParts={source.previousParts} />
+    <LegalSourceHistory key={source._id} sourceId={source._id} />
     <LegalSourceDeleteSection disabled={busy || append || editing} processing={["queued", "running"].includes(source.ingestion?.status ?? "")} onDelete={workflow.openDeletion} />
     {deleting && <LegalSourceDeleteConfirmation source={source} pending={workflow.deletePending} error={error} onCancel={workflow.cancelDeletion} onConfirm={() => void workflow.deleteSource()} />}
     {append && <LegalSourceAppendDialog id={source._id} title={source.title} onClose={workflow.closeAppend} />}
