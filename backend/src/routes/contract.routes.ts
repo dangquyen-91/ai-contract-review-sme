@@ -20,6 +20,7 @@ import {
   getContractTextHandler,
   listContractsHandler,
   listContractVersionsHandler,
+  compareContractVersionsHandler,
   getVersionMatchHandler,
   attachVersionHandler,
   detachVersionHandler,
@@ -45,6 +46,7 @@ import {
   confirmContractProfileSchema,
   chatMessageBodySchema,
   contractIdParamSchema,
+  versionCompareQuerySchema,
   contractTextQuerySchema,
   contractFileQuerySchema,
   shareSummaryQuerySchema,
@@ -79,6 +81,11 @@ router.get('/:id/review-payment', validate({ params: contractIdParamSchema }), c
 router.get('/:id/review-scope', validate({ params: contractIdParamSchema }), getReviewScopeHandler);
 
 router.get('/:id/versions', validate({ params: contractIdParamSchema }), listContractVersionsHandler);
+router.get(
+  '/:id/versions/compare',
+  validate({ params: contractIdParamSchema, query: versionCompareQuerySchema }),
+  compareContractVersionsHandler,
+);
 router.get('/:id/version-match', validate({ params: contractIdParamSchema }), getVersionMatchHandler);
 router.post(
   '/:id/versions',

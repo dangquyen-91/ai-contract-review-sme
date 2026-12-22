@@ -69,6 +69,11 @@ export const versionQuerySchema = z.object({
     .optional(),
 });
 
+export const versionCompareQuerySchema = z.object({
+  from: z.string().regex(/^[a-f\d]{24}$/i, 'Mã phiên bản không hợp lệ.').optional(),
+  to: z.string().regex(/^[a-f\d]{24}$/i, 'Mã phiên bản không hợp lệ.').optional(),
+});
+
 export const resultQuerySchema = versionQuerySchema.extend({
   reviewId: z
     .string()

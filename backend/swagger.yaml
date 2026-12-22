@@ -4446,6 +4446,133 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
 
+  /contracts/{id}/versions/compare:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          pattern: '^[a-f\d]{24}$'
+    get:
+      tags: [Contracts]
+      summary: Compare the criteria results of two versions
+      description: >-
+        Compares the criteria table of the latest completed review of each version, criterion by criterion. Defaults to
+        the current version against the version before it. Nothing is re-analysed. resolved = failed before, passed or
+        not applicable now; remaining = failed in both (improved when a numeric value moved toward the limit); new =
+        failed now but not before; no_longer_checkable = failed before, not checked or unverified now; not_comparable =
+        the criterion exists in only one review and the reviews used a different playbook, company policy or industry;
+        unchanged = no issue in either. With the same basis, a criterion evaluated in only one version (its clause exists
+        only there) counts as resolved when it failed before, new when it fails now, otherwise unchanged; onlyInLabel
+        explains it. unstable flags a changed result whose cited clause text is identical in both versions.
+      parameters:
+        - in: query
+          name: from
+          schema: { type: string, pattern: '^[a-f\d]{24}$' }
+          description: Older version id; defaults to the version before the "to" version
+        - in: query
+          name: to
+          schema: { type: string, pattern: '^[a-f\d]{24}$' }
+          description: Newer version id; defaults to the current version
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean, example: true }
+                  data:
+                    type: object
+                    properties:
+                      contractId: { type: string }
+                      from:
+                        type: object
+                        properties:
+                          versionId: { type: string }
+                          versionNumber: { type: integer }
+                          reviewId: { type: string, description: Latest completed review of this version }
+                          finishedAt: { type: string, format: date-time, nullable: true }
+                          playbookVersion: { type: string, nullable: true }
+                          policyRevision: { type: integer, nullable: true }
+                          industry: { type: string, nullable: true }
+                      to:
+                        type: object
+                        properties:
+                          versionId: { type: string }
+                          versionNumber: { type: integer }
+                          reviewId: { type: string, description: Latest completed review of this version }
+                          finishedAt: { type: string, format: date-time, nullable: true }
+                          playbookVersion: { type: string, nullable: true }
+                          policyRevision: { type: integer, nullable: true }
+                          industry: { type: string, nullable: true }
+                      sameBasis: { type: boolean, description: Both reviews used the same playbook version, company policy revision and industry }
+                      basisChanges:
+                        type: object
+                        properties:
+                          playbook: { type: boolean }
+                          policy: { type: boolean }
+                          industry: { type: boolean }
+                      summary:
+                        type: object
+                        properties:
+                          resolved: { type: integer }
+                          remaining: { type: integer }
+                          improved: { type: integer }
+                          new: { type: integer }
+                          noLongerCheckable: { type: integer }
+                          notComparable: { type: integer }
+                          unchanged: { type: integer }
+                          unstable: { type: integer }
+                      items:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            code: { type: string }
+                            source: { type: string, enum: [playbook, document, company] }
+                            topic: { type: string }
+                            title: { type: string }
+                            basisKind: { type: string }
+                            status: { type: string, enum: [resolved, remaining, new, no_longer_checkable, not_comparable, unchanged] }
+                            statusLabel: { type: string, example: Đã khắc phục }
+                            improved: { type: boolean }
+                            improvedLabel: { type: string, nullable: true }
+                            unstable: { type: boolean }
+                            unstableLabel: { type: string, nullable: true }
+                            onlyIn: { type: string, enum: [from, to], nullable: true }
+                            onlyInLabel: { type: string, nullable: true, description: Set when the basis is the same and the criterion was evaluated in only one version }
+                            from:
+                              type: object
+                              nullable: true
+                              properties:
+                                outcome: { type: string, enum: [passed, failed, not_applicable, not_checked, unverified] }
+                                label: { type: string }
+                                reason: { type: string, nullable: true }
+                                observed: { nullable: true, description: Number or boolean read from the contract }
+                                limit: { type: number, nullable: true }
+                                limitKind: { type: string, enum: [at_most, at_least], nullable: true }
+                                unit: { type: string, nullable: true }
+                                clauseIndex: { type: integer, nullable: true }
+                                clauseTitle: { type: string, nullable: true }
+                            to:
+                              type: object
+                              nullable: true
+                              properties:
+                                outcome: { type: string, enum: [passed, failed, not_applicable, not_checked, unverified] }
+                                label: { type: string }
+                                reason: { type: string, nullable: true }
+                                observed: { nullable: true, description: Number or boolean read from the contract }
+                                limit: { type: number, nullable: true }
+                                limitKind: { type: string, enum: [at_most, at_least], nullable: true }
+                                unit: { type: string, nullable: true }
+                                clauseIndex: { type: integer, nullable: true }
+                                clauseTitle: { type: string, nullable: true }
+        '400': { description: The from version is not older than the to version }
+        '404': { description: Contract or version not found in this account }
+        '409': { description: 'NO_PREVIOUS_VERSION, VERSION_NOT_REVIEWED (a version has no completed review) or CRITERIA_UNAVAILABLE (the review predates stored criteria tables); error.meta names the version' }
   /contracts/{id}/versions/attach:
     parameters:
       - in: path
