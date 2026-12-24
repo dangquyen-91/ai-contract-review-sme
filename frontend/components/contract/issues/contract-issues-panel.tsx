@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { useApprovalAction, useClearIssueDecision, useContractIssues, useDecideIssue } from "@/hooks/contracts/use-issues";
 import { isApiClientError } from "@/lib/api/client";
 import { formatVietnamDateTime } from "@/lib/format/date-time";
-import { formatAmount } from "@/lib/review/criteria-display";
+import { companyLimitText, formatAmount } from "@/lib/review/criteria-display";
 import { NegotiationLetter } from "./negotiation-letter";
 import type { ApprovalStatus, ContractApproval, ContractIssue, ContractIssues, IssueDecisionKind, IssuePerson } from "@/types/issues";
 
@@ -256,6 +256,17 @@ function IssueRow({ issue, editable, busy, onDecide, onClear }: {
       <p className="m-0 text-ui-meta text-muted-foreground">{issue.topic}{issue.source === "company" ? " · Chính sách công ty" : ""}</p>
       {issue.reason && <p className="m-0 text-ui-meta leading-5 text-slate-700">{issue.reason}</p>}
       {observed && <p className="m-0 text-ui-meta text-slate-600">{observed}</p>}
+      {issue.alsoFailed.map((item) => {
+        const limit = companyLimitText(item);
+        return (
+          <div key={item.code} className="space-y-0.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-ui-meta leading-5 text-amber-900">
+            <p className="m-0 font-semibold [overflow-wrap:anywhere]">Cũng không đạt chuẩn công ty: {item.code} · {item.title}</p>
+            {limit && <p className="m-0">Ngưỡng công ty: {limit}, chặt hơn ngưỡng chung.</p>}
+            {item.policyReason && <p className="m-0 [overflow-wrap:anywhere]">Lý do công ty đặt tiêu chí: {item.policyReason}</p>}
+            <p className="m-0">Quyết định cho vấn đề này áp dụng cho cả hai tiêu chí.</p>
+          </div>
+        );
+      })}
       {decision ? (
         <div className="space-y-1 rounded-lg bg-[#f6f8fb] px-3 py-2">
           <div className="flex flex-wrap items-center gap-2">

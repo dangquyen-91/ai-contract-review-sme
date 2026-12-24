@@ -4,6 +4,7 @@ import { ContractVersionModel } from '../../models/contractVersion.model';
 import { ReviewModel } from '../../models/review.model';
 import { UserModel } from '../../models/user.model';
 import { decryptField } from '../../utils/fieldEncryption';
+import { decisionFor, keyOf, openIssuesOf, PolicyLink } from '../contract/openIssues';
 import { compareContractVersions } from '../contract/versionCompare.service';
 import type { CriterionResult } from '../playbook/reviewCriteria';
 
@@ -39,9 +40,6 @@ type LeanApproval = {
 };
 type LeanDecision = { code: string; source: string; decision: 'request_change' | 'accept_risk' };
 
-const keyOf = (item: { source: string; code: string }) => `${item.source}:${item.code}`;
-const isOpen = (item: CriterionResult) =>
-  item.outcome === 'failed' || item.outcome === 'unverified';
 const plain = (value: unknown) => (value == null ? null : String(decryptField(value)));
 const rate = (part: number, whole: number) =>
   whole ? Math.round((part / whole) * 1000) / 10 : null;
@@ -78,7 +76,7 @@ export async function getContractPortfolioReport(
       .lean(),
     ReviewModel.find({ contractId: { $in: contractIds }, orgId, status: 'completed' })
       .sort({ finishedAt: -1 })
-      .select('+criteria contractId versionId finishedAt')
+      .select('+criteria +policySnapshot contractId versionId finishedAt')
       .lean(),
   ]);
   const latestReview = new Map<string, (typeof reviews)[number]>();
@@ -144,12 +142,11 @@ export async function getContractPortfolioReport(
     if (currentReview) {
       overview.reviewed += 1;
       const criteria = currentReview.criteria as CriterionResult[];
-      const decisions = new Map(
-        ((contract.issueDecisions ?? []) as LeanDecision[]).map((entry) => [keyOf(entry), entry]),
-      );
-      for (const issue of criteria.filter(isOpen)) {
+      const decisions = (contract.issueDecisions ?? []) as LeanDecision[];
+      const rules = (currentReview.policySnapshot?.rules ?? []) as PolicyLink[];
+      for (const issue of openIssuesOf(criteria, rules)) {
         overview.openIssues += 1;
-        const decision = decisions.get(keyOf(issue))?.decision;
+        const decision = decisionFor(decisions, issue)?.decision;
         if (!decision) overview.undecided += 1;
         else if (decision === 'request_change') overview.requestChange += 1;
         else overview.acceptRisk += 1;

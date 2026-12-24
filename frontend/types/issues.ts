@@ -15,6 +15,14 @@ export type IssueDecisionView = {
   versionNumber: number | null;
 };
 
+export type IssueAlsoFailed = {
+  code: string;
+  title: string;
+  limit: number | null;
+  limitKind: "at_most" | "at_least" | null;
+  unit: string | null;
+};
+
 export type ContractIssue = {
   code: string;
   source: CriterionSource;
@@ -27,6 +35,7 @@ export type ContractIssue = {
   limit: number | null;
   unit: string | null;
   clauseIndex: number | null;
+  alsoFailed: (IssueAlsoFailed & { source: CriterionSource; label: string; policyReason: string | null })[];
   decision: (IssueDecisionView & { carried: boolean; needsReview: boolean; needsReviewLabel: string | null }) | null;
 };
 
@@ -83,6 +92,7 @@ export type NegotiationItem = {
   needsContent: boolean;
   needsContentLabel: string | null;
   needsReview: boolean;
+  alsoFailed: IssueAlsoFailed[];
 };
 
 export type Negotiation = {

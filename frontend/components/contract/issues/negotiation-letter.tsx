@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useDownloadNegotiation, useNegotiation, useUpdateProposal } from "@/hooks/contracts/use-issues";
 import { isApiClientError } from "@/lib/api/client";
+import { companyLimitText } from "@/lib/review/criteria-display";
 import type { NegotiationItem } from "@/types/issues";
 
 const field = "block w-full resize-y rounded-lg border border-input bg-card px-3 py-2.5 text-sm leading-6 text-foreground outline-none transition-shadow placeholder:text-muted-foreground/70 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 disabled:cursor-wait disabled:opacity-60";
@@ -117,6 +118,14 @@ function LetterItem({ item, editable, busy, onEdit }: { item: NegotiationItem; e
       {item.references.length > 0 && (
         <p className="m-0 text-ui-caption text-muted-foreground">Căn cứ: {item.references.join("; ")}</p>
       )}
+      {item.alsoFailed.map((company) => {
+        const limit = companyLimitText(company);
+        return (
+          <p key={company.code} className="m-0 rounded-lg bg-amber-50 px-3 py-2 text-ui-meta leading-5 text-amber-900 [overflow-wrap:anywhere]">
+            Chuẩn công ty {company.code}{limit ? ` yêu cầu ${limit}` : ""}, chặt hơn ngưỡng chung. Nội dung đề xuất nên đáp ứng mức này. Ghi chú này không in vào thư.
+          </p>
+        );
+      })}
       {editable && (
         <Button size="sm" variant="outline" disabled={busy} onClick={onEdit}><Pencil aria-hidden="true" />Sửa đề xuất</Button>
       )}

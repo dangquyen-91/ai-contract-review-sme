@@ -50,6 +50,14 @@ export const saveReviewPolicySchema = z
 
 export const reviewPolicyOptionsQuerySchema = z.object({ contractType: identifier.optional() }).strict();
 
+export const reviewPolicyHistoryQuerySchema = z
+  .object({
+    page: z.coerce.number().int().min(1).max(100000).default(1),
+    limit: z.coerce.number().int().min(1).max(100).default(20),
+  })
+  .strict();
+
 export type PolicyRuleInput = z.infer<typeof policyRuleInputSchema>;
 export type SaveReviewPolicyInput = z.infer<typeof saveReviewPolicySchema>;
 export type ReviewPolicyOptionsQuery = z.infer<typeof reviewPolicyOptionsQuerySchema>;
+export type ReviewPolicyHistoryQuery = z.infer<typeof reviewPolicyHistoryQuerySchema>;

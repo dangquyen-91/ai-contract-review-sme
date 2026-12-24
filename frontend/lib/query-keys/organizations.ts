@@ -8,6 +8,8 @@ export const organizationKeys = {
 export const reviewPolicyKeys = {
   policy: (orgId: string) => ["review-policy", orgId] as const,
   options: (orgId: string) => ["review-policy", orgId, "options"] as const,
+  histories: (orgId: string) => ["review-policy", orgId, "history"] as const,
+  history: (orgId: string, page: number) => ["review-policy", orgId, "history", page] as const,
 };
 
 export const organizationMutationKeys = {

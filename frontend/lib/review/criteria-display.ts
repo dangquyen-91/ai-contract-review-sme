@@ -29,6 +29,11 @@ export function formatAmount(value: number, unit?: string) {
   return `${value.toLocaleString("vi-VN")}${unit ?? ""}`;
 }
 
+export function companyLimitText(item: { limit: number | null; limitKind: "at_most" | "at_least" | null; unit: string | null }) {
+  if (item.limit === null) return null;
+  return `${item.limitKind === "at_least" ? "tối thiểu" : "tối đa"} ${formatAmount(item.limit, item.unit ?? undefined)}`;
+}
+
 export function observedText(item: Pick<ReviewCriterion, "observed" | "unit">) {
   if (item.observed === undefined) return null;
   if (typeof item.observed === "boolean") return item.observed ? "Có" : "Không";

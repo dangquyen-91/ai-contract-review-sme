@@ -1,6 +1,9 @@
+import { Types } from 'mongoose';
 import { AppError } from '../../errors/AppError';
+import { AuditEventModel } from '../../models/auditEvent.model';
 import { ContractProfileModel } from '../../models/contractProfile.model';
 import { OrganizationModel } from '../../models/organization.model';
+import { actorsById } from '../legal/legalSourceHistory.service';
 import { getTaxonomyByCodes } from '../analysis/clauseTypeTaxonomy.service';
 import { industryName, resolveIndustryCode } from '../contract/contractProfile.service';
 import { BUSINESS_REVIEW_TYPES } from '../contract/personalReviewPolicy';
@@ -26,6 +29,27 @@ export interface PolicyRule {
   reason?: string;
   baseCheck?: string;
   test: PolicyTest;
+}
+
+export interface PolicyRuleSummary {
+  code: string;
+  title: string;
+  contractType: string;
+  contractTypeName?: string;
+  party?: string;
+  partyName?: string;
+  reason?: string;
+  baseCheck?: string;
+  test: PolicyTest;
+  fieldLabel?: string;
+  unit?: string;
+  clauseTypeName?: string;
+}
+
+export interface PolicyChanges {
+  added: PolicyRuleSummary[];
+  removed: PolicyRuleSummary[];
+  changed: { before: PolicyRuleSummary; after: PolicyRuleSummary }[];
 }
 
 export interface ReviewPolicySnapshot {
@@ -194,7 +218,7 @@ function defaultTitle(test: PolicyTest, field?: PolicyField) {
   }
 }
 
-function problemOf(rule: PolicyRule | PolicyRuleInput, options?: ContractTypeOptions): string | undefined {
+function ruleProblemOf(rule: PolicyRule | PolicyRuleInput, options?: ContractTypeOptions): string | undefined {
   if (!options) return `loại hợp đồng ${rule.contractType} không áp dụng chính sách công ty`;
   if (rule.party && !options.parties.some((party) => party.code === rule.party)) {
     return `bên "${rule.party}" không thuộc ${options.contractType.name}`;
@@ -212,7 +236,14 @@ function problemOf(rule: PolicyRule | PolicyRuleInput, options?: ContractTypeOpt
   if (test.kind === 'stated' && field.boolean) {
     return `"${field.label}" là thông tin có/không, hãy dùng "Phải có" hoặc "Không được có"`;
   }
-  if (!rule.baseCheck) return undefined;
+  return undefined;
+}
+
+function baseProblemOf(rule: PolicyRule | PolicyRuleInput, options: ContractTypeOptions): string | undefined {
+  const test = rule.test;
+  if (!rule.baseCheck || test.kind === 'clause_present') return undefined;
+  const field = options.fields.find((item) => item.key === test.field);
+  if (!field) return undefined;
   const base = options.checks.find((check) => check.code === rule.baseCheck);
   if (!base) return `tiêu chí ${rule.baseCheck} không có ngưỡng để siết cho ${options.contractType.name}`;
   if (base.field !== test.field || base.kind !== test.kind) {
@@ -228,10 +259,21 @@ function problemOf(rule: PolicyRule | PolicyRuleInput, options?: ContractTypeOpt
   return undefined;
 }
 
+function problemOf(rule: PolicyRule | PolicyRuleInput, options?: ContractTypeOptions): string | undefined {
+  return ruleProblemOf(rule, options) ?? (options ? baseProblemOf(rule, options) : undefined);
+}
+
+function staleText(rule: PolicyRule, options?: ContractTypeOptions) {
+  const problem = ruleProblemOf(rule, options);
+  if (problem) return `Tiêu chí này không còn chấm được: ${problem}. Khi rà soát, tiêu chí ghi "Không kiểm tra được" hoặc "Không áp dụng". Hãy sửa hoặc xoá tiêu chí.`;
+  const baseProblem = options ? baseProblemOf(rule, options) : undefined;
+  if (baseProblem) return `Chuẩn chung đã thay đổi: ${baseProblem}. Tiêu chí vẫn được chấm như hiện tại, nhưng cần sửa ngưỡng thì mới lưu được thay đổi khác của chính sách.`;
+  return undefined;
+}
+
 function ruleView(rule: PolicyRule, options?: ContractTypeOptions) {
   const field = options?.fields.find((item) => item.key === rule.test.field);
   const base = options?.checks.find((check) => check.code === rule.baseCheck);
-  const problem = problemOf(rule, options);
   return {
     ...rule,
     contractTypeName: options?.contractType.name,
@@ -239,7 +281,7 @@ function ruleView(rule: PolicyRule, options?: ContractTypeOptions) {
     field: field ? { key: field.key, label: field.label, unit: field.unit, topic: field.topic } : undefined,
     clauseTypeName: clauseTypeName(rule.test.clauseType),
     base: base ? { code: base.code, title: base.title, kind: base.kind, limits: base.limits, basisKind: base.basisKind } : undefined,
-    stale: problem ? `Tiêu chí không còn áp dụng được: ${problem}.` : undefined,
+    stale: staleText(rule, options),
   };
 }
 
@@ -247,6 +289,65 @@ function ruleSignature(rule: PolicyRuleInput | PolicyRule) {
   const test = rule.test;
   return [rule.contractType, rule.party ?? '*', test.kind, 'field' in test ? test.field : '', 'clauseType' in test ? test.clauseType : ''].join('|');
 }
+
+function plainTest(test: PolicyTest): PolicyTest {
+  return {
+    kind: test.kind,
+    ...(test.field ? { field: test.field } : {}),
+    ...(typeof test.limit === 'number' ? { limit: test.limit } : {}),
+    ...(test.clauseType ? { clauseType: test.clauseType } : {}),
+  };
+}
+
+function ruleSummary(rule: PolicyRule, options?: ContractTypeOptions): PolicyRuleSummary {
+  const field = options?.fields.find((item) => item.key === rule.test.field);
+  const partyName = rule.party ? options?.parties.find((party) => party.code === rule.party)?.name : undefined;
+  const clauseName = clauseTypeName(rule.test.clauseType);
+  return {
+    code: rule.code,
+    title: rule.title,
+    contractType: rule.contractType,
+    ...(options ? { contractTypeName: options.contractType.name } : {}),
+    ...(rule.party ? { party: rule.party } : {}),
+    ...(partyName ? { partyName } : {}),
+    ...(rule.reason ? { reason: rule.reason } : {}),
+    ...(rule.baseCheck ? { baseCheck: rule.baseCheck } : {}),
+    test: plainTest(rule.test),
+    ...(field ? { fieldLabel: field.label, unit: field.unit } : {}),
+    ...(clauseName ? { clauseTypeName: clauseName } : {}),
+  };
+}
+
+function ruleContent(rule: PolicyRule) {
+  return JSON.stringify([
+    rule.contractType,
+    rule.party ?? null,
+    rule.title,
+    rule.reason ?? null,
+    rule.baseCheck ?? null,
+    plainTest(rule.test),
+  ]);
+}
+
+function policyChanges(
+  before: PolicyRule[],
+  after: PolicyRule[],
+  options: Map<string, ContractTypeOptions>,
+): PolicyChanges {
+  const summary = (rule: PolicyRule) => ruleSummary(rule, options.get(rule.contractType));
+  const previous = new Map(before.map((rule) => [rule.code, rule]));
+  const kept = new Set(after.map((rule) => rule.code));
+  return {
+    added: after.filter((rule) => !previous.has(rule.code)).map(summary),
+    removed: before.filter((rule) => !kept.has(rule.code)).map(summary),
+    changed: after.flatMap((rule) => {
+      const old = previous.get(rule.code);
+      return old && ruleContent(old) !== ruleContent(rule) ? [{ before: summary(old), after: summary(rule) }] : [];
+    }),
+  };
+}
+
+const hasChanges = (changes: PolicyChanges) => changes.added.length + changes.removed.length + changes.changed.length > 0;
 
 async function loadPolicy(orgId: string) {
   const organization = await OrganizationModel.findById(orgId).select('+reviewPolicy').lean();
@@ -306,6 +407,9 @@ export async function saveReviewPolicy(orgId: string, userId: string, input: Sav
     };
   });
 
+  const changes = policyChanges((current?.rules ?? []) as PolicyRule[], rules, options);
+  if (!hasChanges(changes)) return { policy: await getReviewPolicy(orgId), changes: null };
+
   const saved = await OrganizationModel.updateOne(
     {
       _id: orgId,
@@ -320,7 +424,41 @@ export async function saveReviewPolicy(orgId: string, userId: string, input: Sav
   if (!saved.modifiedCount) {
     throw AppError.conflict('Chính sách công ty vừa được người khác cập nhật. Vui lòng tải lại.', 'REVIEW_POLICY_CHANGED');
   }
-  return getReviewPolicy(orgId);
+  return { policy: await getReviewPolicy(orgId), changes };
+}
+
+export const REVIEW_POLICY_AUDIT_ACTION = 'organization.review_policy_update' as const;
+
+const summaries = (value: unknown) => (Array.isArray(value) ? (value as PolicyRuleSummary[]) : []);
+
+export async function listReviewPolicyHistory(orgId: string, page: number, limit: number) {
+  const filter = { action: REVIEW_POLICY_AUDIT_ACTION, orgId: new Types.ObjectId(orgId) };
+  const [events, total] = await Promise.all([
+    AuditEventModel.find(filter)
+      .sort({ createdAt: -1, _id: -1 })
+      .skip((page - 1) * limit)
+      .limit(limit)
+      .lean(),
+    AuditEventModel.countDocuments(filter),
+  ]);
+  const actors = await actorsById(events.map((event) => event.actorId));
+  const items = events.map((event) => {
+    const changes = (event.changes ?? {}) as Record<string, unknown>;
+    const detailed = Array.isArray(changes.added) || Array.isArray(changes.removed) || Array.isArray(changes.changed);
+    return {
+      _id: String(event._id),
+      revision: typeof changes.revision === 'number' ? changes.revision : null,
+      ruleCount: typeof changes.rules === 'number' ? changes.rules : null,
+      actor: actors.get(String(event.actorId)) ?? { id: event.actorId ? String(event.actorId) : null, name: null, email: null },
+      actorRole: event.actorRole,
+      detailed,
+      added: summaries(changes.added),
+      removed: summaries(changes.removed),
+      changed: (Array.isArray(changes.changed) ? changes.changed : []) as PolicyChanges['changed'],
+      createdAt: event.createdAt,
+    };
+  });
+  return { items, total };
 }
 
 export async function policySnapshotFor(

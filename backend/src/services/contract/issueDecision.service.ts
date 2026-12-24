@@ -8,7 +8,10 @@ import { ReviewModel } from '../../models/review.model';
 import { UserModel } from '../../models/user.model';
 import { decryptField } from '../../utils/fieldEncryption';
 import type { CriterionResult } from '../playbook/reviewCriteria';
+import { decisionFor, issueKeys, keyOf, openIssuesOf, OpenIssue, PolicyLink } from './openIssues';
 import { normalizeClause } from './versionCompare.service';
+
+export { keyOf } from './openIssues';
 
 export const DECISION_LABELS: Record<IssueDecision, string> = {
   request_change: 'Đề nghị sửa đổi',
@@ -73,9 +76,6 @@ interface StoredApproval {
     | null;
 }
 
-export const keyOf = (item: { source: string; code: string }) => `${item.source}:${item.code}`;
-const isOpenIssue = (item: CriterionResult) =>
-  item.outcome === 'failed' || item.outcome === 'unverified';
 const fingerprint = (text: string | undefined) =>
   text ? createHash('sha256').update(normalizeClause(text)).digest('hex').slice(0, 32) : null;
 const sameValue = (a: unknown, b: unknown) =>
@@ -100,7 +100,7 @@ export async function loadState(orgId: string, contractId: string) {
     status: 'completed',
   })
     .sort({ finishedAt: -1 })
-    .select('+criteria finishedAt')
+    .select('+criteria +policySnapshot finishedAt')
     .lean();
   const criteria = (review?.criteria ?? []) as CriterionResult[];
   const clauses =
@@ -116,7 +116,7 @@ export async function loadState(orgId: string, contractId: string) {
     versionNumbers: new Map(versions.map((entry) => [String(entry._id), entry.versionNumber])),
     review: review && criteria.length ? review : null,
     unavailableReason: !review ? 'NOT_REVIEWED' : criteria.length ? null : 'CRITERIA_UNAVAILABLE',
-    issues: criteria.filter(isOpenIssue),
+    issues: openIssuesOf(criteria, (review?.policySnapshot?.rules ?? []) as PolicyLink[]),
     clauseFingerprints,
     decisions: (contract.issueDecisions ?? []) as StoredDecision[],
     approval: (contract.approval ?? null) as StoredApproval | null,
@@ -124,6 +124,8 @@ export async function loadState(orgId: string, contractId: string) {
 }
 
 export type State = Awaited<ReturnType<typeof loadState>>;
+
+export const decisionOf = (state: State, issue: OpenIssue) => decisionFor(state.decisions, issue);
 
 function clauseFingerprintOf(state: State, issue: CriterionResult) {
   return issue.clauseIndex == null
@@ -148,7 +150,7 @@ function readiness(state: State) {
     needsReview: 0,
   };
   for (const issue of state.issues) {
-    const decision = state.decisions.find((entry) => keyOf(entry) === keyOf(issue));
+    const decision = decisionOf(state, issue);
     if (!decision) counts.undecided += 1;
     else if (decision.decision === 'request_change') counts.requestChange += 1;
     else counts.acceptRisk += 1;
@@ -197,9 +199,9 @@ async function view(state: State) {
     decidedAt: decision.decidedAt,
     versionNumber: state.versionNumbers.get(String(decision.versionId)) ?? null,
   });
-  const openKeys = new Set(state.issues.map(keyOf));
+  const openKeys = new Set(state.issues.flatMap(issueKeys));
   const issues = state.issues.map((issue) => {
-    const decision = state.decisions.find((entry) => keyOf(entry) === keyOf(issue));
+    const decision = decisionOf(state, issue);
     const review = decision ? needsReview(state, issue, decision) : false;
     return {
       code: issue.code,
@@ -213,6 +215,16 @@ async function view(state: State) {
       limit: issue.limit ?? null,
       unit: issue.unit ?? null,
       clauseIndex: issue.clauseIndex ?? null,
+      alsoFailed: (issue.absorbed ?? []).map((item) => ({
+        code: item.code,
+        source: item.source,
+        title: item.title,
+        label: item.label,
+        limit: item.limit ?? null,
+        limitKind: item.limitKind ?? null,
+        unit: item.unit ?? null,
+        policyReason: item.policyReason ?? null,
+      })),
       decision: decision
         ? {
             ...decisionView(decision),
@@ -337,10 +349,11 @@ export async function decideIssue(
     clauseFingerprint: clauseFingerprintOf(state, issue),
     proposal:
       input.decision === 'request_change'
-        ? state.decisions.find((entry) => keyOf(entry) === keyOf(issue))?.proposal
+        ? decisionOf(state, issue)?.proposal
         : undefined,
   };
-  const decisions = [...state.decisions.filter((entry) => keyOf(entry) !== keyOf(issue)), decision];
+  const keys = issueKeys(issue);
+  const decisions = [...state.decisions.filter((entry) => !keys.includes(keyOf(entry))), decision];
   await saveDecisions(state, decisions, approvalState(state) === 'submitted');
   return {
     result: await getContractIssues(actor.orgId, contractId),
@@ -357,11 +370,13 @@ export async function clearIssueDecision(
 ) {
   const state = await loadState(actor.orgId, contractId);
   lockedByApproval(state);
-  const key = `${source}:${code}`;
-  if (!state.decisions.some((entry) => keyOf(entry) === key)) {
+  const key = keyOf({ source, code });
+  const issue = state.issues.find((item) => keyOf(item) === key);
+  const keys = issue ? issueKeys(issue) : [key];
+  if (!state.decisions.some((entry) => keys.includes(keyOf(entry)))) {
     throw AppError.notFound('Không tìm thấy quyết định cho tiêu chí này.');
   }
-  const decisions = state.decisions.filter((entry) => keyOf(entry) !== key);
+  const decisions = state.decisions.filter((entry) => !keys.includes(keyOf(entry)));
   await saveDecisions(state, decisions, approvalState(state) === 'submitted');
   return { result: await getContractIssues(actor.orgId, contractId), title: state.contract.title };
 }
@@ -446,7 +461,7 @@ export async function decideApproval(
   const acceptedRisks =
     outcome === 'approved'
       ? state.issues.flatMap((issue) => {
-          const decision = state.decisions.find((entry) => keyOf(entry) === keyOf(issue));
+          const decision = decisionOf(state, issue);
           return decision
             ? [
                 {

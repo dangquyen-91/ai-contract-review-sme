@@ -30,6 +30,42 @@ export type ReviewPolicy = {
   rules: PolicyRule[];
 };
 
+export type PolicyRuleSummary = {
+  code: string;
+  title: string;
+  contractType: string;
+  contractTypeName?: string;
+  party?: string;
+  partyName?: string;
+  reason?: string;
+  baseCheck?: string;
+  test: PolicyTest;
+  fieldLabel?: string;
+  unit?: string;
+  clauseTypeName?: string;
+};
+
+export type ReviewPolicyHistoryEvent = {
+  _id: string;
+  revision: number | null;
+  ruleCount: number | null;
+  actor: { id: string | null; name: string | null; email: string | null };
+  actorRole: string;
+  detailed: boolean;
+  added: PolicyRuleSummary[];
+  removed: PolicyRuleSummary[];
+  changed: { before: PolicyRuleSummary; after: PolicyRuleSummary }[];
+  createdAt: string;
+};
+
+export type ReviewPolicyHistory = {
+  items: ReviewPolicyHistoryEvent[];
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+};
+
 export type PolicyField = {
   key: string;
   label: string;

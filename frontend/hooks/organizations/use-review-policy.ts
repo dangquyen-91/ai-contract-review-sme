@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ApiClientError } from "@/lib/api/client";
 import { reviewPolicyApi } from "@/lib/api/review-policy";
 import { reviewPolicyKeys } from "@/lib/query-keys/organizations";
@@ -23,12 +23,23 @@ export function useReviewPolicyOptions(orgId: string) {
   });
 }
 
+export function useReviewPolicyHistory(orgId: string, page: number, enabled: boolean) {
+  return useQuery({
+    queryKey: reviewPolicyKeys.history(orgId, page),
+    queryFn: ({ signal }) => reviewPolicyApi.history(orgId, page, 10, signal),
+    enabled: Boolean(orgId) && enabled,
+    retry: false,
+    placeholderData: keepPreviousData,
+  });
+}
+
 export function useSaveReviewPolicy(orgId: string) {
   const client = useQueryClient();
   return useMutation<ReviewPolicy, ApiClientError, { revision: number; rules: PolicyRuleInput[] }>({
     mutationFn: (input) => reviewPolicyApi.save(orgId, input),
     onSuccess: (policy) => {
       client.setQueryData(reviewPolicyKeys.policy(orgId), policy);
+      void client.invalidateQueries({ queryKey: reviewPolicyKeys.histories(orgId) });
       void client.invalidateQueries({ queryKey: ["criteria"] });
     },
     onError: (error) => {

@@ -9,8 +9,8 @@ import { decryptField } from '../../utils/fieldEncryption';
 import { packageDocx, xml } from '../drafting/docx.service';
 import type { CriterionResult } from '../playbook/reviewCriteria';
 import {
+  decisionOf,
   IssueActor,
-  keyOf,
   loadState,
   needsReview,
   requireReview,
@@ -66,7 +66,7 @@ async function loadNegotiation(orgId: string, contractId: string) {
   const state = await loadState(orgId, contractId);
   const review = requireReview(state);
   const requested = state.issues.flatMap((issue) => {
-    const decision = state.decisions.find((entry) => keyOf(entry) === keyOf(issue));
+    const decision = decisionOf(state, issue);
     return decision?.decision === 'request_change' ? [{ issue, decision }] : [];
   });
   const [findings, clauses] = await Promise.all([
@@ -120,6 +120,13 @@ async function loadNegotiation(orgId: string, contractId: string) {
       needsContent: !revisedText || !reason,
       needsContentLabel: !revisedText || !reason ? NEEDS_CONTENT_LABEL : null,
       needsReview: needsReview(state, issue, decision),
+      alsoFailed: (issue.absorbed ?? []).map((item) => ({
+        code: item.code,
+        title: item.title,
+        limit: item.limit ?? null,
+        limitKind: item.limitKind ?? null,
+        unit: item.unit ?? null,
+      })),
     };
   });
   return { state, review, items };
@@ -144,7 +151,7 @@ export async function getNegotiation(orgId: string, contractId: string) {
 
 function openRequest(state: State, code: string, source: CriterionResult['source']) {
   const issue = state.issues.find((item) => item.code === code && item.source === source);
-  const decision = issue && state.decisions.find((entry) => keyOf(entry) === keyOf(issue));
+  const decision = issue && decisionOf(state, issue);
   if (!issue || decision?.decision !== 'request_change') {
     throw AppError.conflict(
       'Chỉ sửa được đề xuất của vấn đề đang chọn "Đề nghị sửa đổi".',
@@ -163,8 +170,9 @@ export async function updateProposal(
   const state = await loadState(actor.orgId, contractId);
   requireReview(state);
   const issue = openRequest(state, code, input.source);
+  const target = decisionOf(state, issue);
   const decisions = state.decisions.map((entry) => {
-    if (keyOf(entry) !== keyOf(issue)) return entry;
+    if (entry !== target) return entry;
     const current = entry.proposal ?? null;
     const pick = (value: string | null | undefined, previous: string | null | undefined) =>
       value === undefined ? (previous ?? undefined) : value?.trim() || undefined;

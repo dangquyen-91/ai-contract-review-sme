@@ -11,6 +11,7 @@ import { formatVietnamDateTime } from "@/lib/format/date-time";
 import { useOrganizationDashboard } from "@/providers/dashboard-provider";
 import type { PolicyRule, PolicyRuleInput } from "@/types/review-policy";
 import { PolicyRuleDialog } from "./policy-rule-dialog";
+import { ReviewPolicyHistory } from "./review-policy-history";
 
 const formatNumber = (value: number) => value.toLocaleString("vi-VN");
 
@@ -52,7 +53,7 @@ function RuleCard({ rule, canEdit, busy, onEdit, onRemove }: {
           )}
         </div>
         {rule.reason && <p className="m-0 text-ui-meta leading-5 text-muted-foreground [overflow-wrap:anywhere]">Lý do: {rule.reason}</p>}
-        {rule.stale && <p role="alert" className="m-0 rounded-md bg-amber-50 px-2.5 py-1.5 text-ui-meta leading-5 text-amber-900">{rule.stale} Tiêu chí này đang bị bỏ qua khi rà soát.</p>}
+        {rule.stale && <p role="alert" className="m-0 rounded-md bg-amber-50 px-2.5 py-1.5 text-ui-meta leading-5 text-amber-900">{rule.stale}</p>}
       </div>
       {canEdit && (
         <div className="flex items-start gap-1 sm:justify-end">
@@ -174,6 +175,7 @@ function PolicyWorkspace({ orgId, canEdit }: { orgId: string; canEdit: boolean }
           )}
         </section>
       )}
+      <ReviewPolicyHistory orgId={orgId} />
       {editing && current && (
         <PolicyRuleDialog
           options={meta}
