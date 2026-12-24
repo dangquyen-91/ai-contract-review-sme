@@ -1,11 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
-import { FilePlus2, FileUp, Pencil, RefreshCcw, RefreshCw, Trash2 } from "lucide-react";
+import { BookOpen, FilePlus2, FileUp, Pencil, RefreshCcw, RefreshCw, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
-export function LegalSourceDetailActions({ busy, fetching, canReparse, onAppend, onEdit, onReplace, onReparse, onRefresh }: {
-  busy: boolean; fetching: boolean; canReparse: boolean; onAppend: () => void; onEdit: () => void; onReplace: () => void; onReparse: () => void; onRefresh: () => Promise<unknown>;
+export function LegalSourceDetailActions({ readerHref, busy, fetching, canReparse, onAppend, onEdit, onReplace, onReparse, onRefresh }: {
+  readerHref: string; busy: boolean; fetching: boolean; canReparse: boolean; onAppend: () => void; onEdit: () => void; onReplace: () => void; onReparse: () => void; onRefresh: () => Promise<unknown>;
 }) {
   const [refreshing, setRefreshing] = useState(false);
   async function refresh() {
@@ -13,6 +14,7 @@ export function LegalSourceDetailActions({ busy, fetching, canReparse, onAppend,
     try { await onRefresh(); } finally { setRefreshing(false); }
   }
   return <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+    <Button asChild variant="outline"><Link href={readerHref}><BookOpen aria-hidden="true" />Xem nội dung</Link></Button>
     <Button onClick={onAppend} disabled={busy}><FilePlus2 aria-hidden="true" />Bổ sung tài liệu</Button>
     <Button variant="outline" onClick={onEdit} disabled={busy}><Pencil aria-hidden="true" />Sửa thông tin</Button>
     <Button variant="outline" onClick={onReplace} disabled={busy}><FileUp aria-hidden="true" />Thay nội dung</Button>

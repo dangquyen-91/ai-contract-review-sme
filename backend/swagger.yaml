@@ -2724,31 +2724,35 @@ components:
         anchors:
           type: object
           description: |
-            The hard-coded legal rules cite fixed wording in specific articles (e.g. "8%" in Điều 301 of commercial_law_2005). For the articles of this source that the file contains, each cited wording must appear in the article (case and spacing ignored), exactly as the rules look it up during a review.
-            failed blocks create, append and content replacement (400 LEGAL_ANCHOR_MISMATCH, error.meta.failures); it usually means an outdated text, a wrong law, or an OCR misreading. If the law really changed, the rule must be updated in code first. A reparse only adds warnings. not_applicable = no rule cites this source, or the file has none of the cited articles.
+            Checks of the active playbook cite fixed wording in specific articles (e.g. "8%" in Điều 301 of commercial_law_2005). For the articles of this source that the file contains, each cited wording must appear in the article (case and spacing ignored), exactly as the checks look it up during a review (reason missing_text).
+            Content replacement and reparse treat the file as the whole text, so a cited article that the file lacks is also a failure (reason missing_article); create and append may receive one part only and skip articles that are not in the file.
+            failed blocks create, append and content replacement (400 LEGAL_ANCHOR_MISMATCH, error.meta.failures); it usually means an outdated or incomplete text, a wrong law, or an OCR misreading. If the law really changed, the playbook must be updated first. A reparse only adds warnings. not_applicable = no check cites this source, or (create and append) the file has none of the cited articles.
           properties:
             result:
               type: string
               enum: [ok, failed, not_applicable]
             checked:
               type: integer
-              description: Cited wordings whose article is in the file
+              description: Cited wordings checked (whose article is in the file, plus missing cited articles for replacement and reparse)
             failures:
               type: array
               items:
                 type: object
                 properties:
+                  reason:
+                    type: string
+                    enum: [missing_article, missing_text]
                   article:
                     type: integer
                   clause:
                     type: integer
                   verifyText:
                     type: string
-                  rules:
+                  checks:
                     type: array
                     items:
                       type: string
-                    example: [LTM_PENALTY_CAP v1]
+                    example: [PV-05]
                   message:
                     type: string
         crossCheck:
@@ -7889,6 +7893,139 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+
+  /kb/legal-sources/{id}/articles:
+    get:
+      tags: [LegalKB]
+      summary: Read the stored text of a legal source, as reviews and chat use it
+      description: |
+        Manager only. Returns every stored chunk in order with its article, clause range and headings (part, chapter, section), and whether it has an embedding yet (only embedded chunks are found by vector search). A long article is split into several chunks; each chunk repeats the article heading and its introduction, so the reader can merge chunks of one article. Read-only: change the text with content replacement or reparse.
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, pattern: '^[a-f\d]{24}$' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: object
+                    properties:
+                      source:
+                        type: object
+                        properties:
+                          _id: { type: string }
+                          code: { type: string, nullable: true }
+                          title: { type: string }
+                          citationLabel: { type: string, nullable: true }
+                          documentNumber: { type: string, nullable: true }
+                          status: { type: string, nullable: true }
+                          textKind: { type: string, nullable: true }
+                          coverage: { type: object, nullable: true }
+                          ingestion:
+                            type: object
+                            nullable: true
+                            properties:
+                              status: { type: string }
+                              totalChunks: { type: integer }
+                              embeddedChunks: { type: integer }
+                      chunks:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            order: { type: integer }
+                            text: { type: string }
+                            articleRef: { type: string, nullable: true, example: 'Điều 3, khoản 1-7' }
+                            articleNumber: { type: integer, nullable: true }
+                            articleKey: { type: string, nullable: true, example: 15a }
+                            articleTitle: { type: string, nullable: true }
+                            clauseFrom: { type: integer, nullable: true }
+                            clauseTo: { type: integer, nullable: true }
+                            hierarchy:
+                              type: array
+                              items:
+                                type: object
+                                properties:
+                                  level: { type: string, enum: [part, chapter, section, subsection] }
+                                  number: { type: string }
+                                  title: { type: string, nullable: true }
+                            embedded: { type: boolean }
+                            embeddingModel: { type: string, nullable: true }
+        '403': { description: Requires manager role }
+        '404': { description: No legal source with this id }
+
+  /kb/legal-sources/{id}/usage:
+    get:
+      tags: [LegalKB]
+      summary: Where a legal source is used
+      description: |
+        Manager only. Lists the articles of this source that the active playbook cites (checks and required contract content), each checked against the stored text: verified, article_not_found, anchor_not_found (the article no longer contains the quoted phrase), or source_unavailable (the source is not in force). Also counts the review findings and chat answers that cited the source, and the contract drafts linked to it. Counts only; no contract or account details.
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, pattern: '^[a-f\d]{24}$' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: object
+                    properties:
+                      playbook:
+                        type: object
+                        properties:
+                          version: { type: string }
+                          checkCount: { type: integer }
+                          articleCount: { type: integer }
+                          problemCount: { type: integer }
+                          refs:
+                            type: array
+                            items:
+                              type: object
+                              properties:
+                                article: { type: integer }
+                                clause: { type: integer, nullable: true }
+                                verifyText: { type: string }
+                                status: { type: string, enum: [verified, source_unavailable, article_not_found, anchor_not_found] }
+                                checks:
+                                  type: array
+                                  items:
+                                    type: object
+                                    properties:
+                                      code: { type: string, nullable: true }
+                                      title: { type: string }
+                                      kind: { type: string, enum: [check, required_content] }
+                                      unit: { type: object, nullable: true, properties: { id: { type: string }, title: { type: string } } }
+                      reviews:
+                        type: object
+                        properties:
+                          findings: { type: integer }
+                          reviews: { type: integer }
+                          accounts: { type: integer }
+                          lastAt: { type: string, format: date-time, nullable: true }
+                      chats:
+                        type: object
+                        properties:
+                          answers: { type: integer }
+                          versions: { type: integer }
+                          accounts: { type: integer }
+                          lastAt: { type: string, format: date-time, nullable: true }
+                      drafts: { type: integer }
+        '403': { description: Requires manager role }
+        '404': { description: No legal source with this id }
 
   /kb/legal-sources/{id}/history:
     parameters:

@@ -17,6 +17,8 @@ import {
   listLegalSourceCatalogHandler,
   listLegalSourceHistoryHandler,
   listLegalSourcesHandler,
+  listLegalSourceTextHandler,
+  getLegalSourceUsageHandler,
   previewContentReplacementHandler,
   previewLegalSourceHandler,
   previewReparseHandler,
@@ -60,6 +62,9 @@ router.post(
 );
 
 router.get('/:id', validate({ params: legalSourceIdParamSchema }), getLegalSourceHandler);
+
+router.get('/:id/articles', validate({ params: legalSourceIdParamSchema }), listLegalSourceTextHandler);
+router.get('/:id/usage', validate({ params: legalSourceIdParamSchema }), getLegalSourceUsageHandler);
 
 router.get(
   '/:id/history',

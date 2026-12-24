@@ -91,7 +91,7 @@ export type LegalSourcePartDetail = {
 export type LegalContentChecks = {
   origin?: { ok: boolean; message?: string };
   documentNumber?: { result: "match" | "mismatch" | "consolidated_number" | "not_checked"; entered?: string; detected?: string };
-  anchors?: { result: "ok" | "failed" | "not_applicable"; checked: number; failures: { article: number; clause?: number; verifyText: string; checks: string[]; message: string }[] };
+  anchors?: { result: "ok" | "failed" | "not_applicable"; checked: number; failures: { reason?: "missing_article" | "missing_text"; article: number; clause?: number; verifyText: string; checks: string[]; message: string }[] };
   crossCheck?: { result: "same" | "different" | "not_required" | "missing_reference"; required: boolean; compared: number; differing: number; differences: LegalArticleDifference[]; onlyInReference: number; sameFile?: boolean };
 };
 
@@ -128,3 +128,45 @@ export type LegalSourceHistoryEvent = {
 };
 
 export type LegalSourceHistory = { items: LegalSourceHistoryEvent[]; page: number; limit: number; total: number; totalPages: number };
+
+export type LegalHierarchyLevel = "part" | "chapter" | "section" | "subsection";
+
+export type LegalStoredChunk = {
+  order: number;
+  text: string;
+  articleRef: string | null;
+  articleNumber: number | null;
+  articleKey: string | null;
+  articleTitle: string | null;
+  clauseFrom: number | null;
+  clauseTo: number | null;
+  hierarchy: { level: LegalHierarchyLevel; number: string; title: string | null }[];
+  embedded: boolean;
+  embeddingModel: string | null;
+};
+
+export type LegalUsageRefStatus = "verified" | "source_unavailable" | "article_not_found" | "anchor_not_found";
+
+export type LegalSourceUsage = {
+  playbook: {
+    version: string;
+    checkCount: number;
+    articleCount: number;
+    problemCount: number;
+    refs: {
+      article: number;
+      clause: number | null;
+      verifyText: string;
+      status: LegalUsageRefStatus;
+      checks: { code: string | null; title: string; kind: "check" | "required_content"; unit: { id: string; title: string } | null }[];
+    }[];
+  };
+  reviews: { findings: number; reviews: number; accounts: number; lastAt: string | null };
+  chats: { answers: number; versions: number; accounts: number; lastAt: string | null };
+  drafts: number;
+};
+
+export type LegalSourceText = {
+  source: Pick<LegalSource, "_id" | "title" | "citationLabel" | "code" | "documentNumber" | "status" | "textKind" | "coverage" | "ingestion">;
+  chunks: LegalStoredChunk[];
+};

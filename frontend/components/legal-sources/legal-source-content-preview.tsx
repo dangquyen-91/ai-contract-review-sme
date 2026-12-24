@@ -45,6 +45,20 @@ function CheckRow({ ok, label, detail }: { ok: boolean | null; label: string; de
   );
 }
 
+type AnchorFailure = NonNullable<LegalContentChecks["anchors"]>["failures"][number];
+
+function anchorFailureText(failures: AnchorFailure[]) {
+  const checksOf = (items: AnchorFailure[]) => [...new Set(items.flatMap((item) => item.checks))].join(", ");
+  const missing = failures.filter((item) => item.reason === "missing_article");
+  const articles = [...new Set(missing.map((item) => item.article))];
+  const text = failures.filter((item) => item.reason !== "missing_article");
+  const parts = [
+    articles.length ? `Tệp không có ${articles.length} điều mà bộ tiêu chí trích dẫn: ${articles.map((article) => `Điều ${article} (${checksOf(missing.filter((item) => item.article === article))})`).join("; ")}.` : "",
+    text.length ? `${text.length} chỗ không còn câu mà bộ tiêu chí cần: ${text.map((item) => `Điều ${item.article}${item.clause ? ` khoản ${item.clause}` : ""} (${item.checks.join(", ")})`).join("; ")}.` : "",
+  ];
+  return `${parts.filter(Boolean).join(" ")} Sửa bộ tiêu chí trước nếu luật thật sự đã đổi.`;
+}
+
 export function LegalContentChecksList({ checks }: { checks: LegalContentChecks }) {
   const { origin, documentNumber, anchors, crossCheck } = checks;
   return (
@@ -67,7 +81,7 @@ export function LegalContentChecksList({ checks }: { checks: LegalContentChecks 
             ok={anchors.result === "not_applicable" ? null : anchors.result === "ok"}
             label="Nội dung bộ tiêu chí cần dùng"
             detail={anchors.result === "ok" ? `Đủ ${anchors.checked} điều mà bộ tiêu chí rà soát trích dẫn.`
-              : anchors.result === "failed" ? `${anchors.failures.length} điều không còn câu mà bộ tiêu chí cần: ${anchors.failures.map((f) => `Điều ${f.article}${f.clause ? ` khoản ${f.clause}` : ""} (${f.checks.join(", ")})`).join("; ")}.`
+              : anchors.result === "failed" ? anchorFailureText(anchors.failures)
               : "Bộ tiêu chí rà soát không trích dẫn văn bản này."}
           />
         )}

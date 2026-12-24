@@ -43,12 +43,17 @@ export function LegalSourceReplaceDialog({ source, onClose }: { source: LegalSou
   const snapshot = useRef<FormData | null>(null);
   const lock = useRef(false);
   const differs = preview?.checks.crossCheck?.result === "different";
+  const anchorsFailed = preview?.checks.anchors?.result === "failed";
 
   function reset() { snapshot.current = null; setPreview(null); setError(""); setAcknowledged(false); }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (lock.current) return;
+    if (snapshot.current && preview && anchorsFailed) {
+      setError("Không thể thay nội dung khi tệp mới thiếu điều hoặc câu mà bộ tiêu chí rà soát đang dùng. Chọn tệp đầy đủ hơn, hoặc cập nhật bộ tiêu chí trước.");
+      return;
+    }
     if (snapshot.current && preview && differs && !acknowledged) {
       setError("Xem các điều khác tệp tham chiếu và đánh dấu xác nhận trước khi lưu.");
       return;
@@ -95,12 +100,17 @@ export function LegalSourceReplaceDialog({ source, onClose }: { source: LegalSou
               </LegalSourceFieldGroups>
             </fieldset>
             {preview && <LegalContentPreviewView data={preview} />}
+            {preview && anchorsFailed && (
+              <p role="alert" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-ui text-amber-900">
+                Không thể thay nội dung bằng tệp này: tệp thiếu điều hoặc câu mà bộ tiêu chí rà soát đang dùng (xem mục “Nội dung bộ tiêu chí cần dùng”). Chọn tệp đầy đủ hơn, hoặc cập nhật bộ tiêu chí trước.
+              </p>
+            )}
             {preview && differs && (
               <LegalReferenceAcknowledgement checked={acknowledged} onChange={setAcknowledged} />
             )}
             {error && <p role="alert" className="text-ui text-destructive">{error}</p>}
           </LegalSourceDialogBody>
-          <LegalSourceUploadActions pending={pending} previewed={Boolean(preview)} saveLabel="Thay nội dung" onCancel={onClose} />
+          <LegalSourceUploadActions pending={pending} previewed={Boolean(preview)} blocked={anchorsFailed} saveLabel="Thay nội dung" onCancel={onClose} />
         </form>
       </DialogContent>
     </Dialog>

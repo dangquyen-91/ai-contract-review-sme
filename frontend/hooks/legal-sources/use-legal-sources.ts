@@ -23,6 +23,14 @@ export function useLegalSourceHistory(id: string, page: number, action: string, 
   return useQuery({ queryKey: legalSourceKeys.history(id, page, action), queryFn: ({ signal }) => legalSourcesApi.history(id, page, 10, action, signal), enabled, retry: false, placeholderData: keepPreviousData });
 }
 
+export function useLegalSourceArticles(id: string) {
+  return useQuery({ queryKey: legalSourceKeys.articles(id), queryFn: ({ signal }) => legalSourcesApi.articles(id, signal), retry: false, staleTime: 30_000 });
+}
+
+export function useLegalSourceUsage(id: string) {
+  return useQuery({ queryKey: legalSourceKeys.usage(id), queryFn: ({ signal }) => legalSourcesApi.usage(id, signal), retry: false, staleTime: 30_000 });
+}
+
 export function useLegalSourceCatalog() {
   return useQuery({ queryKey: legalSourceKeys.catalog, queryFn: ({ signal }) => legalSourcesApi.catalog(signal), retry: false, staleTime: 60_000 });
 }

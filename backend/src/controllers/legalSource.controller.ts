@@ -2,6 +2,8 @@ import { Request, Response } from 'express';
 import { asyncHandler } from '../utils/asyncHandler';
 import { ok, paginated } from '../utils/ApiResponse';
 import { listLegalSourceHistory } from '../services/legal/legalSourceHistory.service';
+import { listLegalSourceText } from '../services/legal/legalSourceText.service';
+import { getLegalSourceUsage } from '../services/legal/legalSourceUsage.service';
 import { AppError } from '../errors/AppError';
 import * as legalSourceService from '../services/legal/legalSource.service';
 import * as legalSourceContentService from '../services/legal/legalSourceContent.service';
@@ -137,6 +139,14 @@ export const listLegalSourceHistoryHandler = asyncHandler(async (req: Request, r
   const query = req.query as unknown as LegalSourceHistoryQueryInput;
   const { items, total } = await listLegalSourceHistory(req.params.id, query);
   paginated(res, items, { page: query.page, limit: query.limit, total });
+});
+
+export const getLegalSourceUsageHandler = asyncHandler(async (req: Request, res: Response) => {
+  ok(res, await getLegalSourceUsage(req.params.id));
+});
+
+export const listLegalSourceTextHandler = asyncHandler(async (req: Request, res: Response) => {
+  ok(res, await listLegalSourceText(req.params.id));
 });
 
 export const updateLegalSourceHandler = asyncHandler(async (req: Request, res: Response) => {
