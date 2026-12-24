@@ -94,7 +94,7 @@ function TableOfContents({ groups, searching }: { groups: LegalArticleGroup[]; s
 
 function ArticleCard({ article }: { article: LegalArticle }) {
   return (
-    <article id={article.id} className="scroll-mt-4 rounded-xl border border-border bg-card p-4 target:ring-2 target:ring-primary [contain-intrinsic-size:auto_240px] [content-visibility:auto] sm:p-5">
+    <article id={article.id} className="scroll-mt-4 rounded-xl border border-border bg-card p-4 target:ring-2 target:ring-primary sm:p-5">
       <header className="flex flex-wrap items-start justify-between gap-2">
         <h3 className="min-w-0 break-words text-ui-card font-semibold">{articleHeading(article)}</h3>
         {!article.embedded && <Badge variant="warning">Chưa xử lý xong</Badge>}
