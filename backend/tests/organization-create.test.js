@@ -215,7 +215,7 @@ test('a tax code another organization uses is refused, whatever its separators; 
   expect(response.body.error).toMatchObject({ code: 'TAX_CODE_TAKEN', message: TAKEN });
   await expectNothingCreated(user, 1);
   expect((await UserModel.findById(user.id)).hasCompletedOnboarding).toBe(false);
-  expect((await create(user, valid)).status).toBe(201);
+  expect((await create(user, { ...valid, name: 'Công ty Minh Tâm - Chi nhánh' })).status).toBe(201);
 });
 
 test('an organization saved before the rule still holds its tax code', async () => {
@@ -237,4 +237,33 @@ test('a made-up tax code with a wrong check digit is refused; real ones pass', a
   expect(errorOf(response)).toBe('Mã số thuế không hợp lệ. Vui lòng kiểm tra lại từng chữ số.');
   const { hasValidTaxCheckDigit } = require('../dist/utils/taxCode');
   for (const code of ['0101248141', '0300588569']) expect(hasValidTaxCheckDigit(code)).toBe(true);
+});
+
+test('a name another organization uses is refused, ignoring case and spacing', async () => {
+  expect((await create(await account(), valid)).status).toBe(201);
+  expect((await OrganizationModel.findOne()).nameKey).toBe('công ty minh tâm');
+  const user = await account();
+  const response = await create(user, { ...valid, name: 'CÔNG TY   minh TÂM', taxCode: '0101248141' });
+  expect(response.status).toBe(409);
+  expect(response.body.error.code).toBe('ORGANIZATION_NAME_TAKEN');
+  await expectNothingCreated(user, 1);
+  expect((await UserModel.findById(user.id)).hasCompletedOnboarding).toBe(false);
+  expect((await create(user, { ...valid, name: 'Công ty Minh Tân', taxCode: '0101248141' })).status).toBe(201);
+});
+
+test('an organization saved before the name rule still holds its name', async () => {
+  await OrganizationModel.create({ name: 'Công ty  Minh Tâm', taxCode: '0300588569' });
+  const response = await create(await account(), valid);
+  expect(response.status).toBe(409);
+  expect(response.body.error.code).toBe('ORGANIZATION_NAME_TAKEN');
+});
+
+test('two simultaneous requests with one name create one organization', async () => {
+  await OrganizationModel.init();
+  const users = [await account(), await account()];
+  const bodies = [valid, { ...valid, name: 'công ty minh tâm', taxCode: '0101248141' }];
+  const responses = await Promise.all(users.map((user, index) => create(user, bodies[index])));
+  expect(responses.map((response) => response.status).sort()).toEqual([201, 409]);
+  expect(responses.find((response) => response.status === 409).body.error.code).toBe('ORGANIZATION_NAME_TAKEN');
+  expect(await OrganizationModel.countDocuments()).toBe(1);
 });

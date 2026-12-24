@@ -441,7 +441,12 @@ export async function getExpertWorkspace(expertId: string, reviewId: string, att
       ourParty: contract.ourParty,
       industry: contract.industry,
     },
-    document: { text: document.text, redactionSpans: document.spans, mimeType: version.mimeType },
+    document: {
+      text: document.text,
+      // Source offsets would reveal the length of each hidden value.
+      redactionSpans: document.spans.map(({ type, start, end }) => ({ type, start, end })),
+      mimeType: version.mimeType,
+    },
     clauses: clauses.map((clause) => {
       const item: Record<string, unknown> = { ...clause.toObject(), clauseTypeId: clauseTypeView(clause.clauseType) };
       delete item.startOffset;

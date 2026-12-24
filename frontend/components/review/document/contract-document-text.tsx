@@ -32,6 +32,23 @@ export function FullDocument({ query, children }: { query: ReturnType<typeof use
   return children;
 }
 
+// Full-text reading view: the text is masked by the server, and a failed or
+// unexpected response never falls back to the unmasked text.
+export function MaskedFullDocument({ query, children }: { query: ReturnType<typeof useContractText>; children: ReactNode }) {
+  if (query.isPending) return <p role="status" className="m-0 p-5 text-ui text-[#607087]">Đang tải văn bản đầy đủ…</p>;
+  if (query.isError || !query.data || query.data.redacted !== true || query.data.redactionMode !== "partial") return (
+    <div role="alert" className="rounded-xl border border-[#f0d5aa] bg-[#fffbf3] p-5 text-ui leading-6 text-[#79581b]">
+      <p className="m-0 font-semibold">Chưa tải được văn bản đầy đủ</p>
+      <p className="mb-0 mt-1">Hãy thử tải lại. Nội dung chưa che không được tự động hiển thị.</p>
+      <Button variant="outline" size="sm" type="button" disabled={query.isFetching} onClick={() => { void query.refetch(); }} className="mt-3">
+        {query.isFetching ? "Đang tải lại…" : "Tải lại văn bản đầy đủ"}
+      </Button>
+    </div>
+  );
+  if (!query.data.text.trim()) return <p role="status" className="m-0 p-5 text-ui text-[#607087]">Chưa có văn bản trích xuất để hiển thị.</p>;
+  return children;
+}
+
 export function ContractDocumentText({ clauses, text, activeClause, activeSource }: {
   clauses: ContractReviewResult["clauses"];
   text: string;

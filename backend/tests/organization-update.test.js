@@ -163,3 +163,15 @@ test('the tax code cannot be changed to one another organization uses; saving th
   expect((await patch(company.id, owner, { taxCode: '0300588569' })).status).toBe(200);
   expect((await OrganizationModel.findById(company.id)).taxCodeKey).toBe('0300588569');
 });
+
+test('the name cannot be changed to one another organization uses; changing its own case is allowed', async () => {
+  await OrganizationModel.deleteMany({});
+  const { company, owner } = await ownerWithCompany();
+  await OrganizationModel.create({ name: 'Công ty Bình An', taxCode: '0101248141' });
+  const taken = await patch(company.id, owner, { name: 'công ty  BÌNH AN' });
+  expect(taken.status).toBe(409);
+  expect(taken.body.error.code).toBe('ORGANIZATION_NAME_TAKEN');
+  await unchanged(company);
+  expect((await patch(company.id, owner, { name: 'CÔNG TY MINH TÂM' })).status).toBe(200);
+  expect((await OrganizationModel.findById(company.id)).nameKey).toBe('công ty minh tâm');
+});

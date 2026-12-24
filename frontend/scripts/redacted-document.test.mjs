@@ -112,6 +112,7 @@ function renderReview(queryState = {}, textResponse = { text: 'CCCD: •••�
   const { ReviewWorkbench: ReviewResults } = load('../components/review/results/review-results.tsx', {
     '@/components/review/results/review-analysis-pane': { ReviewAnalysisPane: () => null },
     '@/components/review/document/contract-document-text': load('../components/review/document/contract-document-text.tsx', { react: React, 'react/jsx-runtime': jsx }),
+    '@/lib/review/redacted-offsets': load('../lib/review/redacted-offsets.ts'),
     '@/components/review/document/document-disclosure-dialog': { DocumentDisclosureDialog: () => null },
     'react': React,
     'react/jsx-runtime': jsx,

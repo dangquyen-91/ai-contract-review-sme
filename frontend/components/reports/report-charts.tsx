@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { reportSeriesKeys } from "@/lib/reports/report-columns";
-import type { OperationalReport, ReportMetricChange } from "@/types/reports";
+import type { OperationalReport } from "@/types/reports";
 import {
   formatReportDuration,
   formatReportPercent,
@@ -48,30 +48,6 @@ const formatMoneyTick = (value: number) =>
       : String(value);
 const formatShare = (value: number) =>
   `${value.toLocaleString("vi-VN", { maximumFractionDigits: 1 })}%`;
-
-/** Sums several comparable changes into one (used for total AI usage). */
-function combinedChange(
-  changes: (ReportMetricChange | undefined)[],
-): ReportMetricChange | undefined {
-  if (changes.some((change) => !change || change.previous === null))
-    return undefined;
-  const current = changes.reduce(
-    (sum, change) => sum + (change?.current ?? 0),
-    0,
-  );
-  const previous = changes.reduce(
-    (sum, change) => sum + (change?.previous ?? 0),
-    0,
-  );
-  return {
-    current,
-    previous,
-    difference: current - previous,
-    changePercent: previous ? ((current - previous) / previous) * 100 : null,
-    unit: "percent",
-    status: previous ? "comparable" : "no_baseline",
-  };
-}
 
 function WorkspaceRanking({ report }: { report: OperationalReport }) {
   const max = Math.max(1, ...report.usage.map((item) => item.total));
@@ -195,7 +171,6 @@ export function ReportCharts({ report }: { report: OperationalReport }) {
       <ReportSeriesChart
         {...shared}
         title="Hợp đồng tải lên"
-        chartType="line"
         description={description}
         series={single("uploads", "Hợp đồng tải lên")}
         unit="hợp đồng"
@@ -235,17 +210,14 @@ export function ReportCharts({ report }: { report: OperationalReport }) {
       <ReportSeriesChart
         {...shared}
         title="Hạn mức AI đã sử dụng"
-        description={description}
+        description={`${description} Mỗi loại trừ vào hạn mức riêng nên không cộng chung.`}
         series={usageKinds}
+        stack={false}
         unit="lượt"
         summary={{
-          value: formatCount(units.analysis + units.chat + units.drafting),
-          caption: "lượt đã dùng",
-          change: combinedChange([
-            changes.units,
-            changes.chat,
-            changes.drafting,
-          ]),
+          value: formatCount(units.analysis),
+          caption: `lượt rà soát · ${formatCount(units.chat)} chat · ${formatCount(units.drafting)} soạn AI`,
+          change: changes.units,
           goodDirection: "neutral",
         }}
       />
@@ -254,7 +226,8 @@ export function ReportCharts({ report }: { report: OperationalReport }) {
         title="Thời gian xử lý trung bình"
         wide={!features.issues}
         chartType="line"
-        description="Trung bình có trọng số theo số lượt có thời gian hợp lệ; không gồm thời gian chờ."
+        connectGaps
+        description="Trung bình có trọng số theo số lượt có thời gian hợp lệ; không gồm thời gian chờ. Ngày không có lượt rà soát được bỏ qua."
         series={single("averageDurationMs", "Thời gian xử lý")}
         formatValue={formatReportDuration}
         summary={{

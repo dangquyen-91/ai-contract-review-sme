@@ -27,7 +27,7 @@ import {
 } from './contractVersion.service';
 import { resolveContractProfile, validateContractContext } from './contractProfile.service';
 import { redactionPolicyFor } from './redactionPolicy.service';
-import { createRedactor, SensitiveDataType } from '../ai/redaction.service';
+import { createRedactor, type DisplayMaskedText } from '../ai/redaction.service';
 import { DOCX_MIME, redactDocx } from './docxRedaction.service';
 import { reviewCost } from '../billing/reviewCost';
 import { PaymentModel } from '../../models/payment.model';
@@ -532,7 +532,7 @@ export async function getContractText(
   const version = await resolveVersion(id, versionId, true);
   const text = version.extractedText ?? '';
   let shownText = text;
-  let redactionSpans: { type: SensitiveDataType; start: number; end: number }[] = [];
+  let redactionSpans: DisplayMaskedText['spans'] = [];
   if (redacted && text) {
     const redactor = createRedactor(text, await redactionPolicyFor(contract.type));
     if (redactionMode === 'partial') {

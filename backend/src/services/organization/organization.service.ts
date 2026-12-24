@@ -12,6 +12,7 @@ import {
 } from '../../validations/organization.validation';
 import { searchPattern } from '../../utils/regex';
 import { taxCodeDigits } from '../../utils/taxCode';
+import { organizationNameKey, organizationNamePattern } from '../../utils/organizationName';
 import { discardVerificationDocument } from './organizationVerification.service';
 
 function ensureOrganizationAccess(organizationId: string, userOrganizationId: string) {
@@ -26,6 +27,26 @@ const taxCodeTaken = () =>
 const isTaxCodeConflict = (error: unknown) =>
   (error as { code?: number }).code === 11000 &&
   Boolean((error as { keyPattern?: Record<string, number> }).keyPattern?.taxCodeKey);
+
+const nameTaken = () =>
+  AppError.conflict(
+    'Tên tổ chức này đã được sử dụng. Vui lòng chọn tên khác hoặc nhờ Chủ tổ chức mời bạn tham gia.',
+    'ORGANIZATION_NAME_TAKEN',
+  );
+const isNameConflict = (error: unknown) =>
+  (error as { code?: number }).code === 11000 &&
+  Boolean((error as { keyPattern?: Record<string, number> }).keyPattern?.nameKey);
+const uniqueConflict = (error: unknown) =>
+  isTaxCodeConflict(error) ? taxCodeTaken() : isNameConflict(error) ? nameTaken() : undefined;
+
+/** Refuses a name another organization uses, ignoring case and spacing. The unique `nameKey` also stops simultaneous requests. */
+async function assertNameFree(name: string, organizationId?: string, session: mongoose.ClientSession | null = null) {
+  const taken = await OrganizationModel.exists({
+    ...(organizationId ? { _id: { $ne: organizationId } } : {}),
+    $or: [{ nameKey: organizationNameKey(name) }, { name: organizationNamePattern(name) }],
+  }).session(session);
+  if (taken) throw nameTaken();
+}
 
 /** Refuses a tax code another organization uses. The unique `taxCodeKey` also stops simultaneous requests. */
 async function assertTaxCodeFree(
@@ -60,13 +81,20 @@ export async function createOrganization(userId: string, input: CreateOrganizati
       if (user.hasCompletedOnboarding && user.accountType !== 'organization') {
         throw AppError.forbidden('Tài khoản cá nhân không thể tạo tổ chức. Vui lòng đăng ký tài khoản tổ chức.');
       }
+      await assertNameFree(input.name, undefined, session);
       if (input.taxCode) await assertTaxCodeFree(input.taxCode, userId, undefined, session);
       user.hasCompletedOnboarding = true;
       user.accountType = 'organization';
       user.permissionsVersion = (user.permissionsVersion ?? 0) + 1;
       await user.save({ session });
       const [organization] = await OrganizationModel.create(
-        [{ ...input, ...(input.taxCode ? { taxCodeKey: taxCodeDigits(input.taxCode) } : {}) }],
+        [
+          {
+            ...input,
+            nameKey: organizationNameKey(input.name),
+            ...(input.taxCode ? { taxCodeKey: taxCodeDigits(input.taxCode) } : {}),
+          },
+        ],
         { session },
       );
       await MembershipModel.create([{ userId, orgId: organization._id, role: 'owner' }], { session });
@@ -74,7 +102,8 @@ export async function createOrganization(userId: string, input: CreateOrganizati
       return organization;
     });
   } catch (error) {
-    if (isTaxCodeConflict(error)) throw taxCodeTaken();
+    const conflict = uniqueConflict(error);
+    if (conflict) throw conflict;
     if ((error as { code?: number }).code === 11000) {
       throw AppError.conflict('Tài khoản đã thuộc một tổ chức.');
     }
@@ -122,17 +151,23 @@ export async function updateOrganization(
   if (!current) throw AppError.notFound('Không tìm thấy tổ chức.');
   // The license proves the name and tax code, so changing either asks for a new check.
   const taxCodeChanged = input.taxCode !== undefined && taxCodeDigits(input.taxCode) !== taxCodeDigits(current.taxCode);
-  const identityChanged = taxCodeChanged || (input.name !== undefined && input.name !== current.name);
+  const nameChanged = input.name !== undefined && input.name !== current.name;
+  const identityChanged = taxCodeChanged || nameChanged;
+  if (nameChanged) await assertNameFree(input.name!, organizationId);
   if (taxCodeChanged) await assertTaxCodeFree(input.taxCode!, userId, organizationId);
   const organization = await OrganizationModel.findByIdAndUpdate(
     organizationId,
     {
-      $set: { ...input, ...(taxCodeChanged ? { taxCodeKey: taxCodeDigits(input.taxCode) } : {}) },
+      $set: {
+        ...input,
+        ...(nameChanged ? { nameKey: organizationNameKey(input.name!) } : {}),
+        ...(taxCodeChanged ? { taxCodeKey: taxCodeDigits(input.taxCode) } : {}),
+      },
       ...(identityChanged ? { $unset: { verification: 1 } } : {}),
     },
     { new: true, runValidators: true },
   ).catch((error: unknown) => {
-    throw isTaxCodeConflict(error) ? taxCodeTaken() : error;
+    throw uniqueConflict(error) ?? error;
   });
   if (!organization) throw AppError.notFound('Không tìm thấy tổ chức.');
   if (identityChanged) await discardVerificationDocument(current);

@@ -152,6 +152,8 @@ export function ReportSeriesChart({
   formatValue,
   formatTick,
   chartType = "bar",
+  stack,
+  connectGaps = false,
   wide = false,
 }: {
   title: string;
@@ -166,10 +168,17 @@ export function ReportSeriesChart({
   /** Short axis labels, when `formatValue` is too long for the axis. */
   formatTick?: (value: number) => string;
   chartType?: "bar" | "line";
+  /** Stack the series of a bar chart. Defaults to on; turn it off when the series are not parts of one total. */
+  stack?: boolean;
+  /**
+   * For a line whose buckets may have no value (an average with no review that day):
+   * draw a dot on every value and join them across the empty buckets, so lone values stay visible.
+   */
+  connectGaps?: boolean;
   wide?: boolean;
 }) {
   const gradientId = useId().replace(/:/g, "");
-  const stacked = chartType === "bar" && series.length > 1;
+  const stacked = chartType === "bar" && series.length > 1 && stack !== false;
   const keys = series.flatMap((item) =>
     compare ? [item.key, `previous_${item.key}`] : [item.key],
   );
@@ -200,6 +209,8 @@ export function ReportSeriesChart({
     <YAxis
       key="y"
       allowDecimals={false}
+      // An all-zero series still gets a 0–1 axis instead of a flat line on a collapsed scale.
+      domain={[0, (dataMax: number) => Math.max(dataMax, 1)]}
       width={formatValue ? 58 : 44}
       tickLine={false}
       axisLine={false}
@@ -334,7 +345,7 @@ export function ReportSeriesChart({
                       stroke: "#fff",
                       strokeWidth: 2,
                     }}
-                    connectNulls={false}
+                    connectNulls={connectGaps}
                     type="monotone"
                     isAnimationActive={false}
                   />
@@ -348,10 +359,11 @@ export function ReportSeriesChart({
                   strokeWidth={2}
                   strokeLinecap="round"
                   strokeLinejoin="round"
-                  fill={`url(#${gradientId}-${item.key})`}
+                  // A line joined across empty buckets (an average) is not an amount: no area under it.
+                  fill={connectGaps ? "none" : `url(#${gradientId}-${item.key})`}
                   dot={
-                    rows.length <= 1
-                      ? { r: 4, fill: item.color, stroke: "#fff", strokeWidth: 2 }
+                    connectGaps || rows.length <= 1
+                      ? { r: 3.5, fill: item.color, stroke: "#fff", strokeWidth: 2 }
                       : false
                   }
                   activeDot={{
@@ -360,7 +372,7 @@ export function ReportSeriesChart({
                     stroke: "#fff",
                     strokeWidth: 2,
                   }}
-                  connectNulls={false}
+                  connectNulls={connectGaps}
                   type="monotone"
                   isAnimationActive={false}
                 />
@@ -386,7 +398,7 @@ export function ReportSeriesChart({
                     stackId={stacked ? prefix || "current" : undefined}
                     stroke="#fff"
                     strokeWidth={stacked ? 1 : 0}
-                    maxBarSize={compare ? 16 : 24}
+                    maxBarSize={compare || !stacked ? 14 : 24}
                     radius={
                       !stacked || index === series.length - 1
                         ? [4, 4, 0, 0]

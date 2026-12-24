@@ -70,6 +70,9 @@ export const reviewPolicySchema = new Schema(
 const organizationSchema = new Schema(
   {
     name: { type: String, required: true, trim: true },
+    // The name ignoring case and spacing, set when it is created or changed: one organization per name.
+    // Organizations saved before this rule have none and are matched by `name`.
+    nameKey: { type: String, unique: true, sparse: true },
     taxCode: { type: String, trim: true },
     // Digits of the tax code, set when it is created or changed: one organization per tax code.
     // Organizations saved before this rule have none and are matched by `taxCode`.

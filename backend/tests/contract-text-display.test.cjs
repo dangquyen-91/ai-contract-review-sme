@@ -34,6 +34,18 @@ test('Partial response contains displayed positions and no sensitive original va
   expect(JSON.stringify(result)).not.toContain('079203001234');
 });
 
+test('Partial spans map extracted-text offsets onto the displayed text', async () => {
+  const result = await getContractText('org', 'contract', true, 'partial');
+  expect(result.redactionSpans).toEqual([
+    { type: 'bank_account', start: 5, end: 19, sourceStart: 5, sourceEnd: 18 },
+    { type: 'national_id', start: 26, end: 40, sourceStart: 25, sourceEnd: 37 },
+  ]);
+  for (const span of result.redactionSpans) {
+    expect(source.slice(span.sourceStart, span.sourceEnd)).toMatch(/^\d+$/);
+    expect(result.text.slice(span.start, span.end)).toMatch(/^[•\d ]+$/);
+  }
+});
+
 test('Existing token and full-text responses remain compatible', async () => {
   const tokenResult = await getContractText('org', 'contract', true);
   expect(tokenResult.text).toBe('STK: [BANK_ACCOUNT_1]\nCCCD: [ID_NUMBER_1]');

@@ -55,6 +55,55 @@ function SubjectOption({ selected, label, meta, onPick }: { selected: boolean; l
   );
 }
 
+/** A searchable list of clause topics; once one is picked it shows as the choice with a button to change it. */
+export function ClauseTypePicker({ id, clauseTypes, value, busy, onChange }: {
+  id: string;
+  clauseTypes: { code: string; name: string }[];
+  value: string;
+  busy: boolean;
+  onChange: (value: string) => void;
+}) {
+  const [browsing, setBrowsing] = useState(!value);
+  const [search, setSearch] = useState("");
+  const chosen = clauseTypes.find((item) => item.code === value);
+
+  if (!browsing && chosen) {
+    return (
+      <div className="flex min-w-0 items-center justify-between gap-3 rounded-lg border border-primary bg-accent px-3 py-2">
+        <span className="min-w-0 text-ui font-semibold [overflow-wrap:anywhere]">{chosen.name}</span>
+        <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => { setSearch(""); setBrowsing(true); }}>Đổi</Button>
+      </div>
+    );
+  }
+
+  const query = searchable(search.trim());
+  const matches = query ? clauseTypes.filter((item) => searchable(item.name).includes(query)) : clauseTypes;
+  return (
+    <div className="grid min-w-0 gap-2">
+      <div className="relative">
+        <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+        <Input
+          id={id}
+          type="search"
+          value={search}
+          disabled={busy}
+          placeholder="Tìm chủ đề, ví dụ: bảo mật, phạt vi phạm"
+          aria-controls={`${id}-list`}
+          onChange={(event) => setSearch(event.target.value)}
+          className="pl-9"
+        />
+      </div>
+      <ul id={`${id}-list`} className="m-0 max-h-48 min-w-0 list-none overflow-y-auto rounded-lg border border-border bg-card p-1.5">
+        {matches.length === 0 ? (
+          <li className="px-2.5 py-3 text-ui-meta text-muted-foreground">Không có chủ đề nào khớp “{search.trim()}”.</li>
+        ) : matches.map((item) => (
+          <SubjectOption key={item.code} selected={item.code === value} label={item.name} meta="" onPick={() => { onChange(item.code); setBrowsing(false); }} />
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 export function PolicyFieldPicker({ id, fields, value, busy, onChange }: {
   id: string;
   fields: PolicyField[];

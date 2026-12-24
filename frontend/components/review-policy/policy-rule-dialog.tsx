@@ -1,11 +1,12 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useState, type ReactNode } from "react";
+import { CheckCircle2, CircleAlert, Info, MinusCircle, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
-import { CLAUSE_SUBJECT, PolicyFieldPicker } from "./policy-field-picker";
+import { CLAUSE_SUBJECT, ClauseTypePicker, PolicyFieldPicker } from "./policy-field-picker";
 import { basisKindLabels } from "@/lib/review/criteria-display";
 import type { CriterionBasisKind } from "@/types/criteria";
 import type { PolicyBaseCheck, PolicyContractTypeOptions, PolicyField, PolicyRule, PolicyRuleInput, PolicyTestKind, ReviewPolicyOptions } from "@/types/review-policy";
@@ -47,10 +48,12 @@ function suggestedTitle(kind: PolicyTestKind, field: PolicyField | undefined, li
   }
 }
 
-function previewLines(kind: PolicyTestKind, field: PolicyField | undefined, limit: number | undefined, clauseName: string | undefined) {
+type Preview = { passed: string; failed: string; missing?: string };
+
+function previewLines(kind: PolicyTestKind, field: PolicyField | undefined, limit: number | undefined, clauseName: string | undefined): Preview | undefined {
   if (kind === "clause_present") {
     return clauseName
-      ? { passed: `Hợp đồng có điều khoản về ${lowerFirst(clauseName)}.`, failed: "Hợp đồng không có điều khoản này.", missing: undefined }
+      ? { passed: `Hợp đồng có điều khoản về ${lowerFirst(clauseName)}.`, failed: "Hợp đồng không có điều khoản này." }
       : undefined;
   }
   if (!field) return undefined;
@@ -58,15 +61,15 @@ function previewLines(kind: PolicyTestKind, field: PolicyField | undefined, limi
   const amount = limit !== undefined ? `${formatNumber(limit)}${field.unit}` : "…";
   switch (kind) {
     case "at_most":
-      return { passed: `Hợp đồng ghi ${name} từ ${amount} trở xuống.`, failed: `Hợp đồng ghi ${name} trên ${amount}.`, missing: `Hợp đồng không ghi ${name}: Không áp dụng.` };
+      return { passed: `Hợp đồng ghi ${name} từ ${amount} trở xuống.`, failed: `Hợp đồng ghi ${name} trên ${amount}.`, missing: `Hợp đồng không ghi ${name}.` };
     case "at_least":
-      return { passed: `Hợp đồng ghi ${name} từ ${amount} trở lên.`, failed: `Hợp đồng ghi ${name} dưới ${amount}.`, missing: `Hợp đồng không ghi ${name}: Không áp dụng.` };
+      return { passed: `Hợp đồng ghi ${name} từ ${amount} trở lên.`, failed: `Hợp đồng ghi ${name} dưới ${amount}.`, missing: `Hợp đồng không ghi ${name}.` };
     case "stated":
-      return { passed: `Hợp đồng ghi cụ thể ${lowerFirst(field.label)}.`, failed: "Hợp đồng không ghi, để trống hoặc ghi chung chung.", missing: undefined };
+      return { passed: `Hợp đồng ghi cụ thể ${lowerFirst(field.label)}.`, failed: "Hợp đồng không ghi, để trống hoặc ghi chung chung." };
     case "is_true":
-      return { passed: `Hợp đồng có: ${lowerFirst(field.label)}.`, failed: "Hợp đồng không có, hoặc không nhắc tới điều này.", missing: undefined };
+      return { passed: `Hợp đồng có: ${lowerFirst(field.label)}.`, failed: "Hợp đồng không có, hoặc không nhắc tới điều này." };
     case "is_false":
-      return { passed: "Hợp đồng không có, hoặc không nhắc tới điều này.", failed: `Hợp đồng có: ${lowerFirst(field.label)}.`, missing: undefined };
+      return { passed: "Hợp đồng không có, hoặc không nhắc tới điều này.", failed: `Hợp đồng có: ${lowerFirst(field.label)}.` };
   }
 }
 
@@ -81,6 +84,131 @@ function baseLimitText(base: PolicyBaseCheck, unit: string) {
   const limits = base.limits.map(formatNumber);
   const prefix = base.kind === "at_most" ? "tối đa" : "tối thiểu";
   return limits.length > 1 ? `${prefix} ${limits.join(" / ")}${unit} tuỳ trường hợp` : `${prefix} ${limits[0]}${unit}`;
+}
+
+const labelClass = "text-ui font-medium text-card-foreground";
+const hintClass = "m-0 text-ui-meta font-normal leading-5 text-muted-foreground";
+const pillClass = (selected: boolean) =>
+  `inline-flex min-h-9 cursor-pointer items-center rounded-full border px-3.5 py-1.5 text-ui-meta transition-colors has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/30 ${
+    selected ? "border-primary bg-accent font-semibold text-primary" : "border-border bg-card text-card-foreground hover:border-primary"
+  } has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60`;
+
+function Step({ number, title, optional, children }: { number: number; title: string; optional?: boolean; children: ReactNode }) {
+  return (
+    <section className="grid min-w-0 grid-cols-[1.75rem_minmax(0,1fr)] gap-x-3">
+      <span aria-hidden="true" className="mt-0.5 grid size-7 place-items-center rounded-full bg-slate-100 text-ui-caption font-bold text-slate-600">{number}</span>
+      <div className="grid min-w-0 gap-2.5">
+        <h3 className="m-0 text-ui font-semibold leading-7">
+          {title}
+          {optional && <span className="ml-1.5 font-normal text-muted-foreground">(không bắt buộc)</span>}
+        </h3>
+        {children}
+      </div>
+    </section>
+  );
+}
+
+function PillGroup<T extends string>({ name, label, value, choices, busy, onChange }: {
+  name: string;
+  label: string;
+  value: T;
+  choices: { value: T; label: string }[];
+  busy: boolean;
+  onChange: (value: T) => void;
+}) {
+  return (
+    <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-2">
+      {choices.map((choice) => (
+        <label key={choice.value} className={pillClass(choice.value === value)}>
+          <input
+            type="radio"
+            name={name}
+            value={choice.value}
+            checked={choice.value === value}
+            disabled={busy}
+            onChange={() => onChange(choice.value)}
+            className="sr-only"
+          />
+          {choice.label}
+        </label>
+      ))}
+    </div>
+  );
+}
+
+function BaseCheckNote({ base, bases, unit, notStricter, busy, onPick }: {
+  base: PolicyBaseCheck;
+  bases: PolicyBaseCheck[];
+  unit: string;
+  notStricter: boolean;
+  busy: boolean;
+  onPick: (code: string) => void;
+}) {
+  const basis = basisKindLabels[base.basisKind as CriterionBasisKind] ?? "Tiêu chí chung";
+  return (
+    <div className={`grid gap-2 rounded-lg px-3 py-2.5 text-ui-meta leading-5 ${notStricter ? "bg-red-50 text-red-800" : "bg-blue-50 text-blue-900"}`}>
+      <p className="m-0 flex gap-2">
+        <Info aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+        <span>
+          Mức chung đang là <strong className="font-semibold">{baseLimitText(base, unit)}</strong> ({base.code} · {basis}). Công ty chỉ đặt được mức chặt hơn; {base.code} vẫn được chấm riêng.
+        </span>
+      </p>
+      {bases.length > 1 && (
+        <NativeSelect value={base.code} disabled={busy} aria-label="Tiêu chí chung liên quan" onChange={(event) => onPick(event.target.value)} className="w-full min-w-0">
+          {bases.map((check) => <option key={check.code} value={check.code}>{check.code} · {check.title}</option>)}
+        </NativeSelect>
+      )}
+    </div>
+  );
+}
+
+function PreviewPanel({ title, preview, missing, scope, topicNote, reason }: {
+  title: string;
+  preview?: Preview;
+  missing?: string;
+  scope: string;
+  topicNote?: string;
+  reason: string;
+}) {
+  return (
+    <aside aria-label="Xem trước tiêu chí" className="grid min-w-0 content-start gap-3 rounded-xl border border-border bg-slate-50 p-4 text-ui-meta leading-5 [overflow-wrap:anywhere] lg:sticky lg:top-0">
+      <p className="m-0 text-ui-caption font-semibold tracking-wide text-slate-500 uppercase">Xem trước khi chấm</p>
+      {preview ? (
+        <>
+          <p className="m-0 text-ui font-semibold leading-6 text-card-foreground">{title}</p>
+          <ul className="m-0 grid list-none gap-2 p-0">
+            <li className="flex gap-2">
+              <CheckCircle2 aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-emerald-600" />
+              <span><span className="font-semibold text-emerald-700">Đạt:</span> {preview.passed}</span>
+            </li>
+            <li className="flex gap-2">
+              <XCircle aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-rose-600" />
+              <span><span className="font-semibold text-rose-700">Không đạt:</span> {preview.failed}</span>
+            </li>
+            {preview.missing && (
+              <li className="flex gap-2 text-slate-600">
+                <MinusCircle aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-slate-400" />
+                <span><span className="font-semibold">Không áp dụng:</span> {preview.missing}</span>
+              </li>
+            )}
+            {topicNote && (
+              <li className="flex gap-2 text-slate-600">
+                <MinusCircle aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-slate-400" />
+                <span><span className="font-semibold">Không kiểm tra được:</span> {topicNote}</span>
+              </li>
+            )}
+          </ul>
+          <p className="m-0 border-t border-border pt-3 text-slate-600">{scope}</p>
+          {reason.trim() && <p className="m-0 text-slate-600">Lý do hiển thị cho nhân viên: {reason.trim()}</p>}
+        </>
+      ) : (
+        <p className="m-0 flex gap-2 text-muted-foreground">
+          <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+          <span>{missing ?? "Hoàn tất các bước bên trái để xem tiêu chí được chấm thế nào."}</span>
+        </p>
+      )}
+    </aside>
+  );
 }
 
 export function PolicyRuleDialog({ options, typeOptions, rule, busy, error, onSave, onClose }: {
@@ -99,8 +227,7 @@ export function PolicyRuleDialog({ options, typeOptions, rule, busy, error, onSa
   const [clauseType, setClauseType] = useState(rule?.test.clauseType ?? "");
   const [party, setParty] = useState(rule?.party ?? "");
   const [baseChoice, setBaseChoice] = useState(rule?.baseCheck ?? "");
-  const [customTitle] = useState(() => hasCustomTitle(rule, typeOptions, options));
-  const [title, setTitle] = useState(customTitle ? rule?.title ?? "" : "");
+  const [title, setTitle] = useState(() => (hasCustomTitle(rule, typeOptions, options) ? rule?.title ?? "" : ""));
   const [reason, setReason] = useState(rule?.reason ?? "");
 
   const isClause = subject === CLAUSE_SUBJECT;
@@ -117,9 +244,30 @@ export function PolicyRuleDialog({ options, typeOptions, rule, busy, error, onSa
   const notStricter = Boolean(base && limit !== undefined && (base.kind === "at_most" ? limit >= base.loosest : limit <= base.loosest));
   const clauseName = options.clauseTypes.find((item) => item.code === clauseType)?.name;
   const suggestion = suggestedTitle(kind, field, limit, clauseName);
-  const ready = isClause ? Boolean(clauseType) : Boolean(field) && kinds.includes(kind) && !limitInvalid && !notStricter;
-  const preview = ready ? previewLines(kind, field, limit, clauseName) : undefined;
   const partyName = typeOptions.parties.find((item) => item.code === party)?.name;
+
+  const stricterText = base ? `${base.kind === "at_most" ? "nhỏ hơn" : "lớn hơn"} ${formatNumber(base.loosest)}${unit}` : "";
+  const limitError = !numeric || limitText.trim() === ""
+    ? undefined
+    : limitInvalid
+      ? "Ngưỡng phải là số không âm."
+      : notStricter
+        ? `Ngưỡng phải ${stricterText} để chặt hơn mức chung.`
+        : undefined;
+  // The first thing still missing, said in the footer and the preview.
+  const missing = !subject
+    ? "Chọn thông tin cần kiểm tra ở bước 1."
+    : isClause && !clauseType
+      ? "Chọn chủ đề của điều khoản."
+      : numeric && limitText.trim() === ""
+        ? "Nhập ngưỡng của công ty."
+        : limitError;
+  const ready = !missing && (isClause || (Boolean(field) && kinds.includes(kind)));
+  const preview = ready ? previewLines(kind, field, limit, clauseName) : undefined;
+  const scope = partyName
+    ? `Chỉ chấm khi công ty là ${partyName}; công ty ở bên còn lại thì Không áp dụng.`
+    : "Chấm cho mọi hợp đồng loại này, dù công ty ở bên nào.";
+  const topicNote = field && !field.topic.startsWith("Hợp đồng") ? `Hợp đồng không có điều khoản nào về ${lowerFirst(field.topic)}.` : undefined;
 
   function changeSubject(next: string) {
     setSubject(next);
@@ -151,157 +299,152 @@ export function PolicyRuleDialog({ options, typeOptions, rule, busy, error, onSa
     });
   }
 
-  const label = "grid min-w-0 gap-1.5 text-ui font-medium text-card-foreground";
-  const hint = "m-0 text-ui-meta font-normal leading-5 text-muted-foreground";
-  const step = "grid min-w-0 gap-1.5";
+  const hasParties = typeOptions.parties.length > 0;
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open && !busy) onClose(); }}>
-      <DialogContent busy={busy} className="grid-cols-[minmax(0,1fr)] overflow-x-hidden sm:max-w-xl">
-        <DialogHeader>
+      <DialogContent busy={busy} className="flex flex-col gap-0 overflow-hidden p-0 sm:max-w-4xl">
+        <DialogHeader className="border-b border-border px-6 pt-5 pb-4 pr-12">
           <DialogTitle>{rule ? `Sửa tiêu chí ${rule.code}` : "Thêm tiêu chí công ty"}</DialogTitle>
           <DialogDescription>
-            Áp dụng cho {lowerFirst(typeOptions.contractType.name)}. Khi rà soát, AI đọc hợp đồng và lấy ra các thông tin bên dưới, sau đó hệ thống so với yêu cầu của công ty.
+            Áp dụng cho {lowerFirst(typeOptions.contractType.name)}. AI đọc hợp đồng để lấy thông tin, sau đó hệ thống so với yêu cầu của công ty.
           </DialogDescription>
         </DialogHeader>
-        <div className="grid min-w-0 gap-5">
-          <div className={step}>
-            <label className={label} htmlFor={`${id}-subject`}>1. Hợp đồng nói về điều gì?</label>
-            <PolicyFieldPicker id={`${id}-subject`} fields={typeOptions.fields} value={subject} busy={busy} onChange={changeSubject} />
-            <p className={hint}>
-              Đây là những thông tin hệ thống đọc được từ {lowerFirst(typeOptions.contractType.name)}
-              {options.industry ? ` (gồm cả thông tin riêng của ngành ${options.industry.name})` : ""}. Không thấy thông tin cần dùng thì liên hệ LawScan để bổ sung.
-            </p>
-          </div>
 
-          {isClause && (
-            <label className={label} htmlFor={`${id}-clause`}>
-              2. Chủ đề của điều khoản
-              <NativeSelect className="w-full min-w-0" id={`${id}-clause`} value={clauseType} disabled={busy} onChange={(event) => setClauseType(event.target.value)}>
-                <option value="">Chọn chủ đề</option>
-                {options.clauseTypes.map((item) => <option key={item.code} value={item.code}>{item.name}</option>)}
-              </NativeSelect>
-            </label>
-          )}
+        <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
+          <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start">
+            <div className="grid min-w-0 gap-6">
+              <Step number={1} title="Kiểm tra thông tin nào trong hợp đồng?">
+                <label className="sr-only" htmlFor={`${id}-subject`}>Thông tin cần kiểm tra</label>
+                <PolicyFieldPicker id={`${id}-subject`} fields={typeOptions.fields} value={subject} busy={busy} onChange={changeSubject} />
+                <p className={hintClass}>
+                  Thông tin hệ thống đọc được từ {lowerFirst(typeOptions.contractType.name)}
+                  {options.industry ? `, gồm cả thông tin riêng của ngành ${options.industry.name}` : ""}. Thiếu thông tin cần dùng thì liên hệ LawScan để bổ sung.
+                </p>
+              </Step>
 
-          {field && (
-            <fieldset className="m-0 grid min-w-0 gap-2 border-0 p-0">
-              <legend className="mb-1.5 p-0 text-ui font-medium text-card-foreground">2. Công ty yêu cầu</legend>
-              <div className="grid gap-2">
-                {kinds.map((item) => {
-                  const selected = kind === item;
-                  return (
-                    <label
-                      key={item}
-                      className={`flex cursor-pointer items-start gap-3 rounded-lg border px-3 py-2.5 transition-colors ${selected ? "border-primary bg-accent" : "border-border bg-card hover:border-primary"}`}
-                    >
-                      <input
-                        type="radio"
-                        name={`${id}-kind`}
-                        value={item}
-                        checked={selected}
-                        disabled={busy}
-                        onChange={() => { setKind(item); setBaseChoice(""); }}
-                        className="mt-0.5 size-4 shrink-0 accent-primary"
-                      />
-                      <span className="grid min-w-0 gap-0.5">
-                        <span className="text-ui font-semibold">{kindChoices[item].label}</span>
-                        <span className="text-ui-meta leading-5 text-muted-foreground">{kindChoices[item].description}</span>
-                      </span>
-                    </label>
-                  );
-                })}
-              </div>
-              {numeric && (
-                <label className={label} htmlFor={`${id}-limit`}>
-                  Ngưỡng{unit.trim() ? ` (${unit.trim()})` : ""}
-                  <Input
-                    id={`${id}-limit`}
-                    inputMode="decimal"
-                    value={limitText}
-                    disabled={busy}
-                    placeholder="Ví dụ: 30"
-                    aria-invalid={limitInvalid && limitText !== ""}
-                    onChange={(event) => setLimitText(event.target.value)}
+              <Step number={2} title={isClause ? "Chủ đề của điều khoản" : "Công ty yêu cầu"}>
+                {!subject && <p className={hintClass}>Chọn thông tin ở bước 1 để đặt yêu cầu.</p>}
+
+                {isClause && (
+                  <ClauseTypePicker id={`${id}-clause`} clauseTypes={options.clauseTypes} value={clauseType} busy={busy} onChange={setClauseType} />
+                )}
+
+                {field && (
+                  <div className="grid min-w-0 gap-3">
+                    <PillGroup
+                      name={`${id}-kind`}
+                      label="Loại yêu cầu"
+                      value={kind}
+                      choices={kinds.map((item) => ({ value: item, label: kindChoices[item].label }))}
+                      busy={busy}
+                      onChange={(next) => { setKind(next); setBaseChoice(""); }}
+                    />
+                    <p className={hintClass}>{kindChoices[kind].description}</p>
+
+                    {numeric && (
+                      <div className="grid min-w-0 gap-1.5">
+                        <label className={labelClass} htmlFor={`${id}-limit`}>
+                          {measuredLabel(field)} {kind === "at_most" ? "không quá" : "ít nhất"}
+                        </label>
+                        <div className="flex max-w-56 items-center gap-2">
+                          <Input
+                            id={`${id}-limit`}
+                            inputMode="decimal"
+                            value={limitText}
+                            disabled={busy}
+                            placeholder={base ? formatNumber(base.loosest) : "Ví dụ: 30"}
+                            aria-invalid={Boolean(limitError)}
+                            aria-describedby={limitError ? `${id}-limit-error` : undefined}
+                            onChange={(event) => setLimitText(event.target.value)}
+                            className="tabular-nums"
+                          />
+                          {unit.trim() && <span className="shrink-0 text-ui text-muted-foreground">{unit.trim()}</span>}
+                        </div>
+                        {limitError && (
+                          <p id={`${id}-limit-error`} className="m-0 text-ui-meta text-destructive">{limitError}</p>
+                        )}
+                      </div>
+                    )}
+
+                    {base && (
+                      <BaseCheckNote base={base} bases={bases} unit={unit} notStricter={notStricter} busy={busy} onPick={setBaseChoice} />
+                    )}
+                  </div>
+                )}
+              </Step>
+
+              {hasParties && (
+                <Step number={3} title="Áp dụng khi công ty là">
+                  <PillGroup
+                    name={`${id}-party`}
+                    label="Bên áp dụng"
+                    value={party}
+                    choices={[{ value: "", label: "Bên nào cũng áp dụng" }, ...typeOptions.parties.map((item) => ({ value: item.code, label: item.name }))]}
+                    busy={busy}
+                    onChange={(next) => { setParty(next); setBaseChoice(""); }}
                   />
-                  {limitInvalid && limitText !== "" && <span className="text-ui-meta font-normal text-destructive">Ngưỡng phải là số không âm.</span>}
-                </label>
-              )}
-              {base && (
-                <div className={`rounded-lg px-3 py-2.5 text-ui-meta leading-5 ${notStricter ? "bg-red-50 text-red-800" : "bg-blue-50 text-blue-900"}`}>
-                  {bases.length > 1 && (
-                    <NativeSelect value={base.code} disabled={busy} aria-label="Tiêu chí chung liên quan" onChange={(event) => setBaseChoice(event.target.value)} className="mb-2 w-full min-w-0">
-                      {bases.map((check) => <option key={check.code} value={check.code}>{check.code} · {check.title}</option>)}
-                    </NativeSelect>
-                  )}
-                  <p className="m-0">
-                    Tiêu chí chung {base.code} ({basisKindLabels[base.basisKind as CriterionBasisKind] ?? "Tiêu chí chung"}) đã yêu cầu {baseLimitText(base, unit)}.
-                    {" "}Ngưỡng của công ty phải {base.kind === "at_most" ? "nhỏ hơn" : "lớn hơn"} {formatNumber(base.loosest)}{unit}, và tiêu chí {base.code} vẫn được chấm riêng.
+                  <p className={hintClass}>
+                    Là bên của công ty mà nhân viên chọn khi tải hợp đồng lên. Ví dụ khi bán dịch vụ công ty muốn được trả tiền sớm, còn khi thuê dịch vụ thì ngược lại.
                   </p>
-                </div>
+                </Step>
               )}
-            </fieldset>
-          )}
 
-          {(field || isClause) && typeOptions.parties.length > 0 && (
-            <div className={step}>
-              <label className={label} htmlFor={`${id}-party`}>3. Áp dụng khi công ty là</label>
-              <NativeSelect className="w-full min-w-0" id={`${id}-party`} value={party} disabled={busy} onChange={(event) => { setParty(event.target.value); setBaseChoice(""); }}>
-                <option value="">Bên nào cũng áp dụng</option>
-                {typeOptions.parties.map((item) => <option key={item.code} value={item.code}>{item.name}</option>)}
-              </NativeSelect>
-              <p className={hint}>
-                Là bên của công ty mà nhân viên chọn khi tải hợp đồng lên. Ví dụ công ty bán dịch vụ thì muốn khách trả tiền sớm, còn khi thuê dịch vụ thì ngược lại.
-              </p>
+              <Step number={hasParties ? 4 : 3} title="Lý do và tên tiêu chí" optional>
+                <div className="grid min-w-0 gap-1.5">
+                  <label className={labelClass} htmlFor={`${id}-reason`}>Lý do</label>
+                  <textarea
+                    id={`${id}-reason`}
+                    maxLength={1000}
+                    rows={2}
+                    value={reason}
+                    disabled={busy}
+                    onChange={(event) => setReason(event.target.value)}
+                    placeholder="Ví dụ: Quy chế ký kết hợp đồng, Điều 3.1."
+                    className="min-h-16 rounded-lg border border-input bg-card px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/30"
+                  />
+                  <p className={hintClass}>Hiện trong kết quả rà soát để nhân viên biết tiêu chí lấy từ quy định nào.</p>
+                </div>
+                <div className="grid min-w-0 gap-1.5">
+                  <label className={labelClass} htmlFor={`${id}-title`}>Tên tiêu chí</label>
+                  <Input
+                    id={`${id}-title`}
+                    maxLength={300}
+                    value={title}
+                    placeholder={suggestion || "Hệ thống tự đặt tên theo yêu cầu"}
+                    disabled={busy}
+                    onChange={(event) => setTitle(event.target.value)}
+                  />
+                  <p className={hintClass}>Để trống thì dùng tên hệ thống tự đặt như trong ô.</p>
+                </div>
+              </Step>
             </div>
-          )}
 
-          {(field || isClause) && (
-            <label className={label} htmlFor={`${id}-reason`}>
-              4. Lý do <span className="font-normal text-muted-foreground">(không bắt buộc)</span>
-              <textarea
-                id={`${id}-reason`}
-                maxLength={1000}
-                rows={2}
-                value={reason}
-                disabled={busy}
-                onChange={(event) => setReason(event.target.value)}
-                placeholder="Ví dụ: Quy chế ký kết hợp đồng, Điều 3.1."
-                className="min-h-16 rounded-lg border border-input bg-card px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/30"
-              />
-              <span className={hint}>Hiện trong kết quả rà soát để nhân viên biết tiêu chí lấy từ quy định nào.</span>
-            </label>
-          )}
-
-          {preview && (
-            <section aria-label="Xem trước tiêu chí" className="grid min-w-0 gap-1.5 [overflow-wrap:anywhere] rounded-lg border border-border bg-slate-50 px-3 py-3 text-ui-meta leading-5">
-              <p className="m-0 text-ui font-semibold">{title.trim() || suggestion}</p>
-              <p className="m-0"><span className="font-semibold text-emerald-700">Đạt:</span> {preview.passed}</p>
-              <p className="m-0"><span className="font-semibold text-rose-700">Không đạt:</span> {preview.failed}</p>
-              {preview.missing && <p className="m-0 text-slate-600">{preview.missing}</p>}
-              {field && !field.topic.startsWith("Hợp đồng") && <p className="m-0 text-slate-600">Hợp đồng không có điều khoản nào về {lowerFirst(field.topic)}: Không kiểm tra được.</p>}
-              <p className="m-0 text-slate-600">
-                {partyName ? `Chỉ chấm khi công ty là ${partyName}; công ty ở bên còn lại thì Không áp dụng.` : "Chấm cho mọi hợp đồng loại này, dù công ty ở bên nào."}
-              </p>
-            </section>
-          )}
-
-          {(field || isClause) && (
-            <details className="group" open={customTitle}>
-              <summary className="cursor-pointer text-ui-meta font-medium text-muted-foreground">Tuỳ chỉnh tên tiêu chí</summary>
-              <label className={`${label} mt-2`} htmlFor={`${id}-title`}>
-                Tên tiêu chí
-                <Input id={`${id}-title`} maxLength={300} value={title} placeholder={suggestion || "Hệ thống tự đặt tên theo yêu cầu"} disabled={busy} onChange={(event) => setTitle(event.target.value)} />
-                <span className={hint}>Để trống thì hệ thống tự đặt tên như phần xem trước.</span>
-              </label>
-            </details>
-          )}
-
-          {error && <p role="alert" className="m-0 rounded-lg bg-red-50 p-3 text-ui text-red-800">{error}</p>}
+            <PreviewPanel
+              title={title.trim() || suggestion}
+              preview={preview}
+              missing={missing}
+              scope={scope}
+              topicNote={topicNote}
+              reason={reason}
+            />
+          </div>
         </div>
-        <DialogFooter className="gap-2">
-          <Button type="button" variant="outline" disabled={busy} onClick={onClose}>Huỷ</Button>
-          <Button type="button" loading={busy} disabled={!ready} onClick={submit}>{rule ? "Lưu thay đổi" : "Thêm tiêu chí"}</Button>
+
+        <DialogFooter className="grid gap-3 border-t border-border bg-card px-6 py-4 sm:flex sm:items-center sm:justify-between">
+          <div className="min-w-0 text-ui-meta leading-5">
+            {error ? (
+              <p role="alert" className="m-0 text-red-700">{error}</p>
+            ) : missing ? (
+              <p className="m-0 text-muted-foreground">{missing}</p>
+            ) : (
+              <p className="m-0 text-emerald-700">Tiêu chí đã sẵn sàng để lưu.</p>
+            )}
+          </div>
+          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:shrink-0">
+            <Button type="button" variant="outline" disabled={busy} onClick={onClose}>Huỷ</Button>
+            <Button type="button" loading={busy} disabled={!ready} onClick={submit}>{rule ? "Lưu thay đổi" : "Thêm tiêu chí"}</Button>
+          </div>
         </DialogFooter>
       </DialogContent>
     </Dialog>

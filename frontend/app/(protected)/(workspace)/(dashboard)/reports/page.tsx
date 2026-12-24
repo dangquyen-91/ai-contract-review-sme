@@ -17,10 +17,9 @@ export default async function OrganizationReportsPage() {
   const { user } = await requirePermission("reports");
   if (user.role === "owner")
     return (
-      <div className="space-y-10">
-        <ReportsOverview organizationOnly scopeId={user.orgId ?? undefined} />
+      <ReportsOverview organizationOnly scopeId={user.orgId ?? undefined}>
         <ContractManagementReport />
-      </div>
+      </ReportsOverview>
     );
   return (
     <RoleInsights

@@ -179,7 +179,7 @@ export type ContractTextResult = {
   text: string;
   redacted: boolean;
   redactionMode?: "token" | "partial";
-  redactionSpans?: { type: string; start: number; end: number }[];
+  redactionSpans?: { type: string; start: number; end: number; sourceStart?: number; sourceEnd?: number }[];
   extractionStatus: NonNullable<DashboardContract["currentVersion"]>["extractionStatus"];
   fileName?: string;
   mimeType?: string;

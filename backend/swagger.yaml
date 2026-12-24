@@ -5810,7 +5810,7 @@ paths:
                     enum: [token, partial]
                   redactionSpans:
                     type: array
-                    description: Present for partial mode; offsets into the displayed text.
+                    description: Present for partial mode. start/end are offsets into the displayed text; sourceStart/sourceEnd are the same value's offsets in the extracted text, so clause offsets can be mapped onto the displayed text.
                     items:
                       type: object
                       properties:
@@ -5819,6 +5819,10 @@ paths:
                         start:
                           type: integer
                         end:
+                          type: integer
+                        sourceStart:
+                          type: integer
+                        sourceEnd:
                           type: integer
                   extractionStatus:
                     type: string

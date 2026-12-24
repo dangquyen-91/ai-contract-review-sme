@@ -1,3 +1,4 @@
+import type { ReactElement } from "react";
 import type { OperationalReport } from "@/types/reports";
 import { ReportChange } from "./report-change";
 import { operationalReportFeatures } from "@/config/report-profiles";
@@ -25,7 +26,14 @@ type ReportMetric = {
   formula: string;
 };
 
-export function ReportMetrics({ report }: { report: OperationalReport }) {
+export function ReportMetrics({
+  report,
+  extra = [],
+}: {
+  report: OperationalReport;
+  /** More `StatCard`s for the same row, such as the owner's issue figures. */
+  extra?: ReactElement[];
+}) {
   const features = operationalReportFeatures(report.role);
   const metrics: ReportMetric[] = [
     {
@@ -119,6 +127,7 @@ export function ReportMetrics({ report }: { report: OperationalReport }) {
             </details>
           </StatCard>
         ))}
+      {extra}
     </StatGrid>
   );
 }

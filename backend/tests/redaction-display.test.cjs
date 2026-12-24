@@ -58,7 +58,7 @@ test('Repeated values have consistent previews and safe offsets with no raw valu
   const preview = createRedactor(source, ['bank_account']).maskForDisplay(source);
   expect(preview.spans).toHaveLength(2);
   for (const span of preview.spans) {
-    expect(Object.keys(span).sort()).toEqual(['end', 'start', 'type']);
+    expect(Object.keys(span).sort()).toEqual(['end', 'sourceEnd', 'sourceStart', 'start', 'type']);
     expect(preview.text.slice(span.start, span.end)).toBe('•••• •••• 3456');
   }
   expect(JSON.stringify(preview)).not.toContain('0071000123456');
