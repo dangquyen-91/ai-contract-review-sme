@@ -15,6 +15,7 @@ export function RequesterChatLauncher({ verification, title }: { verification: E
       attempt={verification.attempt}
       title={title}
       participant="requester"
+      closed={verification.status === "approved" || verification.status === "returned"}
     />
   );
 }

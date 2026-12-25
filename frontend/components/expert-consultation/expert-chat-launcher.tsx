@@ -7,15 +7,17 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { ExpertChat } from "./expert-chat";
 import type { ChatParticipant } from "@/types/expert-consultation";
 
-export function ExpertChatLauncher({ reviewId, attempt, title, participant }: {
+export function ExpertChatLauncher({ reviewId, attempt, title, participant, closed = false }: {
   reviewId: string; attempt: number; title: string; participant: ChatParticipant;
+  /** The verification has ended: the requester can read the conversation and rate the expert. */
+  closed?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   return (
     <>
       <Button variant="outline" size="sm" onClick={() => setOpen(true)}>
         <MessageCircle aria-hidden="true" className="size-4" />
-        {participant === "expert" ? "Trao đổi với người gửi" : "Trao đổi với chuyên gia"}
+        {participant === "expert" ? "Trao đổi với người gửi" : closed ? "Xem trao đổi & đánh giá" : "Trao đổi với chuyên gia"}
       </Button>
       {open && (
         <Dialog open onOpenChange={setOpen}>

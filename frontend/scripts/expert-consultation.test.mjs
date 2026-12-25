@@ -142,6 +142,7 @@ test('UI keeps failed drafts, retries the same UUID, displays text safely and be
     '@/lib/expert-consultation/chat': helpers,
     './expert-chat-composer': composer,
     './expert-chat-messages': messages,
+    './expert-rating-panel': { ExpertRatingPanel: () => jsx.jsx('p', { children: 'Rating panel' }) },
   });
   const client = new query.QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   const root = createRoot(document.getElementById('root'));
@@ -150,6 +151,7 @@ test('UI keeps failed drafts, retries the same UUID, displays text safely and be
     await React.act(async () => root.render(jsx.jsx(query.QueryClientProvider, { client, children: jsx.jsx(ExpertChat, { reviewId: 'review', attempt: 1, participant: 'requester' }) })));
     await flush();
     assert.match(document.body.textContent, /Chưa có tin nhắn/);
+    assert.doesNotMatch(document.body.textContent, /Rating panel/);
     await React.act(async () => latest.setDraft('<script>alert(1)</script>'));
     await React.act(async () => latest.send()); await flush();
     assert.equal(latest.draft, '<script>alert(1)</script>');
@@ -164,6 +166,10 @@ test('UI keeps failed drafts, retries the same UUID, displays text safely and be
     await React.act(async () => { await latest.query.refetch(); }); await flush();
     assert.equal(document.querySelector('textarea'), null);
     assert.match(document.body.textContent, /Lần xác minh này đã kết thúc/);
+    assert.match(document.body.textContent, /Rating panel/);
+    await React.act(async () => root.render(jsx.jsx(query.QueryClientProvider, { client, children: jsx.jsx(ExpertChat, { reviewId: 'review', attempt: 1, participant: 'expert' }) })));
+    await flush();
+    assert.doesNotMatch(document.body.textContent, /Rating panel/);
   } finally {
     await React.act(async () => root.unmount());
     client.clear(); dom.window.close();

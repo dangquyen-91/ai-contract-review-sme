@@ -28,8 +28,10 @@ import {
 import { reviewIdParamSchema } from '../validations/review.validation';
 import { analysisFocusBodySchema } from '../validations/contract.validation';
 import { listExpertMessagesHandler, sendExpertMessageHandler } from '../controllers/expertChat.controller';
+import { getExpertFeedbackHandler, saveExpertFeedbackHandler } from '../controllers/expertFeedback.controller';
 import { getReviewCriteriaHandler } from '../controllers/criteria.controller';
 import { expertChatQuerySchema, sendExpertMessageSchema } from '../validations/expertChat.validation';
+import { expertFeedbackQuerySchema, saveExpertFeedbackSchema } from '../validations/expertFeedback.validation';
 import {
   addFindingBodySchema,
   approveVerificationBodySchema,
@@ -60,6 +62,20 @@ router.post(
   requireRole('owner', 'staff', 'user', 'expert'),
   validate({ params: reviewIdParamSchema, body: sendExpertMessageSchema }),
   sendExpertMessageHandler,
+);
+
+router.get(
+  '/:reviewId/verification/feedback',
+  requireRole(...CONTRACT_REVIEW_ROLES),
+  validate({ params: reviewIdParamSchema, query: expertFeedbackQuerySchema }),
+  getExpertFeedbackHandler,
+);
+
+router.put(
+  '/:reviewId/verification/feedback',
+  requireRole(...CONTRACT_REVIEW_ROLES),
+  validate({ params: reviewIdParamSchema, body: saveExpertFeedbackSchema }),
+  saveExpertFeedbackHandler,
 );
 
 router.get('/my-verifications', requireRole('expert'), validate({ query: expertWorkQuerySchema }), listExpertWorkHandler);

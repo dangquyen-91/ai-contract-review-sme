@@ -75,13 +75,34 @@ Sends use a transaction and write the verification session to serialize against
 completion, return and reassignment. Previously saved retries may still be
 acknowledged after closure; they never create a new message in a closed attempt.
 
+## Rate a finished verification
+
+The requester rates each finished attempt (`approved` or `returned`) once and can
+change the rating for 7 days. Ratings live in `ExpertFeedback`, keyed by
+`expertReviewId` + `attempt`, because a returned request can be taken by another expert.
+Comments are encrypted at rest. Deleting the contract removes the comment and keeps the stars.
+
+| Endpoint | Role | Meaning |
+| --- | --- | --- |
+| `GET /api/v1/reviews/:reviewId/verification/feedback?attempt=` | Requester | `{ attempt, status, canRate, editableUntil, feedback }` |
+| `PUT /api/v1/reviews/:reviewId/verification/feedback` | Requester | Body `{ attempt, rating, comment? }`; `201` created, `200` changed |
+| `GET /api/v1/expert-feedback/mine` | Expert | Own ratings; `meta.summary` has `average`, `count`, `lowCount` |
+| `GET /api/v1/expert-feedback/experts` | Manager | Average, count and low ratings of every expert |
+| `GET /api/v1/expert-feedback` | Manager | Ratings and comments; filters `expertId`, `rating` (`low` or `1`-`5`) |
+
+The last three accept `period` (`all`, `week`, `month`, `quarter`, `year`; default `all`).
+`rating` is 1-5; a comment (up to 1,000 characters) is required for 1-2 stars.
+Managers see ratings and comments but never the conversation.
+Errors: `409 FEEDBACK_NOT_OPEN` (not finished), `409 FEEDBACK_LOCKED` (after 7 days),
+`409 FEEDBACK_EXISTS` (submitted at the same time from another tab).
+
 ## Verification
 
 Run from `backend`:
 
 ```powershell
 npm run build
-npx jest --runInBand tests/expert-chat.test.cjs
+npx jest --runInBand tests/expert-chat.test.cjs tests/expert-feedback.test.js
 ```
 
 Tests use an isolated MongoDB memory replica set, real authentication middleware,

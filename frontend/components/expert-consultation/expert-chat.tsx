@@ -6,6 +6,7 @@ import { useExpertChat } from "@/hooks/expert-consultation/use-expert-chat";
 import { expertChatError } from "@/lib/expert-consultation/chat";
 import { ExpertChatComposer } from "./expert-chat-composer";
 import { ExpertChatMessages } from "./expert-chat-messages";
+import { ExpertRatingPanel } from "./expert-rating-panel";
 import type { ChatParticipant } from "@/types/expert-consultation";
 
 export function ExpertChat({ reviewId, attempt, participant }: { reviewId: string; attempt: number; participant: ChatParticipant }) {
@@ -56,6 +57,9 @@ export function ExpertChat({ reviewId, attempt, participant }: { reviewId: strin
           {metadata.status === "requested" ? "Bạn có thể gửi tin nhắn sau khi chuyên gia tiếp nhận yêu cầu." : "Lần xác minh này đã kết thúc. Bạn vẫn có thể đọc lịch sử trao đổi."}
         </p>
       ) : null}
+      {participant === "requester" && (metadata?.status === "approved" || metadata?.status === "returned") && (
+        <ExpertRatingPanel reviewId={reviewId} attempt={attempt} />
+      )}
     </div>
   );
 }
