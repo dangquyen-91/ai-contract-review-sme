@@ -24,14 +24,6 @@ export function useUpdateOrganization(id: string) {
   });
 }
 
-export function useUpdateOrganizationIndustry(id: string) {
-  const client = useQueryClient();
-  return useMutation<Organization, ApiClientError, string>({
-    mutationFn: (industry) => organizationsApi.updateIndustry(id, industry),
-    onSuccess: () => client.invalidateQueries({ queryKey: dashboardKeys.all }),
-  });
-}
-
 /** The Owner sends the business license. */
 export function useSubmitVerification(id: string) {
   const client = useQueryClient();

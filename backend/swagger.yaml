@@ -625,6 +625,11 @@ components:
         address:
           type: string
           maxLength: 500
+        industry:
+          type: string
+          minLength: 2
+          maxLength: 100
+          description: Industry catalog code (see GET /contract-profiles) or the owner's own wording. Set once here; it cannot be changed later.
 
     UpdateOrganizationRequest:
       type: object
@@ -641,11 +646,7 @@ components:
           type: string
           nullable: true
           maxLength: 500
-        industry:
-          type: string
-          nullable: true
-          maxLength: 50
-          description: Industry code (see GET /contract-profiles). Used when a contract has no industry of its own; null clears it.
+      description: The industry is chosen when the organization is created and cannot be changed; sending industry returns 400.
 
     RegisterRequest:
       type: object
