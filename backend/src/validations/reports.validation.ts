@@ -30,12 +30,3 @@ export const reportQuerySchema = z
         message: 'Khoảng ngày chỉ dùng cho kỳ tùy chọn.',
       });
   });
-
-export const contractReportQuerySchema = z
-  .object({
-    contractType: z
-      .string()
-      .regex(/^[a-z_]{1,40}$/)
-      .optional(),
-  })
-  .strict();

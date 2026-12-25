@@ -53,7 +53,7 @@ const keyOf = (item: CriterionResult) => `${item.source}:${item.code}`;
 const isIssue = (item: CriterionResult) => item.outcome === 'failed';
 const isUncertain = (item: CriterionResult) => item.outcome === 'not_checked' || item.outcome === 'unverified';
 
-export function normalizeClause(text: string) {
+function normalizeClause(text: string) {
   return text
     .normalize('NFC')
     .replace(/^\s*(điều|khoản|mục)\s+[\divxlc]+[.:)]?\s*/i, '')
