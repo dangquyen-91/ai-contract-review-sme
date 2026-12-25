@@ -78,7 +78,10 @@ export interface AnchorChunk {
   chunkText: string;
 }
 
+export type AnchorFailureReason = 'missing_article' | 'missing_text';
+
 export interface AnchorFailure {
+  reason: AnchorFailureReason;
   article: number;
   clause?: number;
   verifyText: string;
@@ -94,7 +97,11 @@ export interface AnchorCheck {
 
 const normalizeForMatch = normalizeLegalPhrase;
 
-export async function checkAnchors(sourceCode: string | null | undefined, chunks: AnchorChunk[]): Promise<AnchorCheck> {
+export async function checkAnchors(
+  sourceCode: string | null | undefined,
+  chunks: AnchorChunk[],
+  { requireArticles = false }: { requireArticles?: boolean } = {},
+): Promise<AnchorCheck> {
   const anchors = (await getActivePlaybook()).anchorsForSource(sourceCode);
   if (anchors.length === 0) return { result: 'not_applicable', checked: 0, failures: [] };
 
@@ -105,11 +112,21 @@ export async function checkAnchors(sourceCode: string | null | undefined, chunks
       .filter((chunk) => chunk.articleNumber === anchor.article)
       .map((chunk) => normalizeForMatch(chunk.chunkText))
       .join(' ');
-    if (!articleText) continue;
+    if (!articleText) {
+      if (!requireArticles) continue;
+      checked++;
+      failures.push({
+        ...anchor,
+        reason: 'missing_article',
+        message: `Điều ${anchor.article} is missing from the file, but playbook checks ${anchor.checks.join(', ')} cite it; the file may be incomplete or misread. If the law really dropped this article, update the playbook first.`,
+      });
+      continue;
+    }
     checked++;
     if (articleText.includes(normalizeForMatch(anchor.verifyText))) continue;
     failures.push({
       ...anchor,
+      reason: 'missing_text',
       message: `Điều ${anchor.article} does not contain "${anchor.verifyText}", which playbook checks ${anchor.checks.join(', ')} rely on; the file may be an outdated or misread text. If the law really changed, update the playbook first.`,
     });
   }
@@ -119,9 +136,15 @@ export async function checkAnchors(sourceCode: string | null | undefined, chunks
 
 export function assertAnchors(check: AnchorCheck) {
   if (check.result !== 'failed') return;
+  const articles = [...new Set(check.failures.map((failure) => failure.article))];
+  const missing = new Set(check.failures.filter((failure) => failure.reason === 'missing_article').map((failure) => failure.article));
   throw new AppError(
-    `Có ${check.failures.length} điều không chứa nội dung mà bộ tiêu chí rà soát cần dùng: ${check.failures
-      .map((failure) => `Điều ${failure.article} ("${failure.verifyText}")`)
+    `Có ${articles.length} điều thiếu hoặc không chứa nội dung mà bộ tiêu chí rà soát cần dùng: ${articles
+      .map((article) =>
+        missing.has(article)
+          ? `Điều ${article} (không có trong tệp)`
+          : `Điều ${article} ("${check.failures.find((failure) => failure.article === article)!.verifyText}")`,
+      )
       .join(', ')}`,
     400,
     true,

@@ -7,6 +7,7 @@ import { ClauseModel } from '../../models/clause.model';
 import type { ClauseCategory } from '../../models/clauseTypeTaxonomy.model';
 import { ContractModel } from '../../models/contract.model';
 import { ContractVersionModel } from '../../models/contractVersion.model';
+import { ReviewModel } from '../../models/review.model';
 import { RiskFindingModel } from '../../models/riskFinding.model';
 import { createRedactor, placeholderInstruction, Redactor } from '../ai/redaction.service';
 import { loadChunkSnapshots } from '../analysis/risk.service';
@@ -25,10 +26,12 @@ import { countIssues, IssueCountInput, IssueCounts, issueCountLine } from './pla
 import type { PlaybookRegistry } from './playbookRegistry';
 import { getActivePlaybook, getPlaybookRelease } from './playbookRelease.service';
 import { askJson, collectContractEvidence, ContractEvidence, EvidenceClause, FieldEvidence } from './playbookEvidence.service';
-import { CheckResult, evaluateContract, PlaybookEvaluation } from './playbookEvaluation.service';
+import type { PolicyRule } from './companyPolicy.service';
+import { CheckResult, evaluateContract, PlaybookEvaluation, policyCoverageTopics } from './playbookEvaluation.service';
 import { FALLBACK_RULE_PREFIX, FieldCondition } from './playbookSchema';
 import { foldForMatch, locateQuote } from './quoteMatching';
 import { AssessmentPoint, writeAssessment } from './reviewAssessment.service';
+import { buildCriteria } from './reviewCriteria';
 
 export type PlaybookReviewStage = 'collecting_evidence' | 'evaluating_checks' | 'preparing_suggestions' | 'saving_findings';
 
@@ -390,7 +393,7 @@ function describeProblem(result: CheckResult, missingClause: boolean): string[] 
   if (result.limit !== undefined && result.observed !== undefined) {
     const field = result.evidence[0];
     const { label, unit } = (field && result.fields[field.key]) ?? { label: 'Giá trị', unit: '' };
-    const citation = articleCitation(result);
+    const citation = result.group === 'policy' ? 'chuẩn của công ty' : articleCitation(result);
     const exceeds = result.limitKind === 'at_least' ? 'thấp hơn mức tối thiểu' : 'vượt mức tối đa';
     return [
       `${label} trong hợp đồng là ${formatValue(result.observed)}${unit}, ${exceeds} ${formatValue(result.limit)}${unit}${citation ? ` theo ${citation}` : ''}.`,
@@ -399,8 +402,10 @@ function describeProblem(result: CheckResult, missingClause: boolean): string[] 
   const required = articleCitation(result);
   const requiredBy = required ? [`Theo ${required}, hợp đồng phải có nội dung này.`] : [];
   if (missingClause) {
-    const topic = result.title.replace(/^Hợp đồng phải có điều khoản về\s+/u, '');
-    const subject = topic === result.title ? 'nội dung này' : topic;
+    const topic = result.expectedClauseType
+      ? lowerFirst(getTaxonomyByCodes([result.expectedClauseType])[0]?.name ?? '')
+      : result.title.replace(/^Hợp đồng phải có điều khoản về\s+/u, '');
+    const subject = !topic || topic === result.title ? 'nội dung này' : topic;
     return [[`Không tìm thấy điều khoản nào về ${subject} trong hợp đồng.`, ...requiredBy].join(' '), ...question];
   }
   if (result.conditions) return [...result.conditions.map((condition) => describeCondition(result, condition)), ...question];
@@ -522,8 +527,10 @@ export async function runPlaybookReview(
   if (currentVersion.segmentationStatus !== 'completed') {
     throw AppError.badRequest('Hợp đồng chưa được tách điều khoản.');
   }
-  const context = await buildReviewContext(contract);
+  const pinned = await ReviewModel.findById(reviewId).select('+policySnapshot industry').lean();
+  const context = await buildReviewContext(contract, { industry: pinned?.industry });
   const registry = playbookReleaseId ? await getPlaybookRelease(playbookReleaseId) : await getActivePlaybook();
+  const policyRules = ((pinned?.policySnapshot?.rules ?? []) as PolicyRule[]).filter((rule) => rule.contractType === context.profileCode);
   const redactor = createRedactor(currentVersion.extractedText ?? '', context.redactionPolicy);
 
   const version = await claimStage(currentVersion._id, 'riskDetection', {
@@ -549,19 +556,30 @@ export async function runPlaybookReview(
     const focus = analysisFocus ?? version.analysisFocus ?? undefined;
 
     onProgress?.('collecting_evidence');
-    const evidence = await collectContractEvidence({ context, clauses, redactor, signal, playbook: registry });
+    const evidence = await collectContractEvidence({
+      context,
+      clauses,
+      redactor,
+      signal,
+      playbook: registry,
+      coverageTopics: policyCoverageTopics(policyRules, (clauseType) => getTaxonomyByCodes([clauseType])[0]?.name ?? clauseType),
+      extraFields: policyRules.flatMap((rule) => (rule.test.field ? [rule.test.field] : [])),
+    });
 
     onProgress?.('evaluating_checks');
     const evaluation = await evaluateContract({
       contractType: context.profileCode,
+      industry: context.industryCode,
       userParty: context.partyCode,
       clauses,
       evidence,
       playbook: registry,
+      policyRules,
     });
     const reported = evaluation.results.filter((result) => result.outcome === 'failed' || result.outcome === 'unverified');
     const contractPlaybook = registry.getContractPlaybook(context.profileCode);
     const expectedTypeOf = (result: CheckResult) => {
+      if (result.expectedClauseType) return result.expectedClauseType;
       const check = contractPlaybook?.checks.find((c) => c.code === result.code);
       return check?.test.kind === 'clause_present' ? check.test.clauseType : undefined;
     };
@@ -753,6 +771,7 @@ export async function runPlaybookReview(
       );
     }
     await RiskFindingModel.deleteMany({ _id: { $in: oldFindingIds } });
+    await ReviewModel.updateOne({ _id: reviewId }, { $set: { criteria: buildCriteria(evaluation) } });
 
     const issueCounts = countIssues(pending.map((item) => item.doc as IssueCountInput));
     const assessment = describeOutcome(

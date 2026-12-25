@@ -229,6 +229,7 @@ components:
         fileName: { type: string }
         contractType: { type: string }
         ourParty: { type: string, nullable: true }
+        industry: { type: string, nullable: true, description: Industry catalog code the run was evaluated for }
         baseReleaseId: { type: string }
         baseVersion: { type: string }
         promptFingerprint: { type: string }
@@ -431,6 +432,8 @@ components:
         aspect: { type: string, enum: [who, what, how_much, when, where, how, condition] }
         kind: { type: string, enum: [party, text, money, number, percent, interest_rate, months, days, hours, date_or_event, boolean] }
         deferrable: { type: boolean, description: The contract may defer this value to another document }
+        evidenceStandard: { type: string, enum: [standard, strict], description: "standard (default): a value the quote does not prove makes the criterion not_checked. strict: a value counts only when the quote proves it; otherwise the field is treated as not stated" }
+        contractTypes: { type: array, items: { type: string }, description: 'Contract types whose organization review policy may use this field even when no criterion of that type uses it; the field is then read only for organizations whose policy needs it' }
         extraction: { type: string, maxLength: 2000, description: Instruction sent to the AI to read this value from the contract }
     PlaybookLimitTier:
       type: object
@@ -472,6 +475,7 @@ components:
           required: [contractTypes]
           properties:
             contractTypes: { type: array, items: { type: string } }
+            industries: { type: array, minItems: 1, items: { type: string, enum: [fnb, retail, it_services] }, description: Industry pack; when set the check applies only to reviews whose industry is in the list }
             partyRoles: { type: array, items: { type: string } }
             requiresUserParty: { type: boolean }
             facts: { type: array, items: { type: string } }
@@ -621,6 +625,11 @@ components:
         address:
           type: string
           maxLength: 500
+        industry:
+          type: string
+          minLength: 2
+          maxLength: 100
+          description: Industry catalog code (see GET /contract-profiles) or the owner's own wording. Set once here; it cannot be changed later.
 
     UpdateOrganizationRequest:
       type: object
@@ -637,11 +646,7 @@ components:
           type: string
           nullable: true
           maxLength: 500
-        industry:
-          type: string
-          nullable: true
-          maxLength: 50
-          description: Industry code (see GET /contract-profiles). Used when a contract has no industry of its own; null clears it.
+      description: The industry is chosen when the organization is created and cannot be changed; sending industry returns 400.
 
     RegisterRequest:
       type: object
@@ -1131,7 +1136,7 @@ components:
                     description: See RiskFinding.checkCode
                   checkGroup:
                     type: string
-                    enum: [clarity, completeness, balance, compliance, drafting, referral]
+                    enum: [clarity, completeness, balance, compliance, drafting, policy, referral]
                   outcome:
                     type: string
                     enum: [failed, unverified, referral]
@@ -1508,8 +1513,8 @@ components:
           example: PV-05
         checkGroup:
           type: string
-          enum: [clarity, completeness, balance, compliance, drafting, referral]
-          description: Kind of criterion the finding failed. Only compliance can be labelled a violation. drafting = a document error fixable by editing (blank to fill, reference to a missing clause or appendix, amount in digits differing from words; VB-01..VB-04).
+          enum: [clarity, completeness, balance, compliance, drafting, policy, referral]
+          description: Kind of criterion the finding failed. Only compliance can be labelled a violation. drafting = a document error fixable by editing (blank to fill, reference to a missing clause or appendix, amount in digits differing from words; VB-01..VB-04). policy = a criterion of the organization review policy failed ("Trái chuẩn công ty"); it compares with the company standard, not the law.
         outcome:
           type: string
           enum: [failed, unverified, referral]
@@ -1558,7 +1563,7 @@ components:
           type: object
           description: Criterion the check applies ("Căn cứ phát hiện")
           properties:
-            kind: { type: string, enum: [criterion, practice, policy, law] }
+            kind: { type: string, enum: [criterion, practice, policy, law, company] }
             statement: { type: string }
         noVerifiedLegalBasis:
           type: boolean
@@ -1646,15 +1651,264 @@ components:
         startOffset: { type: integer, description: 'Offset into GET /contracts/{id}/text' }
         endOffset: { type: integer }
 
+    CriterionDefinition:
+      type: object
+      description: One review criterion as it will be applied, before any contract is reviewed
+      properties:
+        code: { type: string, example: TT-06 }
+        group: { type: string, enum: [clarity, completeness, balance, compliance, drafting, policy] }
+        failedLabel: { type: string, description: Label shown when the criterion fails, e.g. "Vi phạm" }
+        title: { type: string }
+        question: { type: string }
+        whyItMatters: { type: string }
+        basis:
+          type: object
+          properties:
+            kind: { type: string, enum: [law, criterion, practice, policy, company] }
+            label: { type: string, example: Quy định pháp luật }
+            statement: { type: string }
+            legalRefs: { type: array, items: { type: string }, example: ['khoản 1 Điều 468 Bộ luật Dân sự 2015'] }
+        threshold:
+          type: object
+          description: Present only for numeric limits
+          properties:
+            kind: { type: string, enum: [at_most, at_least] }
+            field: { type: string, description: Label of the contract value that is compared }
+            unit: { type: string, description: 'Suffix appended to the number as is, e.g. " ngày", "%/năm"' }
+            limit: { type: number, description: The limit, or the absolute limit of a tiered criterion }
+            tiers:
+              type: array
+              description: Limits that depend on the case; when holds the case
+              items:
+                type: object
+                properties:
+                  limit: { type: number }
+                  when: { type: string }
+        conditions: { type: array, items: { type: string }, description: Cases the criterion applies to; empty when it always applies }
+        applies:
+          type: string
+          enum: ['yes', conditional, other_party]
+          description: yes = always checked; conditional = checked only in the listed cases; other_party = written for the other party and reported as not applicable
+        notes: { type: array, items: { type: string } }
+        industry: { type: object, properties: { code: { type: string }, name: { type: string } }, description: Present when the criterion belongs to an industry pack }
+
+    CriteriaCatalog:
+      type: object
+      properties:
+        contractType: { type: object, properties: { code: { type: string }, name: { type: string } } }
+        industry: { type: object, nullable: true, properties: { code: { type: string }, name: { type: string } }, description: Industry whose pack is included; null lists the general criteria only }
+        party: { type: object, nullable: true, properties: { code: { type: string }, name: { type: string } } }
+        parties: { type: array, items: { type: object, properties: { code: { type: string }, name: { type: string } } } }
+        playbookVersion: { type: string, description: Active playbook release whose criteria are listed }
+        summary:
+          type: object
+          properties:
+            total: { type: integer }
+            applicable: { type: integer, description: Always checked }
+            conditional: { type: integer, description: Checked only in some cases or when the contract has the clause }
+            otherParty: { type: integer }
+        requiredContent:
+          type: array
+          description: Content the law (binding law) or practice (binding practice) expects in this contract type, and the criteria that cover it
+          items:
+            type: object
+            properties:
+              legalRef: { type: string }
+              content: { type: string }
+              binding: { type: string, enum: [law, practice] }
+              checks: { type: array, items: { type: string } }
+              notChecked: { type: string }
+        topics:
+          type: array
+          items:
+            type: object
+            properties:
+              topic: { type: string, example: Giá và thanh toán }
+              scope:
+                type: string
+                enum: [always, when_clause_present]
+                description: when_clause_present = the topic is checked only if the contract has one of clauseTypes
+              clauseTypes: { type: array, items: { type: object, properties: { code: { type: string }, name: { type: string } } } }
+              criteria: { type: array, items: { $ref: '#/components/schemas/CriterionDefinition' } }
+
+    CriterionResult:
+      type: object
+      properties:
+        code: { type: string }
+        source: { type: string, enum: [playbook, document, company], description: 'document = whole-text checks VB-01..VB-06; company = a criterion of the organization review policy (codes CTY-NNN)' }
+        group: { type: string, enum: [clarity, completeness, balance, compliance, drafting, policy] }
+        topic: { type: string }
+        title: { type: string }
+        outcome: { type: string, enum: [passed, failed, not_applicable, not_checked, unverified] }
+        label: { type: string, example: Đạt, description: '"Đạt", "Không áp dụng", "Không kiểm tra được", "Chưa xác minh được" or the failed label of the group' }
+        reason: { type: string, description: Why the criterion was not applicable, not checked or unverified }
+        clauseIndex: { type: integer }
+        clauseTitle: { type: string }
+        observed: { description: Number or boolean read from the contract; text values are not kept here, oneOf: [{ type: number }, { type: boolean }] }
+        limit: { type: number }
+        limitKind: { type: string, enum: [at_most, at_least] }
+        unit: { type: string }
+        basisKind: { type: string, enum: [law, criterion, practice, policy, company] }
+        occurrences: { type: integer, description: Number of places a failed whole-text check was found }
+        industry: { type: string, description: Industry catalog code when the criterion belongs to an industry pack }
+
+    ReviewCriteria:
+      type: object
+      properties:
+        reviewId: { type: string }
+        status: { type: string, enum: [queued, running, completed, failed, cancelled] }
+        available: { type: boolean, description: false for reviews that have not reached risk detection or ran before criteria were stored }
+        summary:
+          type: object
+          properties:
+            total: { type: integer }
+            passed: { type: integer }
+            failed: { type: integer }
+            notApplicable: { type: integer }
+            notChecked: { type: integer }
+            unverified: { type: integer }
+        topics:
+          type: array
+          items:
+            type: object
+            properties:
+              topic: { type: string }
+              criteria: { type: array, items: { $ref: '#/components/schemas/CriterionResult' } }
+
+    PolicyTest:
+      type: object
+      required: [kind]
+      properties:
+        kind:
+          type: string
+          enum: [stated, at_most, at_least, is_true, is_false, clause_present]
+          description: 'stated = a text field must be written clearly; at_most / at_least = a numeric field within the limit; is_true = a yes/no field must hold ("Phải có"); is_false = it must not hold ("Không được có"); clause_present = the contract must have a clause of clauseType'
+        field: { type: string, description: Field key from the options; required except for clause_present. Yes/no fields take only is_true or is_false }
+        limit: { type: number, minimum: 0, description: Required for at_most and at_least }
+        clauseType: { type: string, description: Clause type code; required for clause_present }
+
+    PolicyRuleInput:
+      type: object
+      required: [contractType, test]
+      additionalProperties: false
+      properties:
+        code: { type: string, pattern: '^CTY-\d{3}$', description: Code of an existing rule to keep it; omit for a new rule }
+        contractType: { type: string, enum: [sales, service, office_lease, labor] }
+        party: { type: string, description: Applies only when the user is this party of the contract; omit for either party }
+        title: { type: string, maxLength: 300, description: Defaults to a title built from the test, e.g. "Thời gian thử việc tối đa 30 ngày" }
+        reason: { type: string, maxLength: 1000, description: Why the company sets this rule; shown as the basis of the result }
+        baseCheck: { type: string, example: TV-03, description: Platform criterion this rule tightens. Same field and direction, and a limit stricter than the loosest limit of that criterion. The platform criterion still runs. }
+        test: { $ref: '#/components/schemas/PolicyTest' }
+
+    PolicyRule:
+      allOf:
+        - $ref: '#/components/schemas/PolicyRuleInput'
+        - type: object
+          properties:
+            contractTypeName: { type: string }
+            partyName: { type: string }
+            field: { type: object, properties: { key: { type: string }, label: { type: string }, unit: { type: string }, topic: { type: string } } }
+            clauseTypeName: { type: string }
+            base: { type: object, properties: { code: { type: string }, title: { type: string }, kind: { type: string, enum: [at_most, at_least] }, limits: { type: array, items: { type: number } }, basisKind: { type: string } } }
+            stale: { type: string, description: "Set when the active playbook no longer supports the rule (it is then reported as not checked or not applicable), or when the platform criterion it tightens changed so its limit is no longer stricter (it is still checked, but the policy cannot be saved until the limit is fixed)" }
+
+    ReviewPolicy:
+      type: object
+      properties:
+        revision: { type: integer, description: 0 when the organization has no policy yet; send it back when saving }
+        updatedAt: { type: string, format: date-time, nullable: true }
+        updatedBy: { type: string, nullable: true }
+        rules: { type: array, items: { $ref: '#/components/schemas/PolicyRule' } }
+
+    PolicyRuleSummary:
+      type: object
+      description: A rule as it was at the time of the change, with the names of that time, so it can be read after the playbook changes
+      properties:
+        code: { type: string, example: CTY-001 }
+        title: { type: string }
+        contractType: { type: string }
+        contractTypeName: { type: string }
+        party: { type: string }
+        partyName: { type: string }
+        reason: { type: string }
+        baseCheck: { type: string }
+        test: { $ref: '#/components/schemas/PolicyTest' }
+        fieldLabel: { type: string }
+        unit: { type: string, example: ' ngày' }
+        clauseTypeName: { type: string }
+
+    ReviewPolicyHistoryEvent:
+      type: object
+      properties:
+        _id: { type: string }
+        revision: { type: integer, nullable: true, description: Policy revision after the change }
+        ruleCount: { type: integer, nullable: true, description: Number of company rules after the change }
+        actor: { type: object, properties: { id: { type: string, nullable: true }, name: { type: string, nullable: true }, email: { type: string, nullable: true } } }
+        actorRole: { type: string }
+        detailed: { type: boolean, description: False for changes saved before rule details were recorded; added, removed and changed are then empty }
+        added: { type: array, items: { $ref: '#/components/schemas/PolicyRuleSummary' } }
+        removed: { type: array, items: { $ref: '#/components/schemas/PolicyRuleSummary' } }
+        changed:
+          type: array
+          items:
+            type: object
+            properties:
+              before: { $ref: '#/components/schemas/PolicyRuleSummary' }
+              after: { $ref: '#/components/schemas/PolicyRuleSummary' }
+        createdAt: { type: string, format: date-time }
+
+    ReviewPolicyOptions:
+      type: object
+      properties:
+        playbookVersion: { type: string }
+        industry: { type: object, nullable: true, properties: { code: { type: string }, name: { type: string } }, description: Catalog industry of the organization; fields of its industry pack are included }
+        testKinds: { type: array, items: { type: object, properties: { code: { type: string }, label: { type: string }, needsField: { type: boolean }, fieldKind: { type: string, nullable: true, enum: [text, numeric, boolean], description: Kind of field the test takes } } } }
+        clauseTypes: { type: array, items: { type: object, properties: { code: { type: string }, name: { type: string } } } }
+        contractTypes:
+          type: array
+          items:
+            type: object
+            properties:
+              contractType: { type: object, properties: { code: { type: string }, name: { type: string } } }
+              parties: { type: array, items: { type: object, properties: { code: { type: string }, name: { type: string } } } }
+              fields:
+                type: array
+                description: Contract values declared by the playbooks that apply to this contract type; rules can only use these. A field no criterion uses is read only for organizations whose policy needs it
+                items:
+                  type: object
+                  properties:
+                    key: { type: string }
+                    label: { type: string }
+                    kind: { type: string }
+                    unit: { type: string }
+                    numeric: { type: boolean }
+                    boolean: { type: boolean, description: Yes/no field, used with is_true or is_false }
+                    topic: { type: string }
+              checks:
+                type: array
+                description: Platform criteria with a numeric limit that a rule can tighten
+                items:
+                  type: object
+                  properties:
+                    code: { type: string }
+                    title: { type: string }
+                    field: { type: string }
+                    kind: { type: string, enum: [at_most, at_least] }
+                    limits: { type: array, items: { type: number } }
+                    loosest: { type: number }
+                    basisKind: { type: string }
+                    partyRoles: { type: array, items: { type: string } }
+
     IssueCounts:
       type: object
-      description: Number of issues found by the playbook review of a version. total = violations + unclear + missing + negotiable + drafting; unverified points and expert referrals are counted separately and are not issues.
+      description: Number of issues found by the playbook review of a version. total = violations + unclear + missing + negotiable + drafting + policy; unverified points and expert referrals are counted separately and are not issues.
       properties:
         violations: { type: integer, description: Compliance checks failed ("Vi phạm") }
         unclear: { type: integer, description: Clarity checks failed plus the vague-wording and conflicting-value document checks VB-05, VB-06 ("Chưa rõ ràng") }
         missing: { type: integer, description: Completeness checks failed ("Thiếu nội dung") }
         negotiable: { type: integer, description: Balance checks failed ("Nên thương lượng") }
         drafting: { type: integer, description: Document errors VB-01..VB-04 ("Lỗi soạn thảo") }
+        policy: { type: integer, description: Criteria of the organization review policy failed ("Trái chuẩn công ty") }
         unverified: { type: integer, description: Compliance checks that could not be verified ("Chưa xác minh được") }
         referrals: { type: integer, description: Points suggested for a lawyer to check }
         total: { type: integer }
@@ -1711,7 +1965,7 @@ components:
           description: added = the expert created the finding. Rejected findings stay in the list and are left out of issueCounts once the verification is approved.
         originalGroup:
           type: string
-          enum: [clarity, completeness, balance, compliance, drafting, referral]
+          enum: [clarity, completeness, balance, compliance, drafting, policy, referral]
           description: Group the review gave before an expert changed it (an expert may turn a referral into an issue). Absent on findings the expert added.
         reason:
           type: string
@@ -1781,7 +2035,7 @@ components:
           enum: [clause_risk, missing_clause, referral]
         checkGroup:
           type: string
-          enum: [clarity, completeness, balance, compliance, drafting, referral]
+          enum: [clarity, completeness, balance, compliance, drafting, policy, referral]
         label:
           type: string
         title:
@@ -2308,31 +2562,35 @@ components:
         anchors:
           type: object
           description: |
-            The hard-coded legal rules cite fixed wording in specific articles (e.g. "8%" in Điều 301 of commercial_law_2005). For the articles of this source that the file contains, each cited wording must appear in the article (case and spacing ignored), exactly as the rules look it up during a review.
-            failed blocks create, append and content replacement (400 LEGAL_ANCHOR_MISMATCH, error.meta.failures); it usually means an outdated text, a wrong law, or an OCR misreading. If the law really changed, the rule must be updated in code first. A reparse only adds warnings. not_applicable = no rule cites this source, or the file has none of the cited articles.
+            Checks of the active playbook cite fixed wording in specific articles (e.g. "8%" in Điều 301 of commercial_law_2005). For the articles of this source that the file contains, each cited wording must appear in the article (case and spacing ignored), exactly as the checks look it up during a review (reason missing_text).
+            Content replacement and reparse treat the file as the whole text, so a cited article that the file lacks is also a failure (reason missing_article); create and append may receive one part only and skip articles that are not in the file.
+            failed blocks create, append and content replacement (400 LEGAL_ANCHOR_MISMATCH, error.meta.failures); it usually means an outdated or incomplete text, a wrong law, or an OCR misreading. If the law really changed, the playbook must be updated first. A reparse only adds warnings. not_applicable = no check cites this source, or (create and append) the file has none of the cited articles.
           properties:
             result:
               type: string
               enum: [ok, failed, not_applicable]
             checked:
               type: integer
-              description: Cited wordings whose article is in the file
+              description: Cited wordings checked (whose article is in the file, plus missing cited articles for replacement and reparse)
             failures:
               type: array
               items:
                 type: object
                 properties:
+                  reason:
+                    type: string
+                    enum: [missing_article, missing_text]
                   article:
                     type: integer
                   clause:
                     type: integer
                   verifyText:
                     type: string
-                  rules:
+                  checks:
                     type: array
                     items:
                       type: string
-                    example: [LTM_PENALTY_CAP v1]
+                    example: [PV-05]
                   message:
                     type: string
         crossCheck:
@@ -3867,6 +4125,104 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
 
+  /organizations/{id}/review-policy:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: string, pattern: '^[a-f\d]{24}$' }
+    get:
+      tags: [Organizations]
+      summary: The company's own review criteria
+      description: Owner and staff of the organization. Rules are applied on top of the platform criteria when a member reviews a contract of the same type.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReviewPolicy' }
+        '403': { description: Not a member of this organization }
+    put:
+      tags: [Organizations]
+      summary: Owner replaces the company's review criteria
+      description: Replaces every rule. Keep a rule by sending its code; rules without a code get a new one. Rules can only use values the platform already reads, so saving a policy never adds AI calls. Each save records the added, removed and changed rules in the audit log (action organization.review_policy_update), read through /review-policy/history. A save that changes nothing returns the current policy without a new revision or history entry.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [revision, rules]
+              additionalProperties: false
+              properties:
+                revision: { type: integer, minimum: 0, description: The revision last read }
+                rules: { type: array, maxItems: 100, items: { $ref: '#/components/schemas/PolicyRuleInput' } }
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReviewPolicy' }
+        '400': { description: INVALID_POLICY_RULE, the message names the rule and the problem }
+        '403': { description: Not the owner of this organization }
+        '409': { description: REVIEW_POLICY_CHANGED, someone saved the policy since it was read }
+
+  /organizations/{id}/review-policy/history:
+    get:
+      tags: [Organizations]
+      summary: Who changed the company's review criteria, when and how (newest first)
+      description: Owner and staff of the organization. Each entry lists the rules added, removed and changed by one save, with each changed rule before and after.
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, pattern: '^[a-f\d]{24}$' }
+        - in: query
+          name: page
+          schema: { type: integer, minimum: 1, default: 1 }
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+      responses:
+        '200':
+          description: Events with page, limit, total and totalPages in meta
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { type: array, items: { $ref: '#/components/schemas/ReviewPolicyHistoryEvent' } }
+                  meta:
+                    type: object
+                    properties:
+                      page: { type: integer }
+                      limit: { type: integer }
+                      total: { type: integer }
+                      totalPages: { type: integer }
+        '403': { description: Not a member of this organization }
+
+  /organizations/{id}/review-policy/options:
+    get:
+      tags: [Organizations]
+      summary: What a company rule can use, per contract type
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, pattern: '^[a-f\d]{24}$' }
+        - in: query
+          name: contractType
+          schema: { type: string, enum: [sales, service, office_lease, labor] }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReviewPolicyOptions' }
+        '400': { description: Contract type not reviewed by business accounts }
+        '403': { description: Not a member of this organization }
+
   /organizations/{id}:
     parameters:
       - in: path
@@ -4167,6 +4523,133 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
 
+  /contracts/{id}/versions/compare:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          pattern: '^[a-f\d]{24}$'
+    get:
+      tags: [Contracts]
+      summary: Compare the criteria results of two versions
+      description: >-
+        Compares the criteria table of the latest completed review of each version, criterion by criterion. Defaults to
+        the current version against the version before it. Nothing is re-analysed. resolved = failed before, passed or
+        not applicable now; remaining = failed in both (improved when a numeric value moved toward the limit); new =
+        failed now but not before; no_longer_checkable = failed before, not checked or unverified now; not_comparable =
+        the criterion exists in only one review and the reviews used a different playbook, company policy or industry;
+        unchanged = no issue in either. With the same basis, a criterion evaluated in only one version (its clause exists
+        only there) counts as resolved when it failed before, new when it fails now, otherwise unchanged; onlyInLabel
+        explains it. unstable flags a changed result whose cited clause text is identical in both versions.
+      parameters:
+        - in: query
+          name: from
+          schema: { type: string, pattern: '^[a-f\d]{24}$' }
+          description: Older version id; defaults to the version before the "to" version
+        - in: query
+          name: to
+          schema: { type: string, pattern: '^[a-f\d]{24}$' }
+          description: Newer version id; defaults to the current version
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean, example: true }
+                  data:
+                    type: object
+                    properties:
+                      contractId: { type: string }
+                      from:
+                        type: object
+                        properties:
+                          versionId: { type: string }
+                          versionNumber: { type: integer }
+                          reviewId: { type: string, description: Latest completed review of this version }
+                          finishedAt: { type: string, format: date-time, nullable: true }
+                          playbookVersion: { type: string, nullable: true }
+                          policyRevision: { type: integer, nullable: true }
+                          industry: { type: string, nullable: true }
+                      to:
+                        type: object
+                        properties:
+                          versionId: { type: string }
+                          versionNumber: { type: integer }
+                          reviewId: { type: string, description: Latest completed review of this version }
+                          finishedAt: { type: string, format: date-time, nullable: true }
+                          playbookVersion: { type: string, nullable: true }
+                          policyRevision: { type: integer, nullable: true }
+                          industry: { type: string, nullable: true }
+                      sameBasis: { type: boolean, description: Both reviews used the same playbook version, company policy revision and industry }
+                      basisChanges:
+                        type: object
+                        properties:
+                          playbook: { type: boolean }
+                          policy: { type: boolean }
+                          industry: { type: boolean }
+                      summary:
+                        type: object
+                        properties:
+                          resolved: { type: integer }
+                          remaining: { type: integer }
+                          improved: { type: integer }
+                          new: { type: integer }
+                          noLongerCheckable: { type: integer }
+                          notComparable: { type: integer }
+                          unchanged: { type: integer }
+                          unstable: { type: integer }
+                      items:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            code: { type: string }
+                            source: { type: string, enum: [playbook, document, company] }
+                            topic: { type: string }
+                            title: { type: string }
+                            basisKind: { type: string }
+                            status: { type: string, enum: [resolved, remaining, new, no_longer_checkable, not_comparable, unchanged] }
+                            statusLabel: { type: string, example: Đã khắc phục }
+                            improved: { type: boolean }
+                            improvedLabel: { type: string, nullable: true }
+                            unstable: { type: boolean }
+                            unstableLabel: { type: string, nullable: true }
+                            onlyIn: { type: string, enum: [from, to], nullable: true }
+                            onlyInLabel: { type: string, nullable: true, description: Set when the basis is the same and the criterion was evaluated in only one version }
+                            from:
+                              type: object
+                              nullable: true
+                              properties:
+                                outcome: { type: string, enum: [passed, failed, not_applicable, not_checked, unverified] }
+                                label: { type: string }
+                                reason: { type: string, nullable: true }
+                                observed: { nullable: true, description: Number or boolean read from the contract }
+                                limit: { type: number, nullable: true }
+                                limitKind: { type: string, enum: [at_most, at_least], nullable: true }
+                                unit: { type: string, nullable: true }
+                                clauseIndex: { type: integer, nullable: true }
+                                clauseTitle: { type: string, nullable: true }
+                            to:
+                              type: object
+                              nullable: true
+                              properties:
+                                outcome: { type: string, enum: [passed, failed, not_applicable, not_checked, unverified] }
+                                label: { type: string }
+                                reason: { type: string, nullable: true }
+                                observed: { nullable: true, description: Number or boolean read from the contract }
+                                limit: { type: number, nullable: true }
+                                limitKind: { type: string, enum: [at_most, at_least], nullable: true }
+                                unit: { type: string, nullable: true }
+                                clauseIndex: { type: integer, nullable: true }
+                                clauseTitle: { type: string, nullable: true }
+        '400': { description: The from version is not older than the to version }
+        '404': { description: Contract or version not found in this account }
+        '409': { description: 'NO_PREVIOUS_VERSION, VERSION_NOT_REVIEWED (a version has no completed review) or CRITERIA_UNAVAILABLE (the review predates stored criteria tables); error.meta names the version' }
   /contracts/{id}/versions/attach:
     parameters:
       - in: path
@@ -4263,6 +4746,28 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+
+  /contracts/{id}/review-scope:
+    get:
+      tags: [Contracts]
+      summary: Criteria a review of this contract will apply
+      description: Uses the confirmed contract type, the user's party, the industry (the contract's own industry, otherwise the organization's when it is a catalog code) and the active playbook. Criteria of that industry pack are included and carry industry. Criteria written for the other party are marked other_party. For an organization contract, the criteria of the organization review policy for this contract type are added as the topic "Chính sách công ty" (group policy, basis company).
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, pattern: '^[a-f\d]{24}$' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CriteriaCatalog'
+        '404':
+          description: Contract not accessible in the current account
+        '409':
+          description: CONTRACT_NOT_CONFIRMED, the contract type is not confirmed yet
 
   /contracts/{id}/versions:
     parameters:
@@ -4638,6 +5143,11 @@ paths:
                 ourParty:
                   type: string
                   example: employee
+                industry:
+                  type: string
+                  nullable: true
+                  enum: [fnb, retail, it_services, null]
+                  description: Industry of this contract; null clears it so reviews use the organization's industry, omitted keeps it
       responses:
         '200':
           description: Updated contract
@@ -4755,7 +5265,7 @@ paths:
                     enum: [token, partial]
                   redactionSpans:
                     type: array
-                    description: Present for partial mode; offsets into the displayed text.
+                    description: Present for partial mode. start/end are offsets into the displayed text; sourceStart/sourceEnd are the same value's offsets in the extracted text, so clause offsets can be mapped onto the displayed text.
                     items:
                       type: object
                       properties:
@@ -4764,6 +5274,10 @@ paths:
                         start:
                           type: integer
                         end:
+                          type: integer
+                        sourceStart:
+                          type: integer
+                        sourceEnd:
                           type: integer
                   extractionStatus:
                     type: string
@@ -4821,6 +5335,7 @@ paths:
                           missing: { type: integer }
                           negotiable: { type: integer }
                           drafting: { type: integer }
+                          policy: { type: integer }
                           unverified: { type: integer }
                           total: { type: integer }
         '404':
@@ -5125,6 +5640,32 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Review'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /reviews/{reviewId}/criteria:
+    parameters:
+      - in: path
+        name: reviewId
+        required: true
+        schema:
+          type: string
+          pattern: '^[a-f\d]{24}$'
+    get:
+      tags: [Reviews]
+      summary: Every criterion the review checked, with its outcome
+      description: Owner, staff or personal user of the account. Lists passed, failed, not applicable, not checked and unverified criteria grouped by topic, so the result is not only the list of issues. Expert verdicts change findings, not this table.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewCriteria'
         '404':
           description: Not found
           content:
@@ -5826,6 +6367,34 @@ paths:
                 items:
                   $ref: '#/components/schemas/ContractProfile'
 
+  /contract-profiles/{code}/criteria:
+    get:
+      tags: [ContractProfiles]
+      summary: Published review criteria of a contract type
+      description: Any signed-in user. Lists the criteria of the active playbook for the contract type, with their legal basis and limits. With party, criteria written for the other party are marked other_party. With industry, the criteria of that industry pack are added; without it only general criteria are listed.
+      parameters:
+        - in: path
+          name: code
+          required: true
+          schema: { type: string, example: office_lease }
+        - in: query
+          name: party
+          schema: { type: string, example: lessee }
+          description: Code of one of the contract type's parties
+        - in: query
+          name: industry
+          schema: { type: string, enum: [fnb, retail, it_services] }
+          description: Industry catalog code whose pack is added
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CriteriaCatalog'
+        '400':
+          description: Unknown contract type or a party not in it
+
   /playbook/meta:
     get:
       tags: [Playbooks]
@@ -5856,6 +6425,7 @@ paths:
                   fieldKinds: { type: array, items: { type: object, properties: { code: { type: string }, label: { type: string }, numeric: { type: boolean } } } }
                   aspects: { type: array, items: { type: object, properties: { code: { type: string }, label: { type: string } } } }
                   reviewStatuses: { type: array, items: { type: object, properties: { code: { type: string }, label: { type: string } } } }
+                  evidenceStandards: { type: array, items: { type: object, properties: { code: { type: string, enum: [standard, strict] }, label: { type: string }, description: { type: string } } } }
                   clauseTypes: { type: array, items: { type: object, properties: { code: { type: string }, name: { type: string } } } }
                   contractTypes:
                     type: array
@@ -6249,6 +6819,7 @@ paths:
                 file: { type: string, format: binary }
                 contractType: { type: string, example: labor }
                 ourParty: { type: string, example: employer }
+                industry: { type: string, enum: [fnb, retail, it_services], description: Evaluate the checks of this industry pack too }
                 sourceRunId: { type: string }
           application/json:
             schema:
@@ -6257,6 +6828,7 @@ paths:
               properties:
                 contractType: { type: string }
                 ourParty: { type: string }
+                industry: { type: string, enum: [fnb, retail, it_services] }
                 sourceRunId: { type: string }
       responses:
         '202':
@@ -6780,6 +7352,139 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+
+  /kb/legal-sources/{id}/articles:
+    get:
+      tags: [LegalKB]
+      summary: Read the stored text of a legal source, as reviews and chat use it
+      description: |
+        Manager only. Returns every stored chunk in order with its article, clause range and headings (part, chapter, section), and whether it has an embedding yet (only embedded chunks are found by vector search). A long article is split into several chunks; each chunk repeats the article heading and its introduction, so the reader can merge chunks of one article. Read-only: change the text with content replacement or reparse.
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, pattern: '^[a-f\d]{24}$' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: object
+                    properties:
+                      source:
+                        type: object
+                        properties:
+                          _id: { type: string }
+                          code: { type: string, nullable: true }
+                          title: { type: string }
+                          citationLabel: { type: string, nullable: true }
+                          documentNumber: { type: string, nullable: true }
+                          status: { type: string, nullable: true }
+                          textKind: { type: string, nullable: true }
+                          coverage: { type: object, nullable: true }
+                          ingestion:
+                            type: object
+                            nullable: true
+                            properties:
+                              status: { type: string }
+                              totalChunks: { type: integer }
+                              embeddedChunks: { type: integer }
+                      chunks:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            order: { type: integer }
+                            text: { type: string }
+                            articleRef: { type: string, nullable: true, example: 'Điều 3, khoản 1-7' }
+                            articleNumber: { type: integer, nullable: true }
+                            articleKey: { type: string, nullable: true, example: 15a }
+                            articleTitle: { type: string, nullable: true }
+                            clauseFrom: { type: integer, nullable: true }
+                            clauseTo: { type: integer, nullable: true }
+                            hierarchy:
+                              type: array
+                              items:
+                                type: object
+                                properties:
+                                  level: { type: string, enum: [part, chapter, section, subsection] }
+                                  number: { type: string }
+                                  title: { type: string, nullable: true }
+                            embedded: { type: boolean }
+                            embeddingModel: { type: string, nullable: true }
+        '403': { description: Requires manager role }
+        '404': { description: No legal source with this id }
+
+  /kb/legal-sources/{id}/usage:
+    get:
+      tags: [LegalKB]
+      summary: Where a legal source is used
+      description: |
+        Manager only. Lists the articles of this source that the active playbook cites (checks and required contract content), each checked against the stored text: verified, article_not_found, anchor_not_found (the article no longer contains the quoted phrase), or source_unavailable (the source is not in force). Also counts the review findings and chat answers that cited the source, and the contract drafts linked to it. Counts only; no contract or account details.
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, pattern: '^[a-f\d]{24}$' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: object
+                    properties:
+                      playbook:
+                        type: object
+                        properties:
+                          version: { type: string }
+                          checkCount: { type: integer }
+                          articleCount: { type: integer }
+                          problemCount: { type: integer }
+                          refs:
+                            type: array
+                            items:
+                              type: object
+                              properties:
+                                article: { type: integer }
+                                clause: { type: integer, nullable: true }
+                                verifyText: { type: string }
+                                status: { type: string, enum: [verified, source_unavailable, article_not_found, anchor_not_found] }
+                                checks:
+                                  type: array
+                                  items:
+                                    type: object
+                                    properties:
+                                      code: { type: string, nullable: true }
+                                      title: { type: string }
+                                      kind: { type: string, enum: [check, required_content] }
+                                      unit: { type: object, nullable: true, properties: { id: { type: string }, title: { type: string } } }
+                      reviews:
+                        type: object
+                        properties:
+                          findings: { type: integer }
+                          reviews: { type: integer }
+                          accounts: { type: integer }
+                          lastAt: { type: string, format: date-time, nullable: true }
+                      chats:
+                        type: object
+                        properties:
+                          answers: { type: integer }
+                          versions: { type: integer }
+                          accounts: { type: integer }
+                          lastAt: { type: string, format: date-time, nullable: true }
+                      drafts: { type: integer }
+        '403': { description: Requires manager role }
+        '404': { description: No legal source with this id }
 
   /kb/legal-sources/{id}/history:
     parameters:

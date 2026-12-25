@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useId, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { ArrowUpRight, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -10,10 +11,12 @@ import { ChartLoading } from "@/components/reports/chart-loading";
 import { useDashboardInsights } from "@/hooks/dashboard/use-dashboard-insights";
 import { useVerificationOverview } from "@/hooks/expert-verification/use-verification-overview";
 import { useRestoreVerificationList } from "@/hooks/expert-verification/use-verification-list-navigation";
+import { expertFeedbackKeys } from "@/lib/query-keys/expert-feedback";
 import { verificationDate } from "@/lib/review/verification-display";
 import { overdueRequests } from "@/lib/review/verification-overview-stats";
 import { filterVerificationQueue } from "@/lib/review/verification-queue-list";
 import type { InsightPeriod } from "@/types/dashboard-insights";
+import { ExpertOwnFeedback } from "./expert-own-feedback";
 import { VerificationWorkList } from "./verification-work-list";
 import { VerificationOverviewHero } from "./verification-overview-hero";
 import { VerificationOverviewMetrics } from "./verification-overview-metrics";
@@ -38,6 +41,7 @@ export function VerificationOverview() {
     useVerificationOverview();
   const [period, setPeriod] = useState<InsightPeriod>("month");
   const insights = useDashboardInsights("expert", period);
+  const client = useQueryClient();
   const periodId = useId();
   useRestoreVerificationList(
     Boolean(assigned.data && waiting.data && !refreshing),
@@ -96,6 +100,7 @@ export function VerificationOverview() {
             onClick={() => {
               void refresh();
               void insights.refetch();
+              void client.invalidateQueries({ queryKey: expertFeedbackKeys.all });
             }}
           >
             <RefreshCw
@@ -181,6 +186,8 @@ export function VerificationOverview() {
           }}
         />
       </div>
+
+      <ExpertOwnFeedback key={period} period={period} />
 
       <p className="m-0 text-ui-caption leading-5 text-muted-foreground">
         Số liệu trong các ô và biểu đồ kết quả được tính từ toàn bộ lần xác

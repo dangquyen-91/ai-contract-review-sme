@@ -11,6 +11,7 @@ const sections: { matches: (pathname: string) => boolean; key: string; label: st
   { matches: (pathname) => pathname.startsWith(playbooksPath), key: "playbooks", label: "Bộ tiêu chí rà soát" },
   { matches: (pathname) => pathname.startsWith("/management/plans"), key: "plan-catalog", label: "Quản lý gói" },
   { matches: (pathname) => pathname.startsWith("/management/payments"), key: "payments", label: "Lịch sử giao dịch" },
+  { matches: (pathname) => pathname.startsWith("/management/expert-feedback"), key: "expert-feedback", label: "Đánh giá chuyên gia" },
   { matches: (pathname) => pathname === "/management/reports", key: "reports", label: "Báo cáo kho pháp lý" },
   { matches: (pathname) => pathname === "/management", key: "overview", label: "Tổng quan" },
   { matches: (pathname) => pathname.startsWith(routes.legalSources), key: "legal-sources", label: "Kho pháp lý" },

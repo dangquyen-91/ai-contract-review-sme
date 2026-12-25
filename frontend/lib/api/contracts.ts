@@ -144,7 +144,7 @@ export const contractsApi = {
     });
   },
 
-  confirmProfile(contractId: string, profile: { type: string; ourParty?: string }) {
+  confirmProfile(contractId: string, profile: { type: string; ourParty?: string; industry?: string | null }) {
     return apiRequest<DashboardContract>({ url: `/contracts/${contractId}/profile`, method: "PATCH", data: profile });
   },
 

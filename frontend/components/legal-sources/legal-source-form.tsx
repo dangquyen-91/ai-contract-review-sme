@@ -11,6 +11,7 @@ import { LegalSourceFileFields, legalSourceFieldClass as field } from "./legal-s
 import { LegalSourceCodeField } from "./legal-source-code-field";
 import { LegalSourceContractTypesField } from "./legal-source-contract-types-field";
 import { LegalSourceOriginFields } from "./legal-source-origin-fields";
+import { LegalReferenceAcknowledgement, LegalSourceReferenceFields, LegalTextKindFields } from "./legal-source-reference-fields";
 import { LegalSourceDialogBody, LegalSourceDialogFooter, LegalSourceFieldGroup, LegalSourceFieldGroups } from "./legal-source-dialog-layout";
 
 function LegalSourceDetailsFields({ defaultCode }: { defaultCode?: string }) {
@@ -39,7 +40,9 @@ function LegalSourceDetailsFields({ defaultCode }: { defaultCode?: string }) {
       <LegalSourceOriginFields required />
       <LegalSourceFieldGroup title="Tài liệu" description="Hệ thống đọc tệp và cho xem trước các điều luật trước khi thêm vào kho.">
         <LegalSourceFileFields />
+        <LegalTextKindFields />
       </LegalSourceFieldGroup>
+      <LegalSourceReferenceFields />
     </>
   );
 }
@@ -68,6 +71,7 @@ export function LegalSourceForm({ upload, defaultCode, onCancel, onChange }: {
           <section aria-label="Xem trước và xác nhận">
             <h2 ref={previewRef} tabIndex={-1} className="mb-4 text-ui-section font-semibold outline-none">Kiểm tra tài liệu trước khi lưu</h2>
             <LegalSourcePreview data={upload.preview} />
+            {upload.differs && <div className="mt-4"><LegalReferenceAcknowledgement checked={upload.acknowledged} onChange={upload.setAcknowledged} /></div>}
           </section>
         )}
         {upload.error && <p role="alert" className="text-ui text-destructive">{upload.error}</p>}

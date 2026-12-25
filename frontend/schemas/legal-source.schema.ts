@@ -88,6 +88,51 @@ export function readLegalOrigin(values: OriginValues, required: boolean): LegalS
   };
 }
 
+const legalFileTypes = [
+  "application/pdf",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "text/plain",
+];
+
+const formText = (value: FormDataEntryValue | null) => (typeof value === "string" ? value.trim() : "");
+
+function readReferenceUpload(body: FormData) {
+  const reference = body.get("referenceFile");
+  const values: OriginValues = {
+    originPublisher: formText(body.get("referencePublisher")),
+    originUrl: formText(body.get("referenceUrl")),
+    originRetrievedAt: formText(body.get("referenceRetrievedAt")),
+  };
+  for (const key of ["referencePublisher", "referenceUrl", "referenceRetrievedAt"]) body.delete(key);
+  if (!(reference instanceof File) || !reference.size) {
+    body.delete("referenceFile");
+    return;
+  }
+  if (reference.size > 20 * 1024 * 1024) throw new Error("Tệp tham chiếu không được vượt quá 20 MB.");
+  if (!legalFileTypes.includes(reference.type)) throw new Error("Tệp tham chiếu phải là PDF, DOCX hoặc TXT.");
+  try {
+    body.set("referenceOrigin", JSON.stringify(readLegalOrigin(values, true)));
+  } catch (error) {
+    throw new Error(`Nguồn tệp tham chiếu: ${error instanceof Error ? error.message : "chưa hợp lệ."}`);
+  }
+}
+
+function readConsolidation(body: FormData) {
+  const through = formText(body.get("consolidatedThrough")).split(/[\n,;]/).map((item) => item.trim()).filter(Boolean);
+  body.delete("consolidatedThrough");
+  if (body.get("textKind") !== "consolidated") return;
+  if (!through.length) throw new Error("Văn bản hợp nhất cần ghi các văn bản sửa đổi đã được hợp nhất.");
+  if (through.length > 50) throw new Error("Chỉ ghi tối đa 50 văn bản sửa đổi.");
+  if (new Set(through).size !== through.length) throw new Error("Danh sách văn bản sửa đổi có số hiệu bị lặp.");
+  if (through.some((item) => item.length > 60)) throw new Error("Mỗi số hiệu văn bản sửa đổi tối đa 60 ký tự.");
+  body.set("consolidatedThrough", JSON.stringify(through));
+}
+
+export function assertReferenceForOrigin(body: FormData, origin?: LegalSourceOrigin | null) {
+  if (origin?.publisher === "other" && !body.has("referenceFile"))
+    throw new Error("Văn bản lấy từ nguồn khác (không chính thức) cần gửi kèm tệp tham chiếu lấy từ một nguồn khác để đối chiếu.");
+}
+
 export function prepareLegalUpload(form: HTMLFormElement, metadata: boolean) {
   const body = new FormData(form);
   const file = body.get("file");
@@ -95,13 +140,7 @@ export function prepareLegalUpload(form: HTMLFormElement, metadata: boolean) {
     throw new Error("Vui lòng chọn tài liệu có nội dung.");
   if (file.size > 20 * 1024 * 1024)
     throw new Error("Tệp không được vượt quá 20 MB.");
-  if (
-    ![
-      "application/pdf",
-      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-      "text/plain",
-    ].includes(file.type)
-  )
+  if (!legalFileTypes.includes(file.type))
     throw new Error("Vui lòng chọn PDF, DOCX hoặc TXT.");
   const contractTypes = readContractTypes(body);
   body.delete("contractTypes");
@@ -117,6 +156,8 @@ export function prepareLegalUpload(form: HTMLFormElement, metadata: boolean) {
     if (!Number.isInteger(count) || count < 1 || count > 5000)
       throw new Error("Số điều dự kiến phải từ 1 đến 5000.");
   }
+  readReferenceUpload(body);
+  readConsolidation(body);
   const originValues: OriginValues = { gazette: String(body.get("gazette") ?? "") };
   for (const key of legalOriginFields) {
     originValues[key] = String(body.get(key) ?? "");
@@ -128,7 +169,9 @@ export function prepareLegalUpload(form: HTMLFormElement, metadata: boolean) {
     body.set("code", parsed.data.code);
     if (String(body.get("gazette") ?? "").length > 200)
       throw new Error("Số Công báo tối đa 200 ký tự.");
-    body.set("origin", JSON.stringify(readLegalOrigin(originValues, true)));
+    const origin = readLegalOrigin(originValues, true);
+    body.set("origin", JSON.stringify(origin));
+    assertReferenceForOrigin(body, origin);
   }
   return body;
 }

@@ -52,6 +52,24 @@ function findIndustry(code: string) {
   return DEFAULT_INDUSTRIES.find((industry) => industry.code === code);
 }
 
+export function isIndustryCode(code: string) {
+  return Boolean(findIndustry(code));
+}
+
+export function industryName(code: string) {
+  return findIndustry(code)?.name ?? code;
+}
+
+export async function resolveIndustryCode(contract: {
+  orgId?: { toString(): string } | null;
+  industry?: string | null;
+}): Promise<string | null> {
+  if (contract.industry) return findIndustry(contract.industry)?.code ?? null;
+  if (!contract.orgId) return null;
+  const organization = await OrganizationModel.findById(contract.orgId.toString()).select('industry').lean();
+  return (organization?.industry && findIndustry(organization.industry)?.code) || null;
+}
+
 export async function resolveContractProfile(code: string): Promise<ProfileDocument> {
   const profile = await ContractProfileModel.findOne({ $or: [{ code }, { aliases: code }] });
   if (!profile) {
@@ -80,17 +98,21 @@ export interface ReviewContext {
   legalSourceCodes: string[];
   partyCode?: string;
   partyName?: string;
+  industryCode?: string;
   industryName?: string;
   clauseCategories: ClauseCategory[];
   redactionPolicy: SensitiveDataType[];
 }
 
-export async function buildReviewContext(contract: {
-  orgId?: { toString(): string } | null;
-  type?: string | null;
-  ourParty?: string | null;
-  industry?: string | null;
-}): Promise<ReviewContext> {
+export async function buildReviewContext(
+  contract: {
+    orgId?: { toString(): string } | null;
+    type?: string | null;
+    ourParty?: string | null;
+    industry?: string | null;
+  },
+  pinned: { industry?: string | null } = {},
+): Promise<ReviewContext> {
   if (!contract.type) {
     throw AppError.conflict('Vui lòng xác nhận loại hợp đồng trước khi rà soát.', 'CONTRACT_NOT_CONFIRMED');
   }
@@ -100,11 +122,17 @@ export async function buildReviewContext(contract: {
     (contract.orgId
       ? (await OrganizationModel.findById(contract.orgId.toString()).select('industry'))?.industry
       : undefined);
-  const industry = industryCode ? findIndustry(industryCode) : undefined;
+  const industry =
+    pinned.industry !== undefined
+      ? (pinned.industry ? findIndustry(pinned.industry) : undefined)
+      : industryCode
+        ? findIndustry(industryCode)
+        : undefined;
   // An organization may describe its industry in its own words instead of a catalog code.
   const industryName = industry?.name ?? (industryCode && !contract.industry ? industryCode : undefined);
+  const baseSourceCodes = [...new Set([...profile.legalSourceCodes, ...(industry?.legalSources ?? [])])];
   const linkedSources = await LegalSourceModel.find({
-    $and: [inForceSourceFilter(), { contractTypes: profile.code }, { code: { $nin: profile.legalSourceCodes } }],
+    $and: [inForceSourceFilter(), { contractTypes: profile.code }, { code: { $nin: baseSourceCodes } }],
   })
     .select('code')
     .lean();
@@ -113,9 +141,10 @@ export async function buildReviewContext(contract: {
     profileCode: profile.code,
     contractLabel: profile.promptLabel,
     governingLaws: profile.governingLaws,
-    legalSourceCodes: [...profile.legalSourceCodes, ...linkedSources.map((source) => source.code)],
+    legalSourceCodes: [...baseSourceCodes, ...linkedSources.map((source) => source.code)],
     partyCode: contract.ourParty ?? undefined,
     partyName: profile.parties.find((p) => p.code === contract.ourParty)?.name,
+    industryCode: industry?.code,
     industryName,
     clauseCategories: profile.clauseCategories as ClauseCategory[],
     redactionPolicy: profile.redactionPolicy as SensitiveDataType[],
@@ -145,7 +174,7 @@ export async function listContractProfiles() {
   const expectedByProfile = new Map(
     profiles.map((profile) => {
       const contractPlaybook = playbook.getContractPlaybook(profile.code);
-      const checks = contractPlaybook ? applicableChecks(contractPlaybook.checks, profile.code) : [];
+      const checks = contractPlaybook ? applicableChecks(contractPlaybook.checks, profile.code, null) : [];
       return [
         profile.code,
         checks.flatMap((check) =>

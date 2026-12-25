@@ -15,6 +15,8 @@ import managerPaymentRoutes from './managerPayment.routes';
 import planCatalogRoutes from './planCatalog.routes';
 import reportsRoutes from './reports.routes';
 import dashboardRoutes from './dashboard.routes';
+import expertFeedbackRoutes from './expertFeedback.routes';
+import expertScheduleRoutes from './expertSchedule.routes';
 import { listPlansHandler, listTopUpPacksHandler } from '../controllers/subscription.controller';
 import { aiJobRoutes, auditLogRoutes } from './adminOperations.routes';
 
@@ -41,6 +43,8 @@ router.get('/top-up-packs', listTopUpPacksHandler);
 router.use('/contracts', contractRoutes);
 router.use('/contract-profiles', contractProfileRoutes);
 router.use('/reviews', reviewRoutes);
+router.use('/expert-feedback', expertFeedbackRoutes);
+router.use('/expert-schedule', expertScheduleRoutes);
 router.use('/kb/legal-sources', legalSourceRoutes);
 
 export default router;

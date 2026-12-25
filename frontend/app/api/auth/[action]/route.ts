@@ -6,7 +6,7 @@ import type { AuthUser } from "@/types/auth";
 import { isSameOriginRequest } from "@/lib/api/request-origin";
 import { emailVerificationCookie, emailVerificationCookieAge, encodeEmailVerification } from "@/lib/auth/email-verification-session";
 import { getApiSession } from "@/lib/auth/api-session";
-import { backendApiUrl } from "@/lib/api/backend";
+import { backendApiUrl, forwardedClientIp } from "@/lib/api/backend";
 
 const allowedActions = new Set(["login", "register", "refresh", "logout", "verify-email", "resend-verification", "google", "forgot-password", "reset-password"]);
 
@@ -93,7 +93,7 @@ export async function POST(request: NextRequest, context: RouteContext<"/api/aut
     const upstreamBody = isRefresh ? { refreshToken } : requestBody;
     const upstream = await fetch(backendApiUrl(`/auth/${isRefresh ? "refresh" : action}`), {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...forwardedClientIp(request) },
       body: JSON.stringify(upstreamBody),
       cache: "no-store",
     });

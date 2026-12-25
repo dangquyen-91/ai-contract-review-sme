@@ -41,6 +41,7 @@ export const AUDIT_ACTIONS = [
   'member.reset_password',
   'organization.delete',
   'organization.verification_submit',
+  'organization.review_policy_update',
   // Manager: business license checks
   'organization.verification_approve',
   'organization.verification_reject',

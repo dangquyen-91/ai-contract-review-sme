@@ -8,6 +8,7 @@ import { routes } from "@/config/routes";
 import { useContractVersions } from "@/hooks/contracts/use-contracts";
 import { trackingPresentation } from "@/components/contract/contract-tracking-status";
 import { RiskBadge } from "@/components/contract/risk-badge";
+import { VersionCompare } from "@/components/contract/version-compare";
 import { isLikelyWrongContract, similarityPercent } from "@/lib/contracts/version-similarity";
 import type { ContractVersionSummary } from "@/types/contracts";
 
@@ -148,6 +149,15 @@ export function ContractVersionsPanel({ contractId, embedded = false, canUpload 
           </ol>
         )}
       </div>
+      {items.length > 1 && (
+        <div className="space-y-3 border-t border-[color:var(--line)] p-5">
+          <div>
+            <h2 className="m-0 text-ui-card font-semibold">So sánh tiêu chí giữa hai phiên bản</h2>
+            <p className="mb-0 mt-1 text-ui text-[color:var(--muted)]">Xem vấn đề nào đã được khắc phục, vấn đề nào còn tồn tại và vấn đề nào mới phát sinh sau mỗi vòng đàm phán.</p>
+          </div>
+          <VersionCompare key={items.map((version) => `${version.id}:${version.latestReview?.id ?? ""}`).join("|")} contractId={contractId} versions={items} />
+        </div>
+      )}
     </section>
   );
 }

@@ -1,16 +1,19 @@
 "use client";
 
-import { Pencil } from "lucide-react";
+import { useState } from "react";
+import { Pencil, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { legalSourceStatuses, legalSourceTypes } from "@/config/legal-source-display";
 import { useLegalSourceEdit } from "@/hooks/legal-sources/use-legal-source-edit";
+import { useLegalSourceUsage } from "@/hooks/legal-sources/use-legal-sources";
 import { legalSourceFormValues } from "@/schemas/legal-source.schema";
 import type { LegalSource } from "@/types/legal-sources";
 import { legalSourceFieldClass as field } from "./legal-source-file-fields";
 import { LegalSourceOriginFields } from "./legal-source-origin-fields";
 import { LegalSourceContractTypesField } from "./legal-source-contract-types-field";
+import { isInForceStatus, usageImpactText } from "./legal-source-usage";
 import {
   LegalSourceDialogBody,
   LegalSourceDialogFooter,
@@ -44,13 +47,21 @@ function EditDetailsFields({ values }: { values: FormValues }) {
   );
 }
 
-function EditValidityFields({ values }: { values: FormValues }) {
+function EditValidityFields({ values, impact }: { values: FormValues; impact: string | null }) {
+  const [status, setStatus] = useState(values.status);
+  const losesUse = Boolean(impact) && isInForceStatus(values.status) && !isInForceStatus(status);
   return (
     <LegalSourceFieldGroup title="Hiệu lực & thời gian">
       <label className="grid gap-2 text-ui sm:col-span-2">
         Hiệu lực văn bản
-        <select name="status" defaultValue={values.status} className={`${field} sm:max-w-[calc(50%-0.5rem)]`}>{Object.entries(legalSourceStatuses).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
+        <select name="status" defaultValue={values.status} onChange={(event) => setStatus(event.target.value as typeof values.status)} className={`${field} sm:max-w-[calc(50%-0.5rem)]`}>{Object.entries(legalSourceStatuses).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
         <span className="text-ui-meta text-muted-foreground">Văn bản đã bãi bỏ không còn được tra cứu khi rà soát và hỏi đáp.</span>
+        {losesUse && (
+          <span role="status" className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-ui text-amber-900">
+            <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+            {impact}
+          </span>
+        )}
       </label>
       <label className="grid gap-2 text-ui">Ngày ban hành<input name="issuedDate" type="date" defaultValue={values.issuedDate} className={field} /></label>
       <label className="grid gap-2 text-ui">Ngày hiệu lực<input name="effectiveDate" type="date" defaultValue={values.effectiveDate} className={field} /></label>
@@ -62,6 +73,7 @@ function EditValidityFields({ values }: { values: FormValues }) {
 export function LegalSourceEditDialog({ source, onClose }: { source: LegalSource; onClose: () => void }) {
   const edit = useLegalSourceEdit(source, onClose);
   const values = legalSourceFormValues(source);
+  const impact = usageImpactText(useLegalSourceUsage(source._id).data);
   return (
     <Dialog open onOpenChange={(open) => { if (!open && !edit.pending) onClose(); }}>
       <DialogContent busy={edit.pending} className={cn(legalSourceDialogClass, legalSourceTallDialogClass, "sm:max-w-3xl")}>
@@ -77,7 +89,7 @@ export function LegalSourceEditDialog({ source, onClose }: { source: LegalSource
               <LegalSourceFieldGroups>
                 <EditDetailsFields values={values} />
                 <LegalSourceContractTypesField sourceCode={source.code} defaultValues={source.contractTypes} />
-                <EditValidityFields values={values} />
+                <EditValidityFields values={values} impact={impact} />
                 <LegalSourceOriginFields defaults={values} required={Boolean(source.origin?.publisher)} />
               </LegalSourceFieldGroups>
             </fieldset>

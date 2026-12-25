@@ -98,7 +98,7 @@ test('a new free organization accepts two members; pending invitations do not ho
 
 test.each(['manager', 'expert'])('invitation service rejects %s without reserving seats or sending email', async (role) => {
   const owner = await makeUser();
-  const organization = await createOrganization(owner.id, { name: 'Staff-only team' });
+  const organization = await createOrganization(owner.id, { name: `Staff-only team (${role})` });
   const deliveriesBefore = sendInvitationEmail.mock.calls.length;
   await expect(createInvitation(owner.id, organization.id, {
     email: 'forbidden@example.com', role,

@@ -1,21 +1,16 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
 import { FormProvider, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { useUpdateOrganization } from "@/hooks/organizations/use-organizations";
-import { useIndustryOptionsQuery } from "@/hooks/organizations/use-industry-options";
-import { IndustryInput } from "./industry-input";
-import { industryLabel, industryValue } from "@/lib/organizations/industry";
-import {
-  organizationCreateFormSchema,
-  type OrganizationCreateFormValues,
-} from "@/schemas/organization.schema";
+import { organizationCreateFormSchema } from "@/schemas/organization.schema";
 import type { DashboardOrganization } from "@/types/dashboard";
 import { OrganizationAddressFields } from "@/components/onboarding/organization-address-fields";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import type { z } from "zod";
 import {
   Dialog,
   DialogContent,
@@ -25,6 +20,9 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 
+const organizationEditFormSchema = organizationCreateFormSchema.omit({ industry: true });
+type OrganizationEditFormValues = z.infer<typeof organizationEditFormSchema>;
+
 export function OrganizationEditDialog({
   organization,
   onClose,
@@ -33,34 +31,24 @@ export function OrganizationEditDialog({
   onClose: () => void;
 }) {
   const mutation = useUpdateOrganization(organization.id);
-  const industryQuery = useIndustryOptionsQuery();
   const lock = useRef(false);
-  const form = useForm<OrganizationCreateFormValues>({
-    resolver: zodResolver(organizationCreateFormSchema),
+  const form = useForm<OrganizationEditFormValues>({
+    resolver: zodResolver(organizationEditFormSchema),
     defaultValues: {
       name: organization.name,
       taxCode: organization.taxCode ?? "",
-      industry: industryLabel(organization.industry, industryQuery.industries),
       provinceCode: organization.addressDetails?.provinceCode ?? "",
       wardCode: organization.addressDetails?.wardCode ?? "",
       addressLine: organization.addressDetails?.addressLine ?? "",
     },
   });
-  // Suggestions load after the form opens: show a stored catalog code by its name.
-  const { industries } = industryQuery;
-  useEffect(() => {
-    const stored = form.getValues("industry");
-    const name = industryLabel(stored, industries);
-    if (name !== stored) form.setValue("industry", name);
-  }, [industries, form]);
-  async function save(values: OrganizationCreateFormValues) {
+  async function save(values: OrganizationEditFormValues) {
     if (lock.current) return;
     lock.current = true;
     const { provinceCode, wardCode, addressLine, ...metadata } = values;
     try {
       await mutation.mutateAsync({
         ...metadata,
-        industry: industryValue(metadata.industry, industryQuery.industries),
         addressDetails: { provinceCode, wardCode, addressLine },
       });
       toast.success("Đã cập nhật tổ chức.");
@@ -119,16 +107,6 @@ export function OrganizationEditDialog({
                   {...form.register("taxCode")}
                 />
               </label>
-              <label className="grid gap-2 text-sm">
-                Ngành kinh doanh *
-                <IndustryInput
-                  id={`organization-edit-${organization.id}-industry`}
-                  className="min-h-11 w-full rounded-lg border border-input bg-card px-3"
-                  required
-                  aria-invalid={!!form.formState.errors.industry}
-                  {...form.register("industry")}
-                />
-              </label>
               {!organization.addressDetails && organization.address && (
                 <p className="text-xs text-muted-foreground">
                   Địa chỉ đang lưu: {organization.address}. Vui lòng chọn lại
@@ -136,9 +114,9 @@ export function OrganizationEditDialog({
                 </p>
               )}
               <OrganizationAddressFields disabled={mutation.isPending} />
-              {["name", "taxCode", "industry"].map((key) => {
+              {["name", "taxCode"].map((key) => {
                 const error =
-                  form.formState.errors[key as "name" | "taxCode" | "industry"];
+                  form.formState.errors[key as "name" | "taxCode"];
                 return error ? (
                   <p
                     key={key}

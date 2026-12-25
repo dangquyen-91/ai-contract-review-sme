@@ -1,13 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { FormProvider, useForm } from "react-hook-form";
+import { Controller, FormProvider, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowLeft, ArrowRight, Building2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useIndustryOptionsQuery } from "@/hooks/organizations/use-industry-options";
-import { IndustryInput } from "@/components/organizations/industry-input";
+import { IndustryField } from "@/components/organizations/industry-input";
 import { licenseFileError, licenseTypes } from "@/lib/organizations/verification";
 import { industryValue } from "@/lib/organizations/industry";
 import {
@@ -36,7 +36,6 @@ export function OrganizationCreateForm({
   /** A dialog shows its own title. */
   showHeader?: boolean;
 }) {
-  // Typed text that matches a catalog industry is still saved as its code.
   const { industries } = useIndustryOptionsQuery();
   const form = useForm<OrganizationCreateFormValues>({
     resolver: zodResolver(organizationCreateFormSchema),
@@ -168,14 +167,26 @@ export function OrganizationCreateForm({
               >
                 Ngành kinh doanh <span className="text-red-500">*</span>
               </label>
-              <IndustryInput
-                id="organization-industry"
-                required
-                disabled={disabled}
-                className="h-12 min-w-0 w-full rounded-[10px] border border-input bg-card px-3 text-sm text-slate-700 outline-none placeholder:text-slate-400 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50"
-                aria-invalid={Boolean(errors.industry)}
-                {...form.register("industry")}
+              <Controller
+                control={form.control}
+                name="industry"
+                render={({ field }) => (
+                  <IndustryField
+                    id="organization-industry"
+                    required
+                    disabled={disabled}
+                    options={industries}
+                    className="h-12 min-w-0 w-full rounded-[10px] border border-input bg-card px-3 text-sm text-slate-700 outline-none placeholder:text-slate-400 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50"
+                    invalid={Boolean(errors.industry)}
+                    value={field.value}
+                    onChange={field.onChange}
+                    onBlur={field.onBlur}
+                  />
+                )}
               />
+              <p className="m-0 text-xs text-muted-foreground">
+                Ngành không thay đổi được sau khi tạo tổ chức.
+              </p>
               {errors.industry && (
                 <p role="alert" className="text-xs text-destructive">
                   {errors.industry.message}

@@ -1,9 +1,10 @@
 import { AppError } from '../../errors/AppError';
 import { ContractProfileModel } from '../../models/contractProfile.model';
 import { PlaybookReleaseModel } from '../../models/playbookRelease.model';
+import { DEFAULT_INDUSTRIES } from '../contract/contractProfile.data';
 import { LEGAL_SOURCE_CATALOG } from '../legal/legalSourceCatalog.data';
 import { DOCUMENT_CHECKS } from './documentChecks.data';
-import { applicableChecks, ArticleRefStatus, bundleArticleRefs, verifyPlaybookArticleRefs } from './playbook.service';
+import { ANY_INDUSTRY, applicableChecks, ArticleRefStatus, bundleArticleRefs, verifyPlaybookArticleRefs } from './playbook.service';
 import type { PlaybookRegistry } from './playbookRegistry';
 import { getPlaybookRelease } from './playbookRelease.service';
 import { FAILED_CHECK_LABELS, LegalArticleRef, PlaybookCheck, RequiredContentItem } from './playbookSchema';
@@ -88,6 +89,9 @@ function buildCatalog(
   const appliesWhen = (check: PlaybookCheck, contractType: string) => {
     const parties = [contractType, ...check.appliesTo.contractTypes].flatMap((code) => profileByCode.get(code)?.parties ?? []);
     return [
+      check.appliesTo.industries?.length
+        ? `ngành ${check.appliesTo.industries.map((code) => DEFAULT_INDUSTRIES.find((industry) => industry.code === code)?.name ?? code).join(' hoặc ')}`
+        : '',
       ...(check.appliesTo.facts ?? []).map((fact) => registry.fact(fact)?.label ?? fact),
       check.appliesTo.partyRoles?.length
         ? `người dùng là ${check.appliesTo.partyRoles.map((role) => parties.find((party) => party.code === role)?.name ?? role).join(' hoặc ')}`
@@ -107,8 +111,8 @@ function buildCatalog(
     ]),
   ].filter((code) => allChecks.some((check) => check.appliesTo.contractTypes.includes(code)));
   const checksFor = (contractType: string) => [
-    ...registry.clausePlaybooks.flatMap((playbook) => applicableChecks(playbook.checks, contractType)),
-    ...applicableChecks(registry.getContractPlaybook(contractType)?.checks ?? [], contractType),
+    ...registry.clausePlaybooks.flatMap((playbook) => applicableChecks(playbook.checks, contractType, ANY_INDUSTRY)),
+    ...applicableChecks(registry.getContractPlaybook(contractType)?.checks ?? [], contractType, ANY_INDUSTRY),
   ];
 
   const lines: string[] = [];

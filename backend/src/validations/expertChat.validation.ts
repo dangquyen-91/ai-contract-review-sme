@@ -28,5 +28,7 @@ export const sendExpertMessageSchema = z
   })
   .strict();
 
+export const expertChatTicketSchema = z.object({ attempt: z.number().int().min(1) }).strict();
+
 export type ExpertChatQuery = z.infer<typeof expertChatQuerySchema>;
 export type SendExpertMessage = z.infer<typeof sendExpertMessageSchema>;

@@ -26,6 +26,7 @@ const playbookTestRunSchema = new Schema(
     sourceRunId: { type: Types.ObjectId, ref: 'PlaybookTestRun' },
     contractType: { type: String, required: true },
     ourParty: { type: String },
+    industry: { type: String },
     baseReleaseId: { type: Types.ObjectId, ref: 'PlaybookRelease', required: true },
     baseVersion: { type: String, required: true },
     candidateFingerprint: { type: String, required: true },

@@ -35,6 +35,17 @@ import {
   verificationDocumentHandler,
 } from '../controllers/organization.controller';
 import { requireAuth } from '../middlewares/auth.middleware';
+import {
+  getReviewPolicyHandler,
+  getReviewPolicyHistoryHandler,
+  getReviewPolicyOptionsHandler,
+  saveReviewPolicyHandler,
+} from '../controllers/reviewPolicy.controller';
+import {
+  reviewPolicyHistoryQuerySchema,
+  reviewPolicyOptionsQuerySchema,
+  saveReviewPolicySchema,
+} from '../validations/reviewPolicy.validation';
 import { listOrganizationActivityHandler } from '../controllers/activity.controller';
 import { requireRole } from '../middlewares/rbac.middleware';
 import { validate } from '../middlewares/validate.middleware';
@@ -222,6 +233,30 @@ router.get(
   requireRole('manager', 'owner'),
   validate({ params: organizationIdParamSchema }),
   verificationDocumentHandler,
+);
+router.get(
+  '/:id/review-policy/options',
+  requireRole('owner', 'staff'),
+  validate({ params: organizationIdParamSchema, query: reviewPolicyOptionsQuerySchema }),
+  getReviewPolicyOptionsHandler,
+);
+router.get(
+  '/:id/review-policy/history',
+  requireRole('owner', 'staff'),
+  validate({ params: organizationIdParamSchema, query: reviewPolicyHistoryQuerySchema }),
+  getReviewPolicyHistoryHandler,
+);
+router.get(
+  '/:id/review-policy',
+  requireRole('owner', 'staff'),
+  validate({ params: organizationIdParamSchema }),
+  getReviewPolicyHandler,
+);
+router.put(
+  '/:id/review-policy',
+  requireRole('owner'),
+  validate({ params: organizationIdParamSchema, body: saveReviewPolicySchema }),
+  saveReviewPolicyHandler,
 );
 router.get('/:id', validate({ params: organizationIdParamSchema }), getOrganizationHandler);
 router.patch(

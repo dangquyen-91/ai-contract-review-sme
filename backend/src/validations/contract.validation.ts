@@ -31,6 +31,7 @@ export const versionParamSchema = z.object({
 export const confirmContractProfileSchema = z.object({
   type: codeSchema,
   ourParty: codeSchema.optional(),
+  industry: codeSchema.nullable().optional(),
 });
 
 export const CONTRACT_SORT_FIELDS = [
@@ -66,6 +67,11 @@ export const versionQuerySchema = z.object({
     .string()
     .regex(/^[a-f\d]{24}$/i, 'Mã phiên bản không hợp lệ.')
     .optional(),
+});
+
+export const versionCompareQuerySchema = z.object({
+  from: z.string().regex(/^[a-f\d]{24}$/i, 'Mã phiên bản không hợp lệ.').optional(),
+  to: z.string().regex(/^[a-f\d]{24}$/i, 'Mã phiên bản không hợp lệ.').optional(),
 });
 
 export const resultQuerySchema = versionQuerySchema.extend({

@@ -11,6 +11,11 @@ export const LEGAL_SOURCE_CATALOG = {
   land_law_2024: 'Luật Đất đai 2024',
   insurance_business_law_2022: 'Luật Kinh doanh bảo hiểm 2022',
   foreign_exchange_ordinance_2005: 'Pháp lệnh Ngoại hối 2005',
+  food_safety_law_2010: 'Luật An toàn thực phẩm 2010',
+  decree_15_2018: 'Nghị định 15/2018/NĐ-CP',
+  intellectual_property_law_2005: 'Luật Sở hữu trí tuệ (đã sửa đổi, bổ sung)',
+  personal_data_protection_law_2025: 'Luật Bảo vệ dữ liệu cá nhân 2025',
+  electronic_transactions_law_2023: 'Luật Giao dịch điện tử 2023',
 } as const;
 
 export type LegalSourceCode = keyof typeof LEGAL_SOURCE_CATALOG;

@@ -129,6 +129,7 @@ function setup(mimeType = 'application/pdf', findings) {
   const { ReviewWorkbench: ReviewResults } = load('../components/review/results/review-results.tsx', {
     '@/components/review/results/review-analysis-pane': { ReviewAnalysisPane },
     '@/components/review/document/contract-document-text': documentText,
+    '@/lib/review/redacted-offsets': load('../lib/review/redacted-offsets.ts'),
     react, 'react/jsx-runtime': jsx, '@/hooks/contracts/use-contracts': hooks,
     '@/components/ui/icon': { Icon: () => null },
     '@/components/review/document/redacted-document': { RedactedDocument },
@@ -225,6 +226,19 @@ test('A missing clause with empty analysis fields shows no empty sections and ne
     assert.equal(ctx.find((node) => node.type === 'h4' && ctx.text(node) === heading).length, 0);
   }
   assert.equal(ctx.find((node) => node.type === 'button' && Boolean(node.props['aria-label']?.includes('Xem vị trí'))).length, 0);
+});
+
+test('The full-text view shows the masked text with clause positions and never loads unmasked text', () => {
+  const ctx = setup();
+  ctx.click('Văn bản đầy đủ');
+  assert.equal(ctx.queries()[0].enabled, true);
+  assert.equal(ctx.queries()[1].enabled, false);
+  assert.ok(!ctx.text().includes(raw));
+  assert.match(ctx.text(), /CCCD: •••• •••• ••••/);
+  assert.equal(ctx.find((node) => node.props['data-clause-index'] === 0).length, 1);
+  ctx.click('Risk. Xem vị trí trong văn bản đầy đủ');
+  assert.equal(ctx.queries()[1].enabled, false);
+  assert.ok(!ctx.text().includes(raw));
 });
 
 test('Default and cancelled disclosure never enable full text or mount the original file', () => {

@@ -42,6 +42,7 @@ export function usePlaybookTestRun(id: string) {
       return playbooksApi.startTestRun({
         contractType: current.contractType,
         ourParty: current.ourParty ?? undefined,
+        industry: current.industry ?? undefined,
         sourceRunId: current.id,
       });
     },

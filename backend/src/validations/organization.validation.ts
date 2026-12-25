@@ -69,7 +69,6 @@ export const updateOrganizationSchema = z
     name: z.string().trim().min(2).max(200).optional(),
     taxCode: taxCodeSchema.optional(),
     addressDetails: vietnamAddressSchema.optional(),
-    industry: industrySchema.optional(),
   })
   .strict()
   .refine((input) => Object.keys(input).length > 0, 'Vui lòng cập nhật ít nhất một trường.')

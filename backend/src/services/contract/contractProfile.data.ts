@@ -4,11 +4,21 @@ import type { SensitiveDataType } from '../ai/redaction.service';
 import type { LegalSourceCode } from '../legal/legalSourceCatalog.data';
 import { SALES_LEGAL_SOURCE_CODES } from '../legal/legalSourceCatalog.data';
 
-export const DEFAULT_INDUSTRIES = [
-  { code: 'fnb', name: 'Ăn uống (F&B)' },
-  { code: 'retail', name: 'Bán lẻ' },
-  { code: 'it_services', name: 'Dịch vụ công nghệ thông tin' },
-] as const;
+export interface DefaultIndustry {
+  code: string;
+  name: string;
+  legalSources: LegalSourceCode[];
+}
+
+export const DEFAULT_INDUSTRIES: readonly DefaultIndustry[] = [
+  { code: 'fnb', name: 'Ăn uống (F&B)', legalSources: ['food_safety_law_2010', 'decree_15_2018'] },
+  { code: 'retail', name: 'Bán lẻ', legalSources: [] },
+  {
+    code: 'it_services',
+    name: 'Dịch vụ công nghệ thông tin',
+    legalSources: ['intellectual_property_law_2005', 'personal_data_protection_law_2025', 'electronic_transactions_law_2023'],
+  },
+];
 
 export interface DefaultProfile {
   code: string;

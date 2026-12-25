@@ -49,11 +49,12 @@ test('cache separates attempts and participant sides; polling stops when closed 
   assert.notDeepEqual(keys.expertConsultationKeys.messages('r', 1, 'expert'), keys.expertConsultationKeys.messages('r', 1, 'requester'));
   const hook = load('../hooks/expert-consultation/use-expert-chat.ts', {
     '@tanstack/react-query': { useInfiniteQuery: options => options, useMutation: options => options, useQueryClient: () => ({}) },
-    react: { useRef: value => ({ current: value }), useState: value => [value, () => {}], useMemo: fn => fn() },
+    react: { useRef: value => ({ current: value }), useState: value => [value, () => {}], useMemo: fn => fn(), useCallback: fn => fn },
     '@/lib/api/expert-consultation': { expertConsultationApi: {} },
     '@/lib/query-keys/expert-consultation': keys,
     '@/lib/expert-consultation/chat': helpers,
     '@/schemas/expert-chat.schema': schema,
+    './use-expert-chat-realtime': { useExpertChatRealtime: () => ({ notifyTyping() {} }) },
   });
   const chat = hook.useExpertChat('review', 1, 'expert');
   assert.equal(chat.query.retry, false);
@@ -99,9 +100,10 @@ test('only the requester sees the requester chat launcher', () => {
   const { RequesterChatLauncher } = load('../components/expert-consultation/requester-chat-launcher.tsx', {
     '@/hooks/profile/use-profile': { useProfile: () => ({ data: { user: { id } } }) },
     './expert-chat-launcher': { ExpertChatLauncher: () => jsx.jsx('button', { children: 'Trao đổi với chuyên gia' }) },
+    './expert-meeting-launcher': { ExpertMeetingLauncher: () => jsx.jsx('button', { children: 'Đặt lịch gặp online' }) },
   });
   const props = { verification: { requestedBy: { _id: 'requester' }, reviewId: 'r', attempt: 1 }, title: 'Contract' };
-  assert.match(renderToStaticMarkup(jsx.jsx(RequesterChatLauncher, props)), /Trao đổi với chuyên gia/);
+  assert.match(renderToStaticMarkup(jsx.jsx(RequesterChatLauncher, props)), /Trao đổi với chuyên gia.*Đặt lịch gặp online/);
   id = 'different-owner';
   assert.equal(renderToStaticMarkup(jsx.jsx(RequesterChatLauncher, props)), '');
 });
@@ -120,7 +122,7 @@ test('UI keeps failed drafts, retries the same UUID, displays text safely and be
   const messages = load('../components/expert-consultation/expert-chat-messages.tsx', { '@/components/ui/button': button });
   const composer = load('../components/expert-consultation/expert-chat-composer.tsx', { '@/components/ui/button': button });
   let stored = [], closed = false, fail = true, latest;
-  const sent = [];
+  const sent = [], realtime = { sent: [], online: false, typing: false };
   const hooks = load('../hooks/expert-consultation/use-expert-chat.ts', {
     '@tanstack/react-query': query,
     '@/lib/api/expert-consultation': { expertConsultationApi: {
@@ -135,6 +137,7 @@ test('UI keeps failed drafts, retries the same UUID, displays text safely and be
     '@/lib/query-keys/expert-consultation': keys,
     '@/lib/expert-consultation/chat': helpers,
     '@/schemas/expert-chat.schema': schema,
+    './use-expert-chat-realtime': { useExpertChatRealtime: options => { realtime.options = options; return { peerOnline: realtime.online, peerTyping: realtime.typing, notifyTyping: value => realtime.sent.push(value) }; } },
   });
   const { ExpertChat } = load('../components/expert-consultation/expert-chat.tsx', {
     '@/components/ui/button': button,
@@ -142,6 +145,7 @@ test('UI keeps failed drafts, retries the same UUID, displays text safely and be
     '@/lib/expert-consultation/chat': helpers,
     './expert-chat-composer': composer,
     './expert-chat-messages': messages,
+    './expert-rating-panel': { ExpertRatingPanel: () => jsx.jsx('p', { children: 'Rating panel' }) },
   });
   const client = new query.QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   const root = createRoot(document.getElementById('root'));
@@ -150,7 +154,18 @@ test('UI keeps failed drafts, retries the same UUID, displays text safely and be
     await React.act(async () => root.render(jsx.jsx(query.QueryClientProvider, { client, children: jsx.jsx(ExpertChat, { reviewId: 'review', attempt: 1, participant: 'requester' }) })));
     await flush();
     assert.match(document.body.textContent, /Chưa có tin nhắn/);
+    assert.doesNotMatch(document.body.textContent, /Rating panel/);
+    assert.match(document.body.textContent, /Đang trao đổi/);
+    assert.equal(realtime.options.enabled, true);
+    realtime.online = realtime.typing = true;
+    await React.act(async () => realtime.options.onConnected(true));
+    assert.match(document.body.textContent, /Chuyên gia đang online/);
+    assert.match(document.body.textContent, /Chuyên gia đang soạn tin nhắn…/);
+    realtime.online = realtime.typing = false;
+    await React.act(async () => realtime.options.onConnected(false));
+    assert.doesNotMatch(document.body.textContent, /soạn tin nhắn…/);
     await React.act(async () => latest.setDraft('<script>alert(1)</script>'));
+    assert.deepEqual(realtime.sent, [true]);
     await React.act(async () => latest.send()); await flush();
     assert.equal(latest.draft, '<script>alert(1)</script>');
     assert.match(document.body.textContent, /Thử gửi lại/);
@@ -160,10 +175,17 @@ test('UI keeps failed drafts, retries the same UUID, displays text safely and be
     assert.equal(latest.draft, '');
     assert.equal(document.querySelector('script'), null);
     assert.match(document.body.textContent, /<script>alert\(1\)<\/script>/);
+    assert.equal(realtime.sent.at(-1), false);
     closed = true;
-    await React.act(async () => { await latest.query.refetch(); }); await flush();
+    // The socket reports the change; no manual refresh is needed.
+    await React.act(async () => realtime.options.onChanged()); await flush();
+    assert.equal(realtime.options.enabled, false);
     assert.equal(document.querySelector('textarea'), null);
     assert.match(document.body.textContent, /Lần xác minh này đã kết thúc/);
+    assert.match(document.body.textContent, /Rating panel/);
+    await React.act(async () => root.render(jsx.jsx(query.QueryClientProvider, { client, children: jsx.jsx(ExpertChat, { reviewId: 'review', attempt: 1, participant: 'expert' }) })));
+    await flush();
+    assert.doesNotMatch(document.body.textContent, /Rating panel/);
   } finally {
     await React.act(async () => root.unmount());
     client.clear(); dom.window.close();

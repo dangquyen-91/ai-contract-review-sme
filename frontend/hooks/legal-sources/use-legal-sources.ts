@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { legalSourcesApi } from "@/lib/api/legal-sources";
 
 import { legalSourceKeys } from "@/lib/query-keys/legal-sources";
@@ -19,6 +19,18 @@ export function useLegalSource(id: string) {
   });
 }
 
+export function useLegalSourceHistory(id: string, page: number, action: string, enabled: boolean) {
+  return useQuery({ queryKey: legalSourceKeys.history(id, page, action), queryFn: ({ signal }) => legalSourcesApi.history(id, page, 10, action, signal), enabled, retry: false, placeholderData: keepPreviousData });
+}
+
+export function useLegalSourceArticles(id: string) {
+  return useQuery({ queryKey: legalSourceKeys.articles(id), queryFn: ({ signal }) => legalSourcesApi.articles(id, signal), retry: false, staleTime: 30_000 });
+}
+
+export function useLegalSourceUsage(id: string) {
+  return useQuery({ queryKey: legalSourceKeys.usage(id), queryFn: ({ signal }) => legalSourcesApi.usage(id, signal), retry: false, staleTime: 30_000 });
+}
+
 export function useLegalSourceCatalog() {
   return useQuery({ queryKey: legalSourceKeys.catalog, queryFn: ({ signal }) => legalSourcesApi.catalog(signal), retry: false, staleTime: 60_000 });
 }
@@ -30,6 +42,22 @@ export function usePreviewLegalSourceMutation() {
 export function useAppendLegalSourcePartMutation(id: string) {
   const client = useQueryClient();
   return useMutation({ mutationFn: (data: FormData) => legalSourcesApi.appendPart(id, data),
+    onSettled: () => client.invalidateQueries({ queryKey: legalSourceKeys.list }),
+  });
+}
+
+export function useReplaceLegalContentMutation(id: string) {
+  const client = useQueryClient();
+  return useMutation({ mutationFn: (data: FormData) => legalSourcesApi.replaceContent(id, data),
+    onSuccess: (source) => { client.setQueryData(legalSourceKeys.detail(id), source); },
+    onSettled: () => client.invalidateQueries({ queryKey: legalSourceKeys.list }),
+  });
+}
+
+export function useReparseLegalSourceMutation(id: string) {
+  const client = useQueryClient();
+  return useMutation({ mutationFn: (expectedArticleCount?: number) => legalSourcesApi.reparse(id, expectedArticleCount),
+    onSuccess: (source) => { client.setQueryData(legalSourceKeys.detail(id), source); },
     onSettled: () => client.invalidateQueries({ queryKey: legalSourceKeys.list }),
   });
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { ReviewAnalysisPane } from "@/components/review/results/review-analysis-pane";
-import { ContractDocumentText, FullDocument } from "@/components/review/document/contract-document-text";
+import { ContractDocumentText, FullDocument, MaskedFullDocument } from "@/components/review/document/contract-document-text";
 import { Button } from "@/components/ui/button";
 
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -11,6 +11,7 @@ import styles from "@/styles/review/review-design.module.css";
 import { Icon } from "@/components/ui/icon";
 import { OriginalContractPreview } from "@/components/review/document/original-contract-preview";
 import { RedactedDocument } from "@/components/review/document/redacted-document";
+import { mappableSpans, toDisplayRange } from "@/lib/review/redacted-offsets";
 import type { ContractQuote, ContractReviewResult } from "@/types/contracts";
 
 export function ReviewWorkbench({ result, showSummary = true, initialSource }: { result: ContractReviewResult; showSummary?: boolean; initialSource?: ContractQuote }) {
@@ -30,15 +31,30 @@ export function ReviewWorkbench({ result, showSummary = true, initialSource }: {
   const redactedQuery = useContractText(contractId ?? "", {
     redacted: true,
     redactionMode: "partial",
-    enabled: viewMode === "redacted",
+    // The full-text view reads the same masked text, with clause positions mapped onto it.
+    enabled: viewMode === "redacted" || viewMode === "text",
     version: result.contract.updatedAt,
   });
   const fullQuery = useContractText(contractId ?? "", {
     redacted: false,
-    enabled: viewMode === "text" || (viewMode === "original" && originalTarget !== null),
+    // Unmasked text is only used to locate a clause in the original file, never shown.
+    enabled: viewMode === "original" && originalTarget !== null,
     version: result.contract.updatedAt,
   });
   const text = fullQuery.isError ? "" : fullQuery.data?.text ?? "";
+  const maskedData = redactedQuery.data?.redacted === true && redactedQuery.data.redactionMode === "partial" ? redactedQuery.data : undefined;
+  const maskedText = maskedData?.text ?? "";
+  const spans = useMemo(() => mappableSpans(maskedData?.redactionSpans), [maskedData]);
+  // Without source offsets (older server) the text is shown without clause positions.
+  const displayClauses = useMemo(() => spans ? clauses.map((clause) => {
+    const { start, end } = toDisplayRange(clause.startOffset, clause.endOffset, spans);
+    return { ...clause, startOffset: start, endOffset: end };
+  }) : [], [clauses, spans]);
+  const displaySource = useMemo(() => {
+    if (!activeSource || !spans || activeSource.startOffset == null) return activeSource;
+    const { start, end } = toDisplayRange(activeSource.startOffset, activeSource.startOffset + activeSource.quote.length, spans);
+    return { ...activeSource, startOffset: start, endOffset: end, quote: maskedText.slice(start, end) };
+  }, [activeSource, spans, maskedText]);
   const originalClause = originalTarget ? clauses.find((clause) => clause.index === originalTarget.index) : undefined;
   const previewTarget = originalClause && originalTarget && text ? {
     text: originalTarget.quote ?? text.slice(originalClause.startOffset, originalClause.endOffset),
@@ -73,13 +89,13 @@ export function ReviewWorkbench({ result, showSummary = true, initialSource }: {
   }
 
   useLayoutEffect(() => {
-    if (showOriginal || (viewMode === "redacted" ? redactedQuery.isPending : fullQuery.isPending)) return;
+    if (showOriginal || redactedQuery.isPending) return;
     const body = contractBodyRef.current;
     if (body && restoreScroll.current !== null) {
       body.scrollTo({ top: restoreScroll.current * Math.max(0, body.scrollHeight - body.clientHeight), behavior: "instant" });
       restoreScroll.current = null;
     }
-  }, [viewMode, showOriginal, redactedQuery.isPending, fullQuery.isPending]);
+  }, [viewMode, showOriginal, redactedQuery.isPending]);
 
   function scrollToClause(index: number) {
     const clause = contractBodyRef.current?.querySelector<HTMLElement>(`[data-clause-index="${index}"]`);
@@ -91,7 +107,7 @@ export function ReviewWorkbench({ result, showSummary = true, initialSource }: {
   useEffect(() => {
     if (viewMode !== "text" || activeClause === null) return;
     scrollToClause(activeClause);
-  }, [activeClause, activeSource, viewMode, text, navigationRequest]);
+  }, [activeClause, displaySource, viewMode, maskedText, navigationRequest]);
 
   function jumpToClause(index: number) {
     applyDocumentMode(isDocx && canShowOriginal ? "original" : "text", index);
@@ -120,15 +136,15 @@ export function ReviewWorkbench({ result, showSummary = true, initialSource }: {
             </div>
             <details className="mt-1.5 max-h-40 overflow-y-auto text-ui-meta leading-5 text-[#607087]"><summary className="w-fit cursor-pointer text-[#536881]">Thông tin hiển thị & bảo mật</summary>
             {viewMode === "redacted" && <p className="mb-0 mt-3 text-ui-meta leading-5 text-[#607087]">Bản đã che vẫn giữ một phần thông tin để đối chiếu.</p>}
-            <p className="mb-0 mt-3 text-ui leading-6 text-[#607087]">{viewMode === "redacted" ? "Giữ 4 số cuối tài khoản và 3 số cuối điện thoại để đối chiếu. Tên dùng nhãn thay thế; email giữ ký tự đầu và tên miền; CCCD, ngày sinh, địa chỉ được che hoàn toàn khi nhận diện." : showOriginal ? "File gốc hiển thị nội dung đầy đủ để đối chiếu và không được che trong chế độ này." : "Bạn đang xem văn bản đầy đủ trong phạm vi quyền đọc hợp đồng hiện tại."}</p>
-            {viewMode === "redacted" && <p role="note" className="mb-0 mt-2 border-l-2 border-[#e1b96d] pl-3 text-ui-meta leading-6 text-[#79581b]">{isDocx ? "Bản DOCX đã che là bản xem riêng; file gốc được giữ nguyên. " : "Chỉ áp dụng cho khung văn bản này. "}Tóm tắt, rủi ro, chat và file gốc có thể còn thông tin đầy đủ.</p>}
+            <p className="mb-0 mt-3 text-ui leading-6 text-[#607087]">{viewMode === "redacted" ? "Giữ 4 số cuối tài khoản và 3 số cuối điện thoại để đối chiếu. Tên dùng nhãn thay thế; email giữ ký tự đầu và tên miền; CCCD, ngày sinh, địa chỉ được che hoàn toàn khi nhận diện." : showOriginal ? "File gốc hiển thị nội dung đầy đủ để đối chiếu và không được che trong chế độ này." : "Văn bản đầy đủ được che thông tin nhạy cảm giống bản đã che, kèm vị trí điều khoản để đối chiếu."}</p>
+            {viewMode !== "original" && <p role="note" className="mb-0 mt-2 border-l-2 border-[#e1b96d] pl-3 text-ui-meta leading-6 text-[#79581b]">{viewMode === "redacted" && isDocx ? "Bản DOCX đã che là bản xem riêng; file gốc được giữ nguyên. " : "Chỉ áp dụng cho khung văn bản này. "}Tóm tắt, rủi ro, chat và file gốc có thể còn thông tin đầy đủ.</p>}
             <p className="mb-0 mt-2">Việc nhận diện phụ thuộc cấu hình hợp đồng. Tên dùng nhãn Cá nhân 1 nhất quán trong bản xem. Email chỉ giữ ký tự đầu và tên miền, ví dụ m•••@gmail.com. Khi số cuối trùng nhau, nhãn Tài khoản hoặc Điện thoại giúp phân biệt các giá trị. Dấu chấm có độ dài cố định, không phản ánh số ký tự thật. Đây là bản đối chiếu nội bộ, không phải bản báo cáo chia sẻ đã che toàn bộ.</p>
             </details>
           </div>
           <div className={`${workspaceStyles.documentBody} min-h-0 overflow-hidden [@media_(max-width:_1080px)]:h-[min(58vh,650px)] [@media_(max-width:_1080px)]:min-h-[390px]`}>
             {viewMode === "redacted" && isDocx && contractId && !docxTextFallback ? <OriginalContractPreview key="redacted-docx" redacted version={result.contract.updatedAt} contractId={contractId} mimeType={mimeType} fileName={result.contract.currentVersion?.fileName} onTextFallback={() => setDocxTextFallback(true)} /> : showOriginal && contractId && mimeType ? originalTarget ? <FullDocument query={fullQuery}><OriginalContractPreview key="original-docx" version={result.contract.updatedAt} contractId={contractId} mimeType={mimeType} fileName={result.contract.currentVersion?.fileName} target={previewTarget} /></FullDocument> : <OriginalContractPreview key="original-file" version={result.contract.updatedAt} contractId={contractId} mimeType={mimeType} fileName={result.contract.currentVersion?.fileName} /> :
               <div ref={contractBodyRef} className="h-full overflow-y-auto scroll-smooth p-[26px] [@media_(max-width:_580px)]:p-[18px] motion-reduce:scroll-auto">
-                {viewMode === "redacted" ? <RedactedDocument data={redactedQuery.data} isPending={redactedQuery.isPending && Boolean(contractId)} isError={redactedQuery.isError} isFetching={redactedQuery.isFetching} onRetry={() => { void redactedQuery.refetch(); }} /> : <FullDocument query={fullQuery}><ContractDocumentText clauses={clauses} text={text} activeClause={activeClause} activeSource={activeSource} /></FullDocument>}
+                {viewMode === "redacted" ? <RedactedDocument data={redactedQuery.data} isPending={redactedQuery.isPending && Boolean(contractId)} isError={redactedQuery.isError} isFetching={redactedQuery.isFetching} onRetry={() => { void redactedQuery.refetch(); }} /> : <MaskedFullDocument query={redactedQuery}><ContractDocumentText clauses={displayClauses} text={maskedText} activeClause={activeClause} activeSource={displaySource} /></MaskedFullDocument>}
               </div>}
           </div>
         </section>

@@ -2,7 +2,7 @@ import { Types } from 'mongoose';
 import type { ClauseCategory } from '../../models/clauseTypeTaxonomy.model';
 import { LegalKnowledgeChunkModel } from '../../models/legalKnowledgeChunk.model';
 import { LegalSourceModel } from '../../models/legalSource.model';
-import { DEFAULT_PROFILES } from '../contract/contractProfile.data';
+import { DEFAULT_INDUSTRIES, DEFAULT_PROFILES } from '../contract/contractProfile.data';
 import { inForceSourceFilter } from '../legal/legalSourceAvailability';
 import { normalizeLegalPhrase } from './quoteMatching';
 import {
@@ -105,8 +105,11 @@ function findCheckProblems(check: PlaybookCheck, scope: CheckScope): string[] {
     problems.push(`${at}: clause_present is only allowed in contract playbooks`);
   }
 
-  const { contractTypes, partyRoles = [] } = check.appliesTo;
+  const { contractTypes, partyRoles = [], industries = [] } = check.appliesTo;
   if (contractTypes.length === 0) problems.push(`${at}: appliesTo.contractTypes is empty`);
+  for (const code of industries) {
+    if (!DEFAULT_INDUSTRIES.some((industry) => industry.code === code)) problems.push(`${at}: unknown industry "${code}"`);
+  }
   if (scope.contractType && contractTypes.some((code) => code !== scope.contractType)) {
     problems.push(`${at}: a contract playbook check must apply only to "${scope.contractType}"`);
   }
@@ -166,6 +169,14 @@ export function findPlaybookProblems(
     checkCodes.add(code);
   };
 
+  const checkFieldScopes = (label: string, fields: PlaybookField[]) => {
+    for (const field of fields) {
+      for (const code of field.contractTypes ?? []) {
+        if (!profiles.some((profile) => profile.code === code)) problems.push(`${label} field ${field.key}: unknown contract type "${code}"`);
+      }
+    }
+  };
+
   const clauseTypes = new Set<string>();
   for (const playbook of clausePlaybooks) {
     const label = playbook.clauseTypes.join('/');
@@ -175,6 +186,7 @@ export function findPlaybookProblems(
       clauseTypes.add(type);
     }
     const fields = indexFields(label, playbook.fields, problems);
+    checkFieldScopes(label, playbook.fields);
     for (const { aspect } of playbook.notApplicable) {
       if (playbook.fields.some((field) => field.aspect === aspect)) {
         problems.push(`${label}: aspect "${aspect}" is marked not applicable but has fields`);
@@ -195,6 +207,7 @@ export function findPlaybookProblems(
       problems.push(`${label}: unknown contract type`);
     }
     const fields = indexFields(label, playbook.fields, problems);
+    checkFieldScopes(label, playbook.fields);
     for (const check of playbook.checks) {
       claimCode(label, check.code);
       problems.push(...findCheckProblems(check, { label, contractType: playbook.contractType, fields, profiles, facts }));
@@ -239,9 +252,32 @@ function findRequiredContentProblems(playbook: ContractPlaybook, checkByCode: Ma
   return problems;
 }
 
-export function applicableChecks(checks: PlaybookCheck[], contractType: string) {
+export const ANY_INDUSTRY = '*';
+
+export function appliesToIndustry(check: PlaybookCheck, industry: string | null | undefined) {
+  const { industries } = check.appliesTo;
+  return !industries?.length || industry === ANY_INDUSTRY || (Boolean(industry) && industries.includes(industry as string));
+}
+
+export function applicableChecks(checks: PlaybookCheck[], contractType: string, industry: string | null | undefined) {
   return checks.filter(
-    (check) => check.review.status === 'approved' && check.appliesTo.contractTypes.includes(contractType),
+    (check) =>
+      check.review.status === 'approved' &&
+      check.appliesTo.contractTypes.includes(contractType) &&
+      appliesToIndustry(check, industry),
+  );
+}
+
+export function policyFieldKeys(
+  playbook: { fields: PlaybookField[]; checks: PlaybookCheck[] },
+  contractType: string,
+  industry: string | null | undefined,
+) {
+  const checks = applicableChecks(playbook.checks, contractType, industry);
+  if (checks.length === 0) return new Set<string>();
+  const used = new Set(checks.flatMap((check) => fieldsUsedBy(check.test).map((use) => use.field)));
+  return new Set(
+    playbook.fields.filter((field) => used.has(field.key) || field.contractTypes?.includes(contractType)).map((field) => field.key),
   );
 }
 
@@ -259,12 +295,13 @@ export function countIssues(findings: IssueCountInput[]) {
     missing: failedIn('completeness'),
     negotiable: failedIn('balance'),
     drafting: failedIn('drafting'),
+    policy: failedIn('policy'),
     unverified: findings.filter((finding) => finding.outcome === 'unverified').length,
     referrals: findings.filter((finding) => finding.outcome === 'referral').length,
   };
   return {
     ...counts,
-    total: counts.violations + counts.unclear + counts.missing + counts.negotiable + counts.drafting,
+    total: counts.violations + counts.unclear + counts.missing + counts.negotiable + counts.drafting + counts.policy,
   };
 }
 
@@ -278,11 +315,12 @@ export function issueCountLine(counts: IssueCounts) {
     counts.missing ? `${counts.missing} thiếu nội dung` : '',
     counts.negotiable ? `${counts.negotiable} nên thương lượng` : '',
     counts.drafting ? `${counts.drafting} lỗi soạn thảo` : '',
+    counts.policy ? `${counts.policy} trái chuẩn công ty` : '',
   ].filter(Boolean);
   return `Phát hiện ${counts.total} vấn đề: ${parts.join(', ')}.`;
 }
 
-const GROUP_ORDER: Record<string, number> = { compliance: 0, clarity: 1, completeness: 2, balance: 3, drafting: 4, referral: 5 };
+const GROUP_ORDER: Record<string, number> = { compliance: 0, clarity: 1, completeness: 2, balance: 3, drafting: 4, policy: 5, referral: 6 };
 
 export const groupRank = (group?: string | null) => GROUP_ORDER[group ?? ''] ?? 9;
 

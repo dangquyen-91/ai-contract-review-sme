@@ -9,8 +9,11 @@ import { activeReleaseUnitIds, FACTS_UNIT_TITLE, hasPendingChanges } from './pla
 import {
   ASPECT_NAMES,
   ASPECTS,
+  BASIS_LABELS,
   CHECK_GROUPS,
   ClausePlaybook,
+  EVIDENCE_STANDARD_LABELS,
+  EVIDENCE_STANDARDS,
   clausePlaybookSchema,
   ContractPlaybook,
   contractPlaybookSchema,
@@ -292,13 +295,6 @@ async function setUnitStatus(userId: string, id: string, revision: number, statu
 export const retirePlaybookUnit = (userId: string, id: string, revision: number) => setUnitStatus(userId, id, revision, 'retired');
 export const restorePlaybookUnit = (userId: string, id: string, revision: number) => setUnitStatus(userId, id, revision, 'active');
 
-const BASIS_LABELS = {
-  law: 'Quy định pháp luật',
-  criterion: 'Tiêu chí chuyên môn',
-  practice: 'Thông lệ',
-  policy: 'Chính sách hệ thống',
-};
-
 const TEST_KINDS = [
   { kind: 'stated', label: 'Hợp đồng có nêu nội dung', params: ['field'], fieldNeed: 'any' },
   { kind: 'all_stated', label: 'Hợp đồng nêu đủ các nội dung', params: ['fields'], fieldNeed: 'any' },
@@ -351,6 +347,7 @@ export async function getPlaybookMeta() {
     conditionOps: CONDITION_OPS,
     fieldKinds: FIELD_KINDS.map((code) => ({ code, label: FIELD_KIND_LABELS[code], numeric: NUMERIC_FIELD_KINDS.includes(code) })),
     aspects: ASPECTS.map((code) => ({ code, label: ASPECT_NAMES[code] })),
+    evidenceStandards: EVIDENCE_STANDARDS.map((code) => ({ code, ...EVIDENCE_STANDARD_LABELS[code] })),
     reviewStatuses: REVIEW_STATUSES.map((code) => ({ code, label: REVIEW_STATUS_LABELS[code] })),
     clauseTypes: taxonomy.map((entry) => ({ code: entry.code, name: entry.name })),
     contractTypes: profiles.map((profile) => ({

@@ -121,6 +121,7 @@ export const createTestRunHandler = asyncHandler(async (req, res) => {
     {
       contractType: req.body.contractType,
       ourParty: req.body.ourParty,
+      industry: req.body.industry,
       sourceRunId: req.body.sourceRunId,
       file: req.file ? { buffer: req.file.buffer, originalname: req.file.originalname, mimetype: req.file.mimetype } : undefined,
     },

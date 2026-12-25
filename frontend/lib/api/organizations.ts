@@ -13,9 +13,6 @@ export const organizationsApi = {
   update(id: string, input: Partial<CreateOrganizationInput>) {
     return apiRequest<Organization>({ url: `/organizations/${id}`, method: "PATCH", data: input });
   },
-  updateIndustry(id: string, industry: string) {
-    return apiRequest<Organization>({ url: `/organizations/${id}`, method: "PATCH", data: { industry } });
-  },
   submitVerification(id: string, file: File) {
     const data = new FormData();
     data.append("file", file);

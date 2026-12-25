@@ -4,6 +4,7 @@ import { ArrowLeft, CheckCircle2, CircleAlert, Loader2, RotateCw } from "lucide-
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { usePlaybookTestRun } from "@/hooks/playbooks/use-playbook-test-runs";
+import { useIndustryOptions } from "@/hooks/organizations/use-industry-options";
 import {
   outcomeLabels,
   outcomeTones,
@@ -248,6 +249,8 @@ export function PlaybookTestRunDetail({ id }: { id: string }) {
   const data = run.data;
   const contractName = meta.data?.contractTypes.find((type) => type.code === data?.contractType);
   const partyName = contractName?.parties.find((party) => party.code === data?.ourParty)?.name;
+  const industries = useIndustryOptions();
+  const industryName = data?.industry ? industries.find((item) => item.code === data.industry)?.name ?? data.industry : null;
 
   return (
     <div className="space-y-5">
@@ -272,7 +275,8 @@ export function PlaybookTestRunDetail({ id }: { id: string }) {
               <p className="mt-2 flex flex-wrap items-center gap-2 text-sm text-slate-500">
                 <Badge variant={testRunStatusVariant[data.status]}>{testRunStatusLabels[data.status]}</Badge>
                 {contractName?.name ?? data.contractType}
-                {partyName ? ` · người dùng là ${partyName}` : ""} · so với phiên bản {data.baseVersion} ·{" "}
+                {partyName ? ` · người dùng là ${partyName}` : ""}
+                {industryName ? ` · ngành ${industryName}` : ""} · so với phiên bản {data.baseVersion} ·{" "}
                 {formatVietnamDateTime(data.createdAt)}
               </p>
             </div>

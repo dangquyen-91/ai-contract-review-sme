@@ -15,7 +15,7 @@ type UnverifiedRef = {
   status: string;
 };
 
-async function unitFinder(registry: PlaybookRegistry) {
+export async function unitFinder(registry: PlaybookRegistry) {
   const units = await PlaybookUnitModel.find({ kind: { $ne: 'facts' } }).select('kind key title').lean();
   const unitOf = (kind: 'clause' | 'contract', matches: (key: string) => boolean) => {
     const unit = units.find((entry) => entry.kind === kind && matches(entry.key));

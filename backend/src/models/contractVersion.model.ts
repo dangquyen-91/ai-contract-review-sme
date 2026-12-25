@@ -95,6 +95,7 @@ export const issueCountsSchema = new Schema(
     missing: { type: Number, default: 0 },
     negotiable: { type: Number, default: 0 },
     drafting: { type: Number, default: 0 },
+    policy: { type: Number, default: 0 },
     unverified: { type: Number, default: 0 },
     referrals: { type: Number, default: 0 },
     total: { type: Number, default: 0 },

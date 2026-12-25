@@ -479,7 +479,8 @@ export interface Redactor {
 
 export interface DisplayMaskedText {
   text: string;
-  spans: { type: SensitiveDataType; start: number; end: number }[];
+  /** start/end are offsets in the masked text; sourceStart/sourceEnd in the input text. */
+  spans: { type: SensitiveDataType; start: number; end: number; sourceStart: number; sourceEnd: number }[];
 }
 
 function displayValue(type: SensitiveDataType, value: string, number: number, ambiguous = false): string {
@@ -616,7 +617,7 @@ export function createRedactor(sourceText: string, types: Iterable<SensitiveData
       const identity = displayIdentity(type, match[0]);
       const group = `${type}:${digitsOf(match[0]).slice(type === 'phone' ? -3 : -4)}`;
       shown += displayValue(type, match[0], displayNumbers.get(identity)!, (suffixGroups.get(group)?.size ?? 0) > 1);
-      positions.push({ type, start, end: shown.length });
+      positions.push({ type, start, end: shown.length, sourceStart: index, sourceEnd: index + match[0].length });
       cursor = index + match[0].length;
     }
     return { text: shown + text.slice(cursor), spans: positions };

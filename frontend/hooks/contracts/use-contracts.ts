@@ -128,9 +128,9 @@ function useContractUpdate<Variables>(
 }
 
 export function useConfirmProfileMutation() {
-  return useContractUpdate<{ type: string; ourParty?: string }>(
-    ({ contractId, type, ourParty }) =>
-      contractsApi.confirmProfile(contractId, { type, ourParty }),
+  return useContractUpdate<{ type: string; ourParty?: string; industry?: string | null }>(
+    ({ contractId, type, ourParty, industry }) =>
+      contractsApi.confirmProfile(contractId, { type, ourParty, industry }),
   );
 }
 

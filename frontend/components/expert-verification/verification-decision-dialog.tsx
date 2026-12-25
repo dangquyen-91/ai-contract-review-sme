@@ -8,7 +8,7 @@ import type { VerifiedFinding } from "@/types/verification-workspace";
 
 const copy = {
   approve: { title: "Hoàn tất kiểm tra?", description: "Xác nhận đã xử lý tất cả các vấn đề. Kết quả sẽ được gửi lại cho người yêu cầu và không còn chỉnh sửa trong phiên này.", action: "Hoàn tất kiểm tra", note: "Ghi chú kết luận (không bắt buộc)" },
-  return: { title: "Trả lại yêu cầu", description: "Giải thích thông tin cần bổ sung để người gửi có thể xử lý và gửi lại.", action: "Trả lại yêu cầu", note: "Lý do trả lại" },
+  return: { title: "Trả lại yêu cầu", description: "Giải thích thông tin cần bổ sung để người gửi có thể xử lý và gửi lại. Lịch gặp online chưa diễn ra (nếu có) sẽ bị hủy.", action: "Trả lại yêu cầu", note: "Lý do trả lại" },
   reject: { title: "Bác bỏ vấn đề", description: "Vấn đề vẫn được giữ trong lịch sử và được đánh dấu đã bác bỏ.", action: "Bác bỏ vấn đề", note: "Lý do bác bỏ" },
   remove: { title: "Xóa vấn đề đã bổ sung?", description: "Chỉ xóa được vấn đề do chuyên gia thêm. Thao tác được lưu trong lịch sử xác minh.", action: "Xóa vấn đề", note: "" },
 };

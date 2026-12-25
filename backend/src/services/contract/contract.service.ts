@@ -8,6 +8,8 @@ import { RiskFindingModel } from '../../models/riskFinding.model';
 import { ChatMessageModel } from '../../models/chatMessage.model';
 import { ReviewModel } from '../../models/review.model';
 import { UserModel } from '../../models/user.model';
+import { ExpertFeedbackModel } from '../../models/expertFeedback.model';
+import { ExpertMeetingModel } from '../../models/expertMeeting.model';
 import { ExpertReviewModel } from '../../models/expertReview.model';
 import { CreateContractInput, ListContractsQuery } from '../../validations/contract.validation';
 import { logger } from '../../config/logger';
@@ -27,7 +29,7 @@ import {
 } from './contractVersion.service';
 import { resolveContractProfile, validateContractContext } from './contractProfile.service';
 import { redactionPolicyFor } from './redactionPolicy.service';
-import { createRedactor, SensitiveDataType } from '../ai/redaction.service';
+import { createRedactor, type DisplayMaskedText } from '../ai/redaction.service';
 import { DOCX_MIME, redactDocx } from './docxRedaction.service';
 import { reviewCost } from '../billing/reviewCost';
 import { PaymentModel } from '../../models/payment.model';
@@ -495,6 +497,9 @@ export async function deleteContract(orgId: string, id: string) {
 
     await RiskFindingModel.deleteMany({ contractVersionId: { $in: versionIds } }).session(session);
     await ExpertReviewModel.deleteMany({ contractId: id }).session(session);
+    await ExpertMeetingModel.deleteMany({ contractId: id }).session(session);
+    // Star ratings stay in the expert's statistics; comments may quote the contract.
+    await ExpertFeedbackModel.updateMany({ contractId: id }, { $unset: { comment: '' } }).session(session);
     await ReviewModel.deleteMany({ contractId: id }).session(session);
     await ClauseModel.deleteMany({ contractVersionId: { $in: versionIds } }).session(session);
     await ChatMessageModel.deleteMany({ contractVersionId: { $in: versionIds } }).session(session);
@@ -532,7 +537,7 @@ export async function getContractText(
   const version = await resolveVersion(id, versionId, true);
   const text = version.extractedText ?? '';
   let shownText = text;
-  let redactionSpans: { type: SensitiveDataType; start: number; end: number }[] = [];
+  let redactionSpans: DisplayMaskedText['spans'] = [];
   if (redacted && text) {
     const redactor = createRedactor(text, await redactionPolicyFor(contract.type));
     if (redactionMode === 'partial') {

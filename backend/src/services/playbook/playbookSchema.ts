@@ -5,7 +5,7 @@ import { LEGAL_SOURCE_CATALOG, LegalSourceCode } from '../legal/legalSourceCatal
 export const CHECK_GROUPS = ['clarity', 'completeness', 'balance', 'compliance'] as const;
 export type CheckGroup = (typeof CHECK_GROUPS)[number];
 
-export const ISSUE_GROUPS = [...CHECK_GROUPS, 'drafting'] as const;
+export const ISSUE_GROUPS = [...CHECK_GROUPS, 'drafting', 'policy'] as const;
 export type IssueGroup = (typeof ISSUE_GROUPS)[number];
 
 export const FAILED_CHECK_LABELS: Record<IssueGroup, string> = {
@@ -14,6 +14,7 @@ export const FAILED_CHECK_LABELS: Record<IssueGroup, string> = {
   balance: 'Nên thương lượng',
   compliance: 'Vi phạm',
   drafting: 'Lỗi soạn thảo',
+  policy: 'Trái chuẩn công ty',
 };
 
 export const UNVERIFIED_COMPLIANCE_LABEL = 'Chưa xác minh được';
@@ -23,6 +24,20 @@ export const FALLBACK_RULE_PREFIX = 'Quy định áp dụng khi hợp đồng kh
 
 export const ASPECTS = ['who', 'what', 'how_much', 'when', 'where', 'how', 'condition'] as const;
 export type Aspect = (typeof ASPECTS)[number];
+
+export const EVIDENCE_STANDARDS = ['standard', 'strict'] as const;
+export type EvidenceStandard = (typeof EVIDENCE_STANDARDS)[number];
+
+export const EVIDENCE_STANDARD_LABELS: Record<EvidenceStandard, { label: string; description: string }> = {
+  standard: {
+    label: 'Thông thường',
+    description: 'Thông tin AI đọc được nhưng trích dẫn không chứng minh được thì tiêu chí được ghi là không kiểm tra được.',
+  },
+  strict: {
+    label: 'Chặt chẽ',
+    description: 'Thông tin chỉ được ghi nhận khi trích dẫn từ hợp đồng chứng minh được; không chứng minh được thì coi như hợp đồng không nêu.',
+  },
+};
 
 export const ASPECT_NAMES: Record<Aspect, string> = {
   who: 'Ai',
@@ -63,6 +78,13 @@ export const CHECK_TEST_KINDS = [
 ] as const;
 export const FIELD_CONDITION_OPS = ['greater_than', 'less_than', 'is_true', 'not_stated'] as const;
 export const BASIS_KINDS = ['criterion', 'practice', 'policy', 'law'] as const;
+
+export const BASIS_LABELS: Record<(typeof BASIS_KINDS)[number], string> = {
+  law: 'Quy định pháp luật',
+  criterion: 'Tiêu chí chuyên môn',
+  practice: 'Thông lệ',
+  policy: 'Chính sách hệ thống',
+};
 export const REVIEW_STATUSES = ['draft', 'approved', 'rejected'] as const;
 export type ReviewStatus = (typeof REVIEW_STATUSES)[number];
 
@@ -94,6 +116,8 @@ export const playbookFieldSchema = z
     aspect: z.enum(ASPECTS),
     kind: z.enum(FIELD_KINDS),
     deferrable: z.boolean().optional(),
+    evidenceStandard: z.enum(EVIDENCE_STANDARDS).optional(),
+    contractTypes: z.array(contractTypeSchema).min(1).optional(),
     extraction: text(2000),
   })
   .strict();
@@ -117,6 +141,7 @@ export const legalArticleRefSchema = z
 export const applicabilitySchema = z
   .object({
     contractTypes: z.array(contractTypeSchema),
+    industries: z.array(identifier).min(1).optional(),
     partyRoles: z.array(identifier).optional(),
     requiresUserParty: z.boolean().optional(),
     facts: z.array(factCodeSchema).optional(),

@@ -36,6 +36,7 @@ export function getDashboardNavigation(role: DashboardRole): NavigationItem[] {
     { key: "expert-overview", href: routes.expertOverview, label: "Tổng quan", icon: "chart", group: "Không gian chuyên gia", mobile: true },
     { key: "verification", href: routes.expertVerification, label: "Yêu cầu xác minh", icon: "shield", mobile: true },
     { key: "expert-my-work", href: routes.expertMyWork, label: "Công việc của tôi", icon: "briefcase", mobile: true },
+    { key: "expert-schedule", href: routes.expertSchedule, label: "Lịch hẹn", icon: "calendar", mobile: true },
     ...reports,
   ];
   if (role === "manager") return [
@@ -43,6 +44,7 @@ export function getDashboardNavigation(role: DashboardRole): NavigationItem[] {
     { key: "organizations", href: "/management/organizations", label: "Tổ chức", icon: "building", mobile: true },
     { key: "payments", href: "/management/payments", label: "Lịch sử giao dịch", icon: "document", mobile: true },
     { key: "plan-catalog", href: "/management/plans", label: "Quản lý gói", icon: "sparkle", mobile: true },
+    { key: "expert-feedback", href: "/management/expert-feedback", label: "Đánh giá chuyên gia", icon: "team", mobile: true },
     { key: "legal-sources", href: "/management/legal-sources", label: "Kho pháp lý", icon: "scales", mobile: true },
     { key: "contract-templates", href: "/management/contract-templates", label: "Mẫu hợp đồng", icon: "document", mobile: true },
     { key: "playbooks", href: "/management/playbooks", label: "Bộ tiêu chí rà soát", icon: "shield", mobile: true },
@@ -64,6 +66,7 @@ export function getDashboardNavigation(role: DashboardRole): NavigationItem[] {
     { key: "contracts", href: organizationDashboardPath(role, "contracts"), label: "Hợp đồng", icon: "document", count: true, mobile: true, workspaceTab: true },
     ...(["owner", "staff"].includes(role) ? [{ key: "drafts", href: "/contract-drafts", label: "Tạo hợp đồng", icon: "document" as const, mobile: true }] : []),
     ...reports,
+    ...(permissions.reviewPolicy(role) ? [{ key: "review-policy", href: routes.reviewPolicy, label: "Chính sách rà soát", icon: "scales" as const, mobile: true }] : []),
     ...(role === "owner" ? [
       { key: "administration", href: organizationDashboardPath(role, "administration"), label: "Quản trị", icon: "team" as const, mobile: true, workspaceTab: true },
       { key: "members", href: organizationDashboardPath(role, "members"), label: "Thành viên & lời mời", icon: "team" as const, mobile: true, workspaceTab: true },

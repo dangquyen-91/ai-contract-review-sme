@@ -11,7 +11,7 @@ export const RISK_DETECTED_BY = ['playbook', 'document_check', 'expert_referral'
 
 export const FINDING_VERDICTS = ['confirmed', 'adjusted', 'rejected', 'added'] as const;
 
-export const FINDING_GROUPS = ['clarity', 'completeness', 'balance', 'compliance', 'drafting', 'referral'] as const;
+export const FINDING_GROUPS = ['clarity', 'completeness', 'balance', 'compliance', 'drafting', 'policy', 'referral'] as const;
 
 export const FINDING_OUTCOMES = ['failed', 'unverified', 'referral'] as const;
 
@@ -19,7 +19,7 @@ export const LEGAL_BASIS_VERIFICATIONS = ['verified', 'partially_verified', 'not
 
 export const LEGAL_BASIS_ROLES = ['basis', 'fallback', 'reference'] as const;
 
-export const BASIS_KINDS = ['criterion', 'practice', 'policy', 'law'] as const;
+export const BASIS_KINDS = ['criterion', 'practice', 'policy', 'law', 'company'] as const;
 
 const legalBasisSchema = new Schema(
   {

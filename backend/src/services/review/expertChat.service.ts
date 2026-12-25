@@ -8,7 +8,8 @@ import { UserModel } from '../../models/user.model';
 import { decryptField, encryptField } from '../../utils/fieldEncryption';
 import { ExpertChatQuery, SendExpertMessage } from '../../validations/expertChat.validation';
 
-async function conversation(
+/** The verification attempt `actor` takes part in, as its requester or its expert. */
+export async function conversation(
   actor: AccessTokenPayload,
   reviewId: string,
   attempt?: number,
@@ -51,6 +52,7 @@ async function conversation(
     attempt: selectedAttempt,
     senderType,
     status: record.status,
+    expertId: record.expertId,
     canSend:
       selectedAttempt === current.attempt &&
       current.status === 'in_progress' &&

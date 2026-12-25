@@ -1,16 +1,23 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { expertConsultationApi } from "@/lib/api/expert-consultation";
 import { expertConsultationKeys } from "@/lib/query-keys/expert-consultation";
 import { conversationMessages } from "@/lib/expert-consultation/chat";
 import { expertChatMessageSchema } from "@/schemas/expert-chat.schema";
+import { useExpertChatRealtime } from "./use-expert-chat-realtime";
 import type { ChatParticipant, SendExpertMessage } from "@/types/expert-consultation";
+
+/** The WebSocket reports changes at once; polling stays as a safety net, and takes over when it is down. */
+const POLL_MS = 5_000;
+const POLL_CONNECTED_MS = 30_000;
+const isOpen = (status?: string) => status === "requested" || status === "in_progress";
 
 export function useExpertChat(reviewId: string, attempt: number, participant: ChatParticipant) {
   const client = useQueryClient();
-  const queryKey = expertConsultationKeys.messages(reviewId, attempt, participant);
+  const queryKey = useMemo(() => expertConsultationKeys.messages(reviewId, attempt, participant), [reviewId, attempt, participant]);
+  const [connected, setConnected] = useState(false);
   const query = useInfiniteQuery({
     queryKey,
     initialPageParam: undefined as string | undefined,
@@ -23,10 +30,24 @@ export function useExpertChat(reviewId: string, attempt: number, participant: Ch
     refetchOnWindowFocus: true,
     refetchInterval: (state) => {
       const status = state.state.data?.pages[0]?.status;
-      return !state.state.error && (status === "requested" || status === "in_progress") ? 5000 : false;
+      if (state.state.error || !isOpen(status)) return false;
+      return connected ? POLL_CONNECTED_MS : POLL_MS;
     },
   });
-  const [draft, setDraft] = useState("");
+  const reload = useCallback(() => {
+    void client.invalidateQueries({ queryKey });
+    void client.invalidateQueries({ queryKey: expertConsultationKeys.meeting(reviewId, attempt, participant) });
+  }, [client, queryKey, reviewId, attempt, participant]);
+  const realtime = useExpertChatRealtime({
+    reviewId, attempt, participant, onChanged: reload, onConnected: setConnected,
+    enabled: isOpen(query.data?.pages[0]?.status),
+  });
+  const { notifyTyping } = realtime;
+  const [draft, setDraftText] = useState("");
+  const setDraft = useCallback((value: string) => {
+    setDraftText(value);
+    notifyTyping(Boolean(value.trim()));
+  }, [notifyTyping]);
   const pendingInput = useRef<SendExpertMessage | null>(null);
   const lock = useRef(false);
   const messages = useMemo(() => conversationMessages(query.data?.pages ?? []), [query.data]);
@@ -60,5 +81,6 @@ export function useExpertChat(reviewId: string, attempt: number, participant: Ch
   }
 
   return { query, messages, metadata, draft, setDraft, mutation, canSend, send,
+    connected, peerOnline: realtime.peerOnline, peerTyping: realtime.peerTyping && canSend,
     validationError: draft && !validation.success ? validation.error.issues[0].message : undefined };
 }

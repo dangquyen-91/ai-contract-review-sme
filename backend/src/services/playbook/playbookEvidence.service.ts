@@ -80,6 +80,8 @@ export interface CollectEvidenceInput {
   clauses: EvidenceClause[];
   redactor: Redactor;
   playbook: PlaybookRegistry;
+  coverageTopics?: { clauseType: ClauseCategory; topic: string }[];
+  extraFields?: string[];
   signal?: AbortSignal;
 }
 
@@ -89,9 +91,11 @@ const BATCH_CONCURRENCY = 3;
 const MAX_SEARCH_REQUESTS = 40;
 const MAX_VERIFY_ITEMS = 60;
 
-function neededFields(fields: PlaybookField[], checks: PlaybookCheck[]) {
+function neededFields(fields: PlaybookField[], checks: PlaybookCheck[], extra: ReadonlySet<string> = new Set(), contractType = '') {
   const used = new Set(checks.flatMap((check) => fieldsUsedBy(check.test).map((use) => use.field)));
-  return fields.filter((field) => used.has(field.key));
+  return fields.filter(
+    (field) => used.has(field.key) || (checks.length > 0 && extra.has(field.key) && field.contractTypes?.includes(contractType)),
+  );
 }
 
 export function factsUsedBy(checks: PlaybookCheck[], contractType: string): ContractFact[] {
@@ -409,7 +413,10 @@ interface PendingClaim {
 interface Acceptance {
   evidence: FieldEvidence;
   pending?: Omit<PendingClaim, 'id' | 'apply'>;
+  requiresProof?: boolean;
 }
+
+const requiresProof = (field: PlaybookField) => field.evidenceStandard === 'strict';
 
 function fieldClaim(field: PlaybookField, value: number | boolean) {
   const stated = typeof value === 'boolean' ? (value ? 'TRUE' : 'FALSE') : `equal to ${value}`;
@@ -467,7 +474,7 @@ function acceptField(
   if (field.kind === 'boolean') {
     if (typeof raw.booleanValue !== 'boolean') return null;
     const evidence = { ...base, value: raw.booleanValue };
-    return { evidence, pending: { quote: original, claim: fieldClaim(field, raw.booleanValue) } };
+    return { evidence, pending: { quote: original, claim: fieldClaim(field, raw.booleanValue) }, requiresProof: requiresProof(field) };
   }
 
   if (NUMERIC_FIELD_KINDS.includes(field.kind)) {
@@ -479,11 +486,12 @@ function acceptField(
         : undefined;
     if (value === undefined) {
       if (containsBlank(original)) return blankField;
+      if (requiresProof(field)) return { evidence: { key: field.key, state: 'absent', foundBy } };
       return { evidence: { ...base, state: 'uncertain', uncertainReason: 'value_not_supported' } };
     }
     const evidence = { ...base, value };
     if (numberSupportedByQuote(field.kind, original, value)) return { evidence };
-    return { evidence, pending: { quote: original, claim: fieldClaim(field, value) } };
+    return { evidence, pending: { quote: original, claim: fieldClaim(field, value) }, requiresProof: requiresProof(field) };
   }
 
   const text = raw.value ? redactor.unmask(raw.value).trim() : '';
@@ -565,9 +573,13 @@ export async function collectContractEvidence({
   clauses,
   redactor,
   playbook: registry,
+  coverageTopics = [],
+  extraFields = [],
   signal,
 }: CollectEvidenceInput): Promise<ContractEvidence> {
+  const extra = new Set(extraFields);
   const contractType = context.profileCode;
+  const industry = context.industryCode;
   const factExtraction = (fact: ContractFact) => registry.fact(fact)?.extraction ?? fact;
   const pending: PendingClaim[] = [];
   const queueClaim = (claim: Omit<PendingClaim, 'id'>) => pending.push({ ...claim, id: `c${pending.length + 1}` });
@@ -579,8 +591,8 @@ export async function collectContractEvidence({
       if (!playbook) continue;
       let group = groups.get(playbook);
       if (!group) {
-        const checks = applicableChecks(playbook.checks, contractType);
-        group = { clauses: [], fields: neededFields(playbook.fields, checks), checks };
+        const checks = applicableChecks(playbook.checks, contractType, industry);
+        group = { clauses: [], fields: neededFields(playbook.fields, checks, extra, contractType), checks };
         groups.set(playbook, group);
       }
       if (!group.clauses.includes(clause)) group.clauses.push(clause);
@@ -589,9 +601,9 @@ export async function collectContractEvidence({
   const searchedOnly = new Set<ClausePlaybook>();
   for (const playbook of registry.clausePlaybooks) {
     if (groups.has(playbook) || !playbook.clauseTypes.some((type) => context.clauseCategories.includes(type))) continue;
-    const checks = applicableChecks(playbook.checks, contractType);
+    const checks = applicableChecks(playbook.checks, contractType, industry);
     if (checks.length === 0) continue;
-    groups.set(playbook, { clauses: [], fields: neededFields(playbook.fields, checks), checks });
+    groups.set(playbook, { clauses: [], fields: neededFields(playbook.fields, checks, extra, contractType), checks });
     searchedOnly.add(playbook);
   }
 
@@ -617,7 +629,7 @@ export async function collectContractEvidence({
         ...acceptance.pending,
         apply: (verdict) => {
           if (verdict === 'supported') return;
-          if (evidence.value === false || (evidence.value === true && verdict === 'contradicted')) {
+          if (acceptance.requiresProof || evidence.value === false || (evidence.value === true && verdict === 'contradicted')) {
             evidence.state = 'absent';
             delete evidence.value;
             return;
@@ -655,8 +667,8 @@ export async function collectContractEvidence({
     }
   }
   const contractPlaybook = registry.getContractPlaybook(contractType);
-  const contractChecks = contractPlaybook ? applicableChecks(contractPlaybook.checks, contractType) : [];
-  const contractFieldList = contractPlaybook ? neededFields(contractPlaybook.fields, contractChecks) : [];
+  const contractChecks = contractPlaybook ? applicableChecks(contractPlaybook.checks, contractType, industry) : [];
+  const contractFieldList = contractPlaybook ? neededFields(contractPlaybook.fields, contractChecks, extra, contractType) : [];
   for (const field of contractFieldList) {
     requests.push({ id: `contract.${field.key}`, field, scope: 'the whole contract', playbook: null });
   }
@@ -669,11 +681,12 @@ export async function collectContractEvidence({
   );
 
   const presentTypes = new Set(clauses.flatMap((clause) => clause.clauseTypes));
-  const coverageRequests = contractChecks.flatMap((check) =>
-    check.test.kind === 'clause_present' && !presentTypes.has(check.test.clauseType)
-      ? [{ id: check.test.clauseType, topic: check.title }]
-      : [],
-  ).filter((request, i, all) => all.findIndex((other) => other.id === request.id) === i);
+  const coverageRequests = [
+    ...contractChecks.flatMap((check) =>
+      check.test.kind === 'clause_present' ? [{ id: check.test.clauseType, topic: check.title }] : [],
+    ),
+    ...coverageTopics.map((item) => ({ id: item.clauseType, topic: item.topic })),
+  ].filter((request) => !presentTypes.has(request.id)).filter((request, i, all) => all.findIndex((other) => other.id === request.id) === i);
   const clauseCoverage: Partial<Record<ClauseCategory, ClauseCoverage>> = {};
 
   const requestChunks = requests.length
@@ -705,7 +718,7 @@ export async function collectContractEvidence({
         'contract_search',
       );
       if (acceptance) keepAcceptance(request.playbook, acceptance, contractFields);
-      else if (raw.state !== 'absent' && raw.state !== 'blank' && !(raw.state === 'deferred' && !request.field.deferrable)) {
+      else if (!requiresProof(request.field) && raw.state !== 'absent' && raw.state !== 'blank' && !(raw.state === 'deferred' && !request.field.deferrable)) {
         const missing: FieldEvidence = { key: request.field.key, state: 'uncertain', uncertainReason: 'quote_not_found', foundBy: 'contract_search' };
         if (request.playbook) addCandidate(request.playbook, missing);
         else contractFields[missing.key] = missing;

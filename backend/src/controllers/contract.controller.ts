@@ -12,6 +12,7 @@ import { ListContractsQuery } from '../validations/contract.validation';
 import { contractReviewQuote } from '../services/billing/contractReviewPurchase.service';
 import { findVersionMatch } from '../services/contract/versionMatch.service';
 import { attachAsVersion, detachVersion } from '../services/contract/versionTransfer.service';
+import { compareContractVersions } from '../services/contract/versionCompare.service';
 import { contractTitle, recordActivity } from '../services/audit/activity.service';
 
 export const contractReviewQuoteHandler = asyncHandler(async (req, res) => {
@@ -53,6 +54,12 @@ export const createContractVersionHandler = asyncHandler(async (req: Request, re
   });
   if (respondAsync) res.set('Preference-Applied', 'respond-async');
   ok(res, contract, respondAsync ? 202 : 201);
+});
+
+export const compareContractVersionsHandler = asyncHandler(async (req: Request, res: Response) => {
+  const user = getContractUser(req);
+  const query = req.query as { from?: string; to?: string };
+  ok(res, await compareContractVersions(user.orgId, req.params.id, { from: query.from, to: query.to }));
 });
 
 export const listContractVersionsHandler = asyncHandler(async (req: Request, res: Response) => {

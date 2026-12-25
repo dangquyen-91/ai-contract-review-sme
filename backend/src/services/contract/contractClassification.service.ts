@@ -278,7 +278,7 @@ export async function classifyContract(contractId: string, signal?: AbortSignal)
 export async function confirmContractProfile(
   orgId: string,
   contractId: string,
-  input: { type: string; ourParty?: string },
+  input: { type: string; ourParty?: string; industry?: string | null },
   isPersonal: boolean,
 ) {
   const contract = await ContractModel.findOne({ _id: contractId, orgId });
@@ -289,7 +289,7 @@ export async function confirmContractProfile(
 
   const profile = await resolveContractProfile(input.type);
   const ourParty = input.ourParty ?? (isPersonal ? PERSONAL_DEFAULT_PARTY[profile.code] : undefined);
-  await validateContractContext(profile, { ourParty });
+  await validateContractContext(profile, { ourParty, industry: input.industry ?? undefined });
   assertAccountReviewPolicy(isPersonal, profile.code, ourParty);
 
   const suggestion = contract.classification;
@@ -306,13 +306,16 @@ export async function confirmContractProfile(
       $set: {
         type: profile.code,
         ...(ourParty ? { ourParty } : {}),
+        ...(input.industry ? { industry: input.industry } : {}),
         ...(contract.status === 'unsupported' ? { status: 'uploaded' } : {}),
         'classification.status': 'completed',
         'classification.outcome': settled ? suggestion.outcome : 'supported',
         'classification.source': acceptedSuggestion ? 'ai' : 'user',
         'classification.confirmedAt': new Date(),
       },
-      ...(ourParty ? {} : { $unset: { ourParty: '' } }),
+      ...(ourParty && input.industry !== null
+        ? {}
+        : { $unset: { ...(ourParty ? {} : { ourParty: '' }), ...(input.industry === null ? { industry: '' } : {}) } }),
     },
   );
 }
