@@ -36,6 +36,7 @@ export function getDashboardNavigation(role: DashboardRole): NavigationItem[] {
     { key: "expert-overview", href: routes.expertOverview, label: "Tổng quan", icon: "chart", group: "Không gian chuyên gia", mobile: true },
     { key: "verification", href: routes.expertVerification, label: "Yêu cầu xác minh", icon: "shield", mobile: true },
     { key: "expert-my-work", href: routes.expertMyWork, label: "Công việc của tôi", icon: "briefcase", mobile: true },
+    { key: "expert-schedule", href: routes.expertSchedule, label: "Lịch hẹn", icon: "calendar", mobile: true },
     ...reports,
   ];
   if (role === "manager") return [

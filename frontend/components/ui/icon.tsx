@@ -20,6 +20,7 @@ const paths = {
   eyeOff:
     "m3 3 18 18M10.6 6.2A11 11 0 0 1 12 6c6.5 0 10 6 10 6a16 16 0 0 1-2.1 2.8M6.5 6.5C3.6 8.3 2 12 2 12s3.5 6 10 6c1.4 0 2.7-.3 3.8-.7M9.9 9.9a3 3 0 0 0 4.2 4.2",
   building: "M4 22V4h11v18M8 8h3M8 12h3M8 16h3m4-6h5v12H2m15-8h1m-1 4h1",
+  calendar: "M4 5h16v16H4V5Zm0 5h16M8 2v5m8-5v5",
   chart: "M4 20V10m6 10V4m6 16v-7m4 7H2",
 } as const;
 

@@ -20,5 +20,9 @@ export type ExpertChatPage = {
   nextBefore: string | null;
   nextAfter: string | null;
 };
+/** Who currently has the conversation open. */
+export type ChatPresence = Record<ChatParticipant, boolean>;
+/** A 30-second pass and the address of the chat WebSocket. */
+export type ExpertChatTicket = { ticket: string; url: string };
 export type SendExpertMessage = { attempt: number; clientMessageId: string; content: string };
 export type ExpertChatQuery = { attempt: number; before?: string; after?: string; limit?: number };

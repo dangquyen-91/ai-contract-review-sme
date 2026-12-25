@@ -124,7 +124,7 @@ try {
   await fill('Tôi sẽ kiểm tra điều khoản và phản hồi cho bạn.'); await click('Gửi tin nhắn');
   await wait('document.querySelector("textarea").value===""');
   assert.equal(items.at(-1).senderType, 'expert');
-  status = 'approved'; await click('Làm mới');
+  status = 'approved'; // The chat reloads by itself.
   await wait('!document.querySelector("textarea")&&document.body.textContent.includes("Lần xác minh này đã kết thúc")');
   console.log('PASS requester/expert chat, older history, safe retry after lost response, read-only completion, desktop/mobile layout');
   console.log(`Screenshots: ${dir}`);

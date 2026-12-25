@@ -9,6 +9,7 @@ import {
   ExpertReviewModel,
   OPEN_EXPERT_REVIEW_STATUSES,
 } from '../../models/expertReview.model';
+import { ExpertMeetingModel, openMeetingFilter } from '../../models/expertMeeting.model';
 import { ReviewModel } from '../../models/review.model';
 import { RiskFinding, RiskFindingModel } from '../../models/riskFinding.model';
 import { UserModel } from '../../models/user.model';
@@ -179,6 +180,13 @@ async function loadOwnSession(expertId: string, reviewId: string) {
   return { session, review };
 }
 
+/** Meetings of the current attempt that are neither held nor called off. */
+const openMeetings = (session: { _id: Types.ObjectId; attempt: number }) => ({
+  expertReviewId: session._id,
+  attempt: session.attempt,
+  ...openMeetingFilter(),
+});
+
 async function recordAction(
   session: HydratedDocument<ExpertReview>,
   expertId: string,
@@ -325,6 +333,9 @@ export async function approveVerification(expertId: string, reviewId: string, de
       { new: true, session: dbSession },
     );
     if (!approved) throw AppError.conflict('Yêu cầu xác minh vừa thay đổi. Vui lòng tải lại.', 'VERIFICATION_NOT_OPEN');
+    if (await ExpertMeetingModel.exists(openMeetings(approved)).session(dbSession)) {
+      throw AppError.conflict('Còn lịch gặp online chưa kết thúc. Hãy ghi biên bản, từ chối hoặc hủy lịch trước khi hoàn tất.', 'MEETING_OPEN');
+    }
     await ContractVersionModel.updateOne({ _id: review.versionId }, { $set: { issueCounts } }, { session: dbSession });
     await archiveExpertWork(approved, workspace, dbSession);
     return approved;
@@ -341,6 +352,11 @@ export async function returnVerification(expertId: string, reviewId: string, rea
     { new: true, session: dbSession },
   );
   if (!returned) throw AppError.conflict('Yêu cầu xác minh vừa thay đổi. Vui lòng tải lại.', 'VERIFICATION_NOT_OPEN');
+  await ExpertMeetingModel.updateMany(
+    openMeetings(returned),
+    { $set: { status: 'cancelled', closedBy: 'expert', closeReason: 'Chuyên gia đã trả lại yêu cầu xác minh.' } },
+    { session: dbSession },
+  );
   await archiveExpertWork(returned, workspace, dbSession);
   return returned;
   });
@@ -383,7 +399,7 @@ export async function listVerificationQueue(
   );
 }
 
-async function displayMaskFor(reviewId: string, contractType?: string | null, extraText = '') {
+export async function displayMaskFor(reviewId: string, contractType?: string | null, extraText = '') {
   const review = await ReviewModel.findById(reviewId).select('versionId');
   const version = review ? await ContractVersionModel.findById(review.versionId).select('+extractedText') : null;
   const redactor = createRedactor(`${version?.extractedText ?? ''}\n${extraText}`, await redactionPolicyFor(contractType));

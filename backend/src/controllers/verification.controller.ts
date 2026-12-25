@@ -6,6 +6,7 @@ import * as verificationService from '../services/review/verification.service';
 import { AddFindingInput, DecideFindingInput } from '../validations/verification.validation';
 import { ExpertWorkQuery } from '../validations/verification.validation';
 import { listExpertWork } from '../services/review/expertWork.service';
+import { notifyExpertChat } from '../services/review/expertChatRealtime.service';
 import { hasExpertSupport } from '../services/billing/subscription.service';
 import { contractTitle, recordActivity } from '../services/audit/activity.service';
 
@@ -57,7 +58,9 @@ export const getExpertWorkspaceHandler = asyncHandler(async (req: Request, res: 
 });
 
 export const startVerificationHandler = asyncHandler(async (req: Request, res: Response) => {
-  ok(res, await verificationService.startVerification(req.user!.sub, req.params.reviewId));
+  const verification = await verificationService.startVerification(req.user!.sub, req.params.reviewId);
+  notifyExpertChat(req.params.reviewId);
+  ok(res, verification);
 });
 
 export const decideFindingHandler = asyncHandler(async (req: Request, res: Response) => {
@@ -82,11 +85,15 @@ export const removeFindingHandler = asyncHandler(async (req: Request, res: Respo
 });
 
 export const approveVerificationHandler = asyncHandler(async (req: Request, res: Response) => {
-  ok(res, await verificationService.approveVerification(req.user!.sub, req.params.reviewId, req.body?.decisionNote));
+  const verification = await verificationService.approveVerification(req.user!.sub, req.params.reviewId, req.body?.decisionNote);
+  notifyExpertChat(req.params.reviewId);
+  ok(res, verification);
 });
 
 export const returnVerificationHandler = asyncHandler(async (req: Request, res: Response) => {
-  ok(res, await verificationService.returnVerification(req.user!.sub, req.params.reviewId, req.body.reason));
+  const verification = await verificationService.returnVerification(req.user!.sub, req.params.reviewId, req.body.reason);
+  notifyExpertChat(req.params.reviewId);
+  ok(res, verification);
 });
 
 export const listVerificationQueueHandler = asyncHandler(async (req: Request, res: Response) => {

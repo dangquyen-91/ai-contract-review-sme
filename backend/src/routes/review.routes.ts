@@ -27,10 +27,23 @@ import {
 } from '../controllers/verification.controller';
 import { reviewIdParamSchema } from '../validations/review.validation';
 import { analysisFocusBodySchema } from '../validations/contract.validation';
-import { listExpertMessagesHandler, sendExpertMessageHandler } from '../controllers/expertChat.controller';
+import {
+  bookExpertMeetingHandler,
+  getExpertMeetingHandler,
+  listFreeSlotsHandler,
+  issueChatTicketHandler,
+  listExpertMessagesHandler,
+  sendExpertMessageHandler,
+  updateExpertMeetingHandler,
+} from '../controllers/expertChat.controller';
 import { getExpertFeedbackHandler, saveExpertFeedbackHandler } from '../controllers/expertFeedback.controller';
 import { getReviewCriteriaHandler } from '../controllers/criteria.controller';
-import { expertChatQuerySchema, sendExpertMessageSchema } from '../validations/expertChat.validation';
+import { expertChatQuerySchema, expertChatTicketSchema, sendExpertMessageSchema } from '../validations/expertChat.validation';
+import {
+  bookExpertMeetingSchema,
+  expertMeetingQuerySchema,
+  updateExpertMeetingSchema,
+} from '../validations/expertMeeting.validation';
 import { expertFeedbackQuerySchema, saveExpertFeedbackSchema } from '../validations/expertFeedback.validation';
 import {
   addFindingBodySchema,
@@ -62,6 +75,43 @@ router.post(
   requireRole('owner', 'staff', 'user', 'expert'),
   validate({ params: reviewIdParamSchema, body: sendExpertMessageSchema }),
   sendExpertMessageHandler,
+);
+
+// Short-lived pass to open the chat WebSocket (see expertChatRealtime.service.ts).
+router.post(
+  '/:reviewId/verification/chat-ticket',
+  requireRole('owner', 'staff', 'user', 'expert'),
+  validate({ params: reviewIdParamSchema, body: expertChatTicketSchema }),
+  issueChatTicketHandler,
+);
+
+// Online meeting: the requester books, the expert confirms with a Google Meet link and writes the minutes.
+router.get(
+  '/:reviewId/verification/meeting',
+  requireRole('owner', 'staff', 'user', 'expert'),
+  validate({ params: reviewIdParamSchema, query: expertMeetingQuerySchema }),
+  getExpertMeetingHandler,
+);
+
+router.get(
+  '/:reviewId/verification/meeting/slots',
+  requireRole('owner', 'staff', 'user'),
+  validate({ params: reviewIdParamSchema, query: expertMeetingQuerySchema }),
+  listFreeSlotsHandler,
+);
+
+router.post(
+  '/:reviewId/verification/meeting',
+  requireRole('owner', 'staff', 'user'),
+  validate({ params: reviewIdParamSchema, body: bookExpertMeetingSchema }),
+  bookExpertMeetingHandler,
+);
+
+router.patch(
+  '/:reviewId/verification/meeting',
+  requireRole('owner', 'staff', 'user', 'expert'),
+  validate({ params: reviewIdParamSchema, body: updateExpertMeetingSchema }),
+  updateExpertMeetingHandler,
 );
 
 router.get(

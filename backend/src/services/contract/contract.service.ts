@@ -9,6 +9,7 @@ import { ChatMessageModel } from '../../models/chatMessage.model';
 import { ReviewModel } from '../../models/review.model';
 import { UserModel } from '../../models/user.model';
 import { ExpertFeedbackModel } from '../../models/expertFeedback.model';
+import { ExpertMeetingModel } from '../../models/expertMeeting.model';
 import { ExpertReviewModel } from '../../models/expertReview.model';
 import { CreateContractInput, ListContractsQuery } from '../../validations/contract.validation';
 import { logger } from '../../config/logger';
@@ -496,6 +497,7 @@ export async function deleteContract(orgId: string, id: string) {
 
     await RiskFindingModel.deleteMany({ contractVersionId: { $in: versionIds } }).session(session);
     await ExpertReviewModel.deleteMany({ contractId: id }).session(session);
+    await ExpertMeetingModel.deleteMany({ contractId: id }).session(session);
     // Star ratings stay in the expert's statistics; comments may quote the contract.
     await ExpertFeedbackModel.updateMany({ contractId: id }, { $unset: { comment: '' } }).session(session);
     await ReviewModel.deleteMany({ contractId: id }).session(session);

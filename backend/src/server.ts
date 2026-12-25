@@ -12,6 +12,7 @@ import {
 } from './services/legal/legalKnowledgeIngest.service';
 import { seedDefaultContractProfiles } from './services/contract/contractProfile.service';
 import { startBackgroundWorkers, stopBackgroundWork } from './services/workers.service';
+import { attachExpertChat, closeExpertChat } from './services/review/expertChatRealtime.service';
 import { OrganizationInvitationModel } from './models/organizationInvitation.model';
 import { initializeSubscriptionModels } from './models/subscription.model';
 import { seedPlans } from './services/billing/subscription.service';
@@ -48,8 +49,11 @@ async function bootstrap() {
     logger.info(`Swagger UI available at http://localhost:${env.PORT}/api-docs`);
   });
 
+  attachExpertChat(server);
+
   const shutdown = async (signal: string) => {
     logger.info(`${signal} received, shutting down gracefully`);
+    closeExpertChat();
     server.close(async () => {
       await stopBackgroundWork();
       await closeRedis();

@@ -13,6 +13,7 @@ import { VerificationProgress } from "./verification-progress";
 import { VerificationBackButton } from "./verification-back-button";
 import { VerificationViewControls } from "./verification-view-controls";
 import { ExpertChatLauncher } from "@/components/expert-consultation/expert-chat-launcher";
+import { ExpertMeetingLauncher } from "@/components/expert-consultation/expert-meeting-launcher";
 
 export function VerificationWorkspace({ reviewId, expertId, attempt }: { reviewId: string; expertId: string; attempt?: number }) {
   const controller = useVerificationController(reviewId, expertId, attempt);
@@ -33,7 +34,11 @@ export function VerificationWorkspace({ reviewId, expertId, attempt }: { reviewI
         controller={controller}
         chat={
           (typeof workspace.verification.expertId === "object" ? workspace.verification.expertId?._id : workspace.verification.expertId) === expertId ? (
-            <ExpertChatLauncher key={`${reviewId}:${workspace.verification.attempt}`} reviewId={reviewId} attempt={workspace.verification.attempt} title={workspace.contract.title} participant="expert" />
+            <>
+              <ExpertChatLauncher key={`chat:${reviewId}:${workspace.verification.attempt}`} reviewId={reviewId} attempt={workspace.verification.attempt} title={workspace.contract.title} participant="expert" />
+              <ExpertMeetingLauncher key={`meeting:${reviewId}:${workspace.verification.attempt}`} reviewId={reviewId} attempt={workspace.verification.attempt} title={workspace.contract.title} participant="expert"
+                findings={workspace.findings.map((finding) => ({ id: verificationFindingId(finding), title: finding.title }))} />
+            </>
           ) : undefined
         }
       />

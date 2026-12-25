@@ -10,5 +10,6 @@ export const routes = {
   expertVerification: "/expert-verification",
   expertOverview: "/expert-verification/overview",
   expertMyWork: "/expert-verification/my-work",
+  expertSchedule: "/expert-verification/schedule",
   home: (role: DashboardRole) => role === "administrator" ? "/admin" : role === "manager" ? "/management" : role === "expert" ? "/expert-verification/overview" : "/dashboard",
 };
