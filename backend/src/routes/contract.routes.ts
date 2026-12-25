@@ -59,22 +59,7 @@ import {
   findingParamSchema,
   listContractsQuerySchema,
   updateProposedRevisionBodySchema,
-  issueParamSchema,
-  issueDecisionBodySchema,
-  issueSourceQuerySchema,
-  approvalActionParamSchema,
-  approvalBodySchema,
-  issueProposalBodySchema,
 } from '../validations/contract.validation';
-import {
-  approvalActionHandler,
-  clearIssueDecisionHandler,
-  decideIssueHandler,
-  getContractIssuesHandler,
-  getNegotiationHandler,
-  updateProposalHandler,
-  exportNegotiationHandler,
-} from '../controllers/issue.controller';
 
 const router = Router();
 
@@ -100,33 +85,6 @@ router.get(
   '/:id/versions/compare',
   validate({ params: contractIdParamSchema, query: versionCompareQuerySchema }),
   compareContractVersionsHandler,
-);
-router.get('/:id/issues', validate({ params: contractIdParamSchema }), getContractIssuesHandler);
-router.put(
-  '/:id/issues/:code',
-  requireRole(...CONTRACT_REVIEW_ROLES),
-  validate({ params: issueParamSchema, body: issueDecisionBodySchema }),
-  decideIssueHandler,
-);
-router.delete(
-  '/:id/issues/:code',
-  requireRole(...CONTRACT_REVIEW_ROLES),
-  validate({ params: issueParamSchema, query: issueSourceQuerySchema }),
-  clearIssueDecisionHandler,
-);
-router.put(
-  '/:id/issues/:code/proposal',
-  requireRole(...CONTRACT_REVIEW_ROLES),
-  validate({ params: issueParamSchema, body: issueProposalBodySchema }),
-  updateProposalHandler,
-);
-router.get('/:id/negotiation', validate({ params: contractIdParamSchema }), getNegotiationHandler);
-router.get('/:id/negotiation/docx', validate({ params: contractIdParamSchema }), exportNegotiationHandler);
-router.post(
-  '/:id/approval/:action',
-  requireRole('owner', 'staff'),
-  validate({ params: approvalActionParamSchema, body: approvalBodySchema }),
-  approvalActionHandler,
 );
 router.get('/:id/version-match', validate({ params: contractIdParamSchema }), getVersionMatchHandler);
 router.post(

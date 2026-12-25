@@ -7,7 +7,6 @@ const tabLabels: Record<ContractDetailTab, string> = {
   overview: "Tổng quan",
   risks: "Vấn đề & văn bản",
   criteria: "Bảng tiêu chí",
-  issues: "Xử lý vấn đề",
   terms: "Thông tin chính",
   chat: "Chat với AI",
   versions: "Phiên bản",

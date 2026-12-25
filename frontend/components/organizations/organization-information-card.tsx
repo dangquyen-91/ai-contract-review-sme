@@ -4,7 +4,6 @@ import { useState } from "react";
 import { Building2, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { OrganizationEditDialog } from "./organization-edit-dialog";
-import { OrganizationIndustryDialog } from "./organization-industry-dialog";
 import { useIndustryOptions } from "@/hooks/organizations/use-industry-options";
 
 export function OrganizationInformationCard({ organization, roleLabel }: {
@@ -12,7 +11,6 @@ export function OrganizationInformationCard({ organization, roleLabel }: {
   roleLabel: string;
 }) {
   const [editing, setEditing] = useState(false);
-  const [editingIndustry, setEditingIndustry] = useState(false);
   const industries = useIndustryOptions();
   const industryName = industries.find((item) => item.code === organization.industry)?.name ?? organization.industry;
   return <section className="min-w-0 rounded-[14px] border border-border bg-card p-5 text-card-foreground shadow-sm sm:p-6">
@@ -27,8 +25,7 @@ export function OrganizationInformationCard({ organization, roleLabel }: {
     <dl className="mt-4 grid gap-3 border-t border-border pt-4 text-sm">
       {[{ label: "Mã số thuế", value: organization.taxCode }, { label: "Địa chỉ", value: organization.address }, { label: "Ngành kinh doanh", value: industryName }, { label: "Vai trò của bạn", value: roleLabel }].map(({ label, value }) => <div key={label} className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-3"><dt className="text-muted-foreground">{label}</dt><dd className="m-0 break-words font-medium">{value || "Chưa cập nhật"}</dd></div>)}
     </dl>
-    <p className="mb-0 mt-3 text-xs leading-5 text-muted-foreground">Ngành giúp AI kiểm tra thêm các điểm riêng của lĩnh vực khi rà soát hợp đồng. <Button variant="link" size="sm" className="h-auto p-0 text-xs" onClick={() => setEditingIndustry(true)}>{organization.industry ? "Đổi ngành" : "Chọn ngành"}</Button></p>
+    <p className="mb-0 mt-3 text-xs leading-5 text-muted-foreground">Ngành giúp AI kiểm tra thêm các điểm riêng của lĩnh vực khi rà soát hợp đồng. Ngành được chọn khi tạo tổ chức và không thay đổi được.</p>
     {editing && <OrganizationEditDialog organization={organization} onClose={() => setEditing(false)} />}
-    {editingIndustry && <OrganizationIndustryDialog organizationId={organization.id} industry={organization.industry ?? null} options={industries} onClose={() => setEditingIndustry(false)} />}
   </section>;
 }

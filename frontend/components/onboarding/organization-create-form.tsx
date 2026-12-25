@@ -184,6 +184,9 @@ export function OrganizationCreateForm({
                   />
                 )}
               />
+              <p className="m-0 text-xs text-muted-foreground">
+                Ngành không thay đổi được sau khi tạo tổ chức.
+              </p>
               {errors.industry && (
                 <p role="alert" className="text-xs text-destructive">
                   {errors.industry.message}

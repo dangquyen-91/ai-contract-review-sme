@@ -121,38 +121,3 @@ export const updateProposedRevisionBodySchema = z
   .refine((v) => v.revisedText !== undefined || v.reason !== undefined, {
     message: 'Vui lòng nhập nội dung sửa đổi hoặc lý do.',
   });
-
-const issueSourceSchema = z.enum(['playbook', 'document', 'company']);
-
-export const issueParamSchema = contractIdParamSchema.extend({
-  code: z.string().regex(/^[A-Za-z0-9_-]{1,40}$/, 'Mã tiêu chí không hợp lệ.'),
-});
-
-export const issueDecisionBodySchema = z
-  .object({
-    source: issueSourceSchema,
-    decision: z.enum(['request_change', 'accept_risk']),
-    note: z.string().trim().max(2000).optional(),
-  })
-  .strict();
-
-export const issueSourceQuerySchema = z.object({ source: issueSourceSchema });
-
-export const approvalActionParamSchema = contractIdParamSchema.extend({
-  action: z.enum(['submit', 'approve', 'reject']),
-});
-
-export const approvalBodySchema = z
-  .object({ note: z.string().trim().max(2000).optional() })
-  .strict();
-
-export const issueProposalBodySchema = z
-  .object({
-    source: issueSourceSchema,
-    revisedText: z.string().max(10000).nullable().optional(),
-    reason: z.string().max(2000).nullable().optional(),
-  })
-  .strict()
-  .refine((v) => v.revisedText !== undefined || v.reason !== undefined, {
-    message: 'Vui lòng nhập nội dung đề xuất hoặc lý do.',
-  });

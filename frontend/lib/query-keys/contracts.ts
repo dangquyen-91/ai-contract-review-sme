@@ -27,11 +27,6 @@ export const contractMutationKeys = {
   review: ["contracts", "review"] as const,
 };
 
-export const issueKeys = {
-  list: (contractId: string) => ["contracts", contractId, "issues"] as const,
-  negotiation: (contractId: string) => ["contracts", contractId, "negotiation"] as const,
-};
-
 export const criteriaKeys = {
   review: (reviewId: string) => ["criteria", "review", reviewId] as const,
   scope: (contractId: string) => ["criteria", "scope", contractId] as const,

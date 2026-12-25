@@ -5,8 +5,6 @@ import { ReportPageHeader } from "./report-page-header";
 import styles from "./reports.module.css";
 import { Button } from "@/components/ui/button";
 import { useReport } from "@/hooks/reports/use-report";
-import { useContractReport } from "@/hooks/reports/use-contract-report";
-import { contractStatusCards } from "./contract-management-report";
 import { reportCsv } from "@/lib/reports/report-format";
 import type { ReportFilters as Filters } from "@/types/reports";
 import { ReportFilters } from "./report-filters";
@@ -39,8 +37,6 @@ export function ReportsOverview({
   const [filters, setFilters] = useState(initialFilters);
   const [applied, setApplied] = useState(initialFilters);
   const query = useReport(applied, role, scopeId);
-  // The owner's issue figures join the top row of cards; only owners may read them.
-  const contracts = useContractReport(undefined, { enabled: organizationOnly });
   const report = query.data;
   const ready = !!report && !query.isPlaceholderData && !query.isError;
 
@@ -150,7 +146,6 @@ export function ReportsOverview({
           </div>
           <ReportMetrics
             report={report}
-            extra={organizationOnly ? contractStatusCards(contracts.data, contracts.isPending) : undefined}
           />
           <div className={styles.sectionTitle}>
             <h2>Phân tích chi tiết</h2>
