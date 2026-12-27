@@ -1,12 +1,9 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { FileText, ShieldCheck, Upload } from "lucide-react";
-import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import { useSubmitVerification } from "@/hooks/organizations/use-organizations";
-import { licenseFileError, licenseTypes, licenseUrl } from "@/lib/organizations/verification";
+import { FileText, ShieldCheck } from "lucide-react";
+import { licenseUrl } from "@/lib/organizations/verification";
 import type { OrganizationVerification } from "@/types/organization";
+import { LicenseUploadButton } from "./license-upload-button";
 import { VerificationBadge } from "./verification-badge";
 
 const guidance = {
@@ -18,24 +15,7 @@ const guidance = {
 
 /** The Owner sends the business license and follows the Manager's decision. */
 export function OrganizationVerificationCard({ organizationId, verification }: { organizationId: string; verification: OrganizationVerification }) {
-  const input = useRef<HTMLInputElement>(null);
-  const [fileError, setFileError] = useState<string | null>(null);
-  const mutation = useSubmitVerification(organizationId);
   const { status } = verification;
-  const error = fileError ?? mutation.error?.message;
-
-  async function send(file: File) {
-    mutation.reset();
-    const problem = licenseFileError(file);
-    setFileError(problem);
-    if (problem) return;
-    try {
-      await mutation.mutateAsync(file);
-      toast.success("Đã gửi giấy phép kinh doanh. Vui lòng chờ duyệt.");
-    } catch {
-      /* Mutation error is displayed below. */
-    }
-  }
 
   return (
     <section aria-labelledby="organization-verification-heading" className="mt-5 rounded-[14px] border border-border bg-card p-5 text-card-foreground shadow-sm sm:p-6">
@@ -54,25 +34,8 @@ export function OrganizationVerificationCard({ organizationId, verification }: {
               <FileText className="size-4 shrink-0" aria-hidden="true" /><span className="truncate">{verification.fileName}</span>
             </a>
           )}
-          {error && <p role="alert" className="mt-3 text-sm text-destructive">{error}</p>}
         </div>
-        {status !== "verified" && <>
-          <input
-            ref={input}
-            type="file"
-            hidden
-            accept={licenseTypes.join(",")}
-            aria-label="Tệp giấy phép kinh doanh"
-            onChange={(event) => {
-              const file = event.target.files?.[0];
-              event.target.value = "";
-              if (file) void send(file);
-            }}
-          />
-          <Button size="sm" variant={status === "pending" ? "outline" : "default"} loading={mutation.isPending} onClick={() => input.current?.click()}>
-            <Upload aria-hidden="true" />{status === "unverified" ? "Gửi giấy phép" : "Gửi lại giấy phép"}
-          </Button>
-        </>}
+        {status !== "verified" && <LicenseUploadButton organizationId={organizationId} status={status} />}
       </div>
     </section>
   );

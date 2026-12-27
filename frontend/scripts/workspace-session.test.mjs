@@ -80,6 +80,8 @@ test("the quota panel shows the allowance of the account's only workspace", () =
   ];
   const { QuotaScopePicker } = load("../components/workspace/quota-scope-picker.tsx", {
     "react/jsx-runtime": jsxRuntime,
+    "next/link": { default: ({ href, children }) => jsxRuntime.jsx("a", { href, children }) },
+    "@/config/routes": { routes: { settings: "/settings", subscription: "/subscription" } },
     "@/components/layouts/dashboard/workspace-icon": { WorkspaceIcon: () => null },
     "@/hooks/dashboard/use-workspace-allowance": { useWorkspaceAllowance: () => ({ user, workspaces }) },
     "@/lib/workspace/quota-label": quotaLabel,
@@ -90,6 +92,17 @@ test("the quota panel shows the allowance of the account's only workspace", () =
   assert.match(html, /lượt rà soát còn lại của tổ chức/);
   assert.doesNotMatch(html, /Lê Thu Hà/);
   assert.match(render("drafting"), /aria-label="Còn 9\/10 lượt soạn thảo"/);
+  Object.assign(workspaces[0], { status: "unsubscribed", plan: null });
+  assert.match(render("drafting"), /Liên hệ chủ tổ chức/);
+  workspaces[0].role = "owner";
+  html = render("drafting");
+  assert.doesNotMatch(html, /Liên hệ chủ tổ chức/);
+  assert.match(html, /href="\/settings"/);
+  assert.match(html, /href="\/subscription"/);
+  workspaces[0].status = "expired";
+  html = render("drafting");
+  assert.match(html, /Gia hạn gói/);
+  assert.doesNotMatch(html, /href="\/settings"/);
   user = { organizationMembership: null };
   html = render("analysis");
   assert.match(html, /Lê Thu Hà/);

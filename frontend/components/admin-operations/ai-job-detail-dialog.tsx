@@ -21,10 +21,10 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } f
 import {
   aiJobBadge,
   aiJobElapsedMs,
-  aiJobErrorLabels,
   aiJobStageLabels,
   aiJobSteps,
   canCancelAiJob,
+  describeAiJobError,
   formatDuration,
   type AiJobStepState,
 } from "@/lib/admin/ai-job-labels";
@@ -84,16 +84,19 @@ function Outcome({ job }: { job: AiJob }) {
         </div>
       </div>
     );
-  if (job.status === "failed")
+  if (job.status === "failed") {
+    const { title, detail, technical } = describeAiJobError(job);
     return (
       <div role="note" className="flex gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-red-800">
         <AlertTriangle size={20} className="mt-0.5 shrink-0" aria-hidden="true" />
         <div className="min-w-0">
-          <p className="font-semibold">{job.errorCode ? aiJobErrorLabels[job.errorCode] : "Rà soát thất bại"}</p>
-          {job.error && <p className="mt-1 wrap-break-word text-sm">{job.error}</p>}
+          <p className="font-semibold">{title}</p>
+          {detail && <p className="mt-1 wrap-anywhere text-sm">{detail}</p>}
+          {technical && <p className="mt-1 wrap-anywhere text-xs text-red-800/80">{technical}</p>}
         </div>
       </div>
     );
+  }
   if (job.stuck)
     return (
       <div role="note" className="flex gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-amber-900">
@@ -122,7 +125,7 @@ export function AiJobDetailDialog({
   const steps = job ? aiJobSteps(job) : [];
   return (
     <Dialog open={job !== null} onOpenChange={(open) => { if (!open) onClose(); }}>
-      <DialogContent className="gap-0 overflow-hidden p-0 sm:max-w-2xl">
+      <DialogContent className="grid-cols-[minmax(0,1fr)] gap-0 overflow-x-hidden p-0 sm:max-w-2xl">
         <div className={`flex items-start gap-4 border-b border-slate-200 bg-linear-to-br ${tone.band} to-white px-6 pt-6 pb-5 pr-12`}>
           <span className={`grid size-12 shrink-0 place-items-center rounded-xl shadow-sm ${tone.tile}`}>
             <FileText size={22} aria-hidden="true" />
@@ -134,14 +137,14 @@ export function AiJobDetailDialog({
           </div>
         </div>
         {job && (
-          <div className="grid gap-5 px-6 py-5 text-sm">
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-5 px-6 py-5 text-sm">
             <Outcome job={job} />
             <dl className="grid gap-3 sm:grid-cols-3">
               <Stat icon={<Timer size={13} aria-hidden="true" />} label="Thời gian xử lý" value={formatDuration(aiJobElapsedMs(job, now))} strong />
               <Stat icon={<CalendarClock size={13} aria-hidden="true" />} label="Tạo lúc" value={formatVietnamDateTime(job.createdAt)} />
               <Stat icon={<Flag size={13} aria-hidden="true" />} label="Kết thúc lúc" value={job.finishedAt ? formatVietnamDateTime(job.finishedAt) : "Chưa kết thúc"} />
             </dl>
-            <div className="grid gap-5 sm:grid-cols-[1fr_1.1fr]">
+            <div className="grid gap-5 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
               <section aria-labelledby="job-steps">
                 <h3 id="job-steps" className="mb-3 text-xs font-semibold uppercase tracking-wide text-slate-500">Tiến trình</h3>
                 <ol>
@@ -166,7 +169,7 @@ export function AiJobDetailDialog({
                   </p>
                 )}
               </section>
-              <section aria-labelledby="job-people" className="grid content-start gap-3">
+              <section aria-labelledby="job-people" className="grid grid-cols-[minmax(0,1fr)] content-start gap-3">
                 <h3 id="job-people" className="text-xs font-semibold uppercase tracking-wide text-slate-500">Tài khoản</h3>
                 <Person
                   icon={<Building2 size={18} aria-hidden="true" />}

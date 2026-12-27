@@ -9,6 +9,7 @@ import { ContractModel } from '../../models/contract.model';
 import { ContractVersionModel } from '../../models/contractVersion.model';
 import { RiskFindingModel } from '../../models/riskFinding.model';
 import { REVIEW_STAGES, ReviewModel } from '../../models/review.model';
+import { withAiFeature } from '../ai/aiUsage.service';
 import { withStoredLlmResponses } from '../ai/llmResponseStore.service';
 import { segmentClauses } from '../analysis/clause.service';
 import { generateContractSummary } from '../analysis/summary.service';
@@ -307,7 +308,7 @@ async function recordFailure(job: Job<ReviewJobData>, err: unknown) {
 
 export async function processReview(job: Job<ReviewJobData>): Promise<void> {
   try {
-    await runReview(job);
+    await withAiFeature('analysis', () => runReview(job));
   } catch (err) {
     await recordFailure(job, err);
     throw err;

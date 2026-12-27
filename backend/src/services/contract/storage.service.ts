@@ -1,5 +1,6 @@
 import { UploadApiResponse } from 'cloudinary';
-import { cloudinary, isCloudinaryConfigured } from '../../config/cloudinary';
+import { cloudinary, cloudinaryAgent, isCloudinaryConfigured } from '../../config/cloudinary';
+import { logger } from '../../config/logger';
 import { AppError } from '../../errors/AppError';
 
 export const PRIVATE_DELIVERY_TYPE = 'private';
@@ -76,9 +77,13 @@ export async function uploadPrivateFile(
         filename_override: originalName,
         use_filename: true,
         unique_filename: true,
+        agent: cloudinaryAgent,
       },
       (error, uploadResult) => {
-        if (error || !uploadResult) return reject(error);
+        if (error || !uploadResult) {
+          logger.error('Could not store the file on Cloudinary', { error: error?.message, code: error?.http_code });
+          return reject(new AppError('Chưa lưu được tệp do kết nối tới dịch vụ lưu trữ bị gián đoạn. Vui lòng thử lại.', 503));
+        }
         resolve(uploadResult);
       },
     );

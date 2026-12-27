@@ -1,4 +1,4 @@
-// Unit test cases for DRF-09 requestAssistant (UTCID01–UTCID13 in the test-case sheet).
+// Unit test cases for DRF-09 requestAssistant (UTCID01–UTCID16 in the test-case sheet).
 const {
   start, stop, business, createDraft, studioDraft, assistantInput, aiProposes, requestAssistant, expectError, llm, stored, draftingUsed,
   ContractDraftModel, DraftAssistantProposalModel, missingId,
@@ -142,4 +142,34 @@ test('UTCID13: without a configured AI model the request is refused and the unit
   }
   expect(llm.generateJson).not.toHaveBeenCalled();
   expect(await draftingUsed(company.id)).toBe(0);
+});
+
+test('UTCID14: the AI sees short block codes, and a code it returns is mapped back to its block', async () => {
+  const { ownerActor } = await business();
+  const { draft, blocks, title } = await studioDraft(ownerActor);
+  const code = `B${blocks.indexOf(title) + 1}`;
+  aiProposes({ blocks: [{ action: 'replace', blockId: code, text: 'HỢP ĐỒNG DỊCH VỤ TƯ VẤN' }] });
+  const proposal = await requestAssistant(ownerActor, draft.id, assistantInput(draft, { blockIds: [title.id] }));
+  expect(proposal.changes.blocks).toEqual([{ action: 'replace', blockId: title.id, before: 'HỢP ĐỒNG DỊCH VỤ', after: 'HỢP ĐỒNG DỊCH VỤ TƯ VẤN' }]);
+  const data = llm.generateJson.mock.calls[0][0].split('DATA: ').at(-1);
+  expect(data).toContain(`"selected":["${code}"]`);
+  for (const block of blocks) expect(data).not.toContain(block.id);
+});
+
+test('UTCID15: paragraphs added separately after one block become one insertion in the same order', async () => {
+  const { ownerActor } = await business();
+  const { draft, title } = await studioDraft(ownerActor);
+  aiProposes({ blocks: ['Điều 9. Bảo mật', 'Hai bên giữ bí mật thông tin.'].map((text) => ({ action: 'insertAfter', blockId: title.id, text })) });
+  const proposal = await requestAssistant(ownerActor, draft.id, assistantInput(draft));
+  expect(proposal.changes.blocks).toMatchObject([{ action: 'insertAfter', blockId: title.id, after: 'Điều 9. Bảo mật\nHai bên giữ bí mật thông tin.' }]);
+  expect(llm.generateJson).toHaveBeenCalledTimes(1);
+});
+
+test('UTCID16: the retry tells the AI which block was refused and which fields to change instead', async () => {
+  const { ownerActor } = await business();
+  const { draft, blocks, field } = await studioDraft(ownerActor);
+  const code = `B${blocks.indexOf(field) + 1}`;
+  aiProposes({ blocks: [{ action: 'replace', blockId: code, text: 'Số: 999' }] });
+  await expectError(requestAssistant(ownerActor, draft.id, assistantInput(draft)), OUT_OF_SCOPE, 502);
+  expect(llm.generateJson.mock.calls[1][0]).toContain(`Block ${code} cannot be replaced: it holds the fields ${field.keys.join(', ')}.`);
 });

@@ -81,7 +81,7 @@ export function OwnerOverview({
           Tải hợp đồng mới <Icon name="arrow" />
         </Button>
       </header>
-      <VerificationNotice verification={data.organization.verification} />
+      <VerificationNotice organizationId={data.organization.id} verification={data.organization.verification} />
       <StatGrid label="Chỉ số hợp đồng hiện tại">
         {currentMetrics.map((metric) => (
           <StatCard

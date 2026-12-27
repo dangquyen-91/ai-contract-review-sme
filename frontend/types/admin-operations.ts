@@ -28,6 +28,25 @@ export type AiJobOverview = {
   usage: { kind: AiUsageKind; succeeded: number; failed: number; units: number }[];
 };
 
+export type AiFeature = AiUsageKind | "content" | "other";
+export type AiKeyState = "ok" | "limited" | "invalid";
+type AiTokenTotals = { calls: number; inputTokens: number; outputTokens: number; costVnd: number };
+/** Tokens counted by LawScan and their estimated cost; Google does not report what is left on a key. */
+export type AiUsageReport = {
+  computedAt: string;
+  month: string;
+  model: string;
+  usdVndRate: number;
+  since: string | null;
+  today: AiTokenTotals;
+  thisMonth: AiTokenTotals;
+  features: (AiTokenTotals & { feature: AiFeature; units: number | null; costPerUnitVnd: number | null })[];
+  unpricedModels: string[];
+  budget: { amountVnd: number | null; usedPercent: number | null; level: "none" | "ok" | "warning" | "exceeded" };
+  key: { configured: boolean; last4: string | null; state: AiKeyState | null; message: string | null; seenAt: string | null };
+  otherKeysFailing: { last4: string; state: AiKeyState; message: string | null; seenAt: string }[];
+};
+
 /** One contract review job. Only the contract title is shown, never its text. */
 export type AiJob = {
   id: string;
@@ -66,7 +85,7 @@ export type AuditGroup =
   | "draft"
   | "verification";
 /** Groups an organization Owner sees in the activity log. */
-export const organizationActivityGroups = ["contract", "review", "draft", "verification", "member", "invitation", "subscription", "payment"] as const satisfies readonly AuditGroup[];
+export const organizationActivityGroups = ["organization", "contract", "review", "draft", "verification", "member", "invitation", "subscription", "payment"] as const satisfies readonly AuditGroup[];
 
 export type AuditEvent = {
   id: string;

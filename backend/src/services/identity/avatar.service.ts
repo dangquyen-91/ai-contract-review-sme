@@ -1,6 +1,6 @@
 import { randomUUID } from 'crypto';
 import type { UploadApiResponse } from 'cloudinary';
-import { cloudinary, isCloudinaryConfigured } from '../../config/cloudinary';
+import { cloudinary, cloudinaryAgent, isCloudinaryConfigured } from '../../config/cloudinary';
 import { AppError } from '../../errors/AppError';
 import { logger } from '../../config/logger';
 
@@ -30,6 +30,7 @@ export async function uploadAvatar(buffer: Buffer, mime: string) {
           public_id: randomUUID(),
           resource_type: 'image',
           format: 'webp',
+          agent: cloudinaryAgent,
           transformation: [{ width: 512, height: 512, crop: 'fill', gravity: 'auto' }],
         },
         (error, uploaded) => {

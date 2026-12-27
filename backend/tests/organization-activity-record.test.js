@@ -1,6 +1,7 @@
-// Unit test cases for ORG-06 recordActivity (UTCID01–UTCID07 in the test-case sheet).
+// Unit test cases for ORG-06 recordActivity (UTCID01–UTCID08 in the test-case sheet).
 const h = require('./helpers/contracts');
 const { AuditEventModel } = require('../dist/models/auditEvent.model');
+const { ContractVersionModel } = require('../dist/models/contractVersion.model');
 const { recordActivity } = require('../dist/services/audit/activity.service');
 
 beforeAll(h.start);
@@ -63,4 +64,16 @@ test('UTCID07: an upload rejected before it is stored records nothing', async ()
   const rejected = await h.upload(space, { buffer: Buffer.from('not a contract file'), name: 'ghi-chu.txt', type: 'text/plain' });
   expect(rejected.status).toBeGreaterThanOrEqual(400);
   expect(await eventsOf(space)).toEqual([]);
+});
+
+test('UTCID08: a new version of a contract is recorded under the contract title', async () => {
+  const space = await h.business();
+  const uploaded = await h.upload(space, { buffer: Buffer.from('%PDF-1.4 record version one') });
+  const id = String(uploaded.body.data._id ?? uploaded.body.data.id);
+  await ContractVersionModel.updateMany({ contractId: id }, { $set: { extractionStatus: 'completed' } });
+  const added = await h.upload(space, { path: `/contracts/${id}/versions`, buffer: Buffer.from('%PDF-1.4 record version two') });
+  expect(added.status).toBe(202);
+  const events = await eventsOf(space);
+  expect(events.map((event) => event.action)).toEqual(['contract.upload', 'contract.version_upload']);
+  expect(events[1].target).toMatchObject({ type: 'contract', id, label: uploaded.body.data.title });
 });

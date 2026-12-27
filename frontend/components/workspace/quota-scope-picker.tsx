@@ -1,6 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { WorkspaceIcon } from "@/components/layouts/dashboard/workspace-icon";
+import { routes } from "@/config/routes";
 import { useWorkspaceAllowance } from "@/hooks/dashboard/use-workspace-allowance";
 import { quotaUnitName, workspaceQuotaLabel, type QuotaKind } from "@/lib/workspace/quota-label";
 import type { Workspace, WorkspaceSummary } from "@/types/auth";
@@ -14,6 +16,23 @@ export function QuotaScopePicker({ kind }: { kind: QuotaKind; disabled?: boolean
   if (!user) return null;
   const key: Workspace = user.organizationMembership ? "organization" : "personal";
   return <QuotaAllowance workspace={workspaces.find((item) => item.key === key)} kind={kind} scope={key} />;
+}
+
+/** What the Owner can do: an organization without any plan may still be waiting for its license approval. */
+function OwnerActions({ status }: { status: WorkspaceSummary["status"] }) {
+  const link = "font-semibold underline underline-offset-2";
+  return (
+    <>
+      {" · "}
+      {status === "unsubscribed" && (
+        <>
+          <Link href={routes.settings} className={link}>Kiểm tra xác thực doanh nghiệp</Link>
+          {" hoặc "}
+        </>
+      )}
+      <Link href={routes.subscription} className={link}>{status === "unsubscribed" ? "xem gói dịch vụ" : "Gia hạn gói"}</Link>
+    </>
+  );
 }
 
 /** Read-only allowance of the account's workspace. */
@@ -69,7 +88,7 @@ function QuotaAllowance({ workspace, kind, scope }: { workspace?: WorkspaceSumma
         ) : (
           <p className="mb-0 mt-1 text-xs text-amber-700">
             {workspaceQuotaLabel(workspace, kind)}
-            {scope === "organization" ? " · Liên hệ chủ tổ chức để gia hạn." : "."}
+            {scope === "personal" ? "." : workspace.role === "owner" ? <OwnerActions status={workspace.status} /> : " · Liên hệ chủ tổ chức để được hỗ trợ."}
           </p>
         )}
       </div>

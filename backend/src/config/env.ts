@@ -51,6 +51,8 @@ const envSchema = z.object({
   GEMINI_API_KEY: z.string().optional(),
   GEMINI_MODEL: z.string().default('gemini-3.1-flash-lite'),
   GEMINI_EMBEDDING_MODEL: z.string().default('gemini-embedding-001'),
+  // Converts Google's USD prices for the Administrator's cost estimate.
+  USD_VND_RATE: z.coerce.number().min(1000).max(100000).default(26000),
   LEGAL_EMBED_TOKENS_PER_MINUTE: z.coerce.number().int().min(1000).default(30000),
   LEGAL_EMBED_REQUESTS_PER_MINUTE: z.coerce.number().int().min(1).default(100),
 

@@ -1,10 +1,10 @@
 import Link from "next/link";
-import { Button } from "@/components/ui/button";
 import { routes } from "@/config/routes";
 import type { OrganizationVerification } from "@/types/organization";
+import { LicenseUploadButton } from "./license-upload-button";
 
 /** Reminds the Owner on the overview until a Manager approves the business license. */
-export function VerificationNotice({ verification }: { verification?: OrganizationVerification }) {
+export function VerificationNotice({ organizationId, verification }: { organizationId: string; verification?: OrganizationVerification }) {
   if (!verification || verification.status === "verified") return null;
   const { status, reason } = verification;
   const pending = status === "pending";
@@ -23,10 +23,17 @@ export function VerificationNotice({ verification }: { verification?: Organizati
             ? "7 ngày dùng thử AI bắt đầu từ ngày được duyệt. Trong lúc chờ, bạn vẫn có thể tải hợp đồng lên và mời thành viên."
             : "Gửi giấy phép kinh doanh để dùng AI và mua gói. 7 ngày dùng thử bắt đầu từ ngày được duyệt."}
         </p>
+        {!pending && (
+          <p className="m-0">
+            Tên và mã số thuế trên giấy phải khớp với <Link href={routes.settings} className="font-semibold underline underline-offset-2">thông tin tổ chức</Link>. Nhận tệp PDF, PNG hoặc JPG, tối đa 10 MB.
+          </p>
+        )}
       </div>
-      <Button asChild size="sm" variant={pending ? "outline" : "default"}>
-        <Link href={routes.settings}>{pending ? "Xem trạng thái" : status === "rejected" ? "Gửi lại giấy phép" : "Gửi giấy phép"}</Link>
-      </Button>
+      {pending ? (
+        <Link href={routes.settings} className="font-semibold underline underline-offset-2">Xem trạng thái</Link>
+      ) : (
+        <LicenseUploadButton organizationId={organizationId} status={status} />
+      )}
     </section>
   );
 }

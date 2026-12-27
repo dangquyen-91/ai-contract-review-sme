@@ -1,5 +1,11 @@
+import { AiUsageAlerts } from "@/components/admin-operations/ai-usage-alerts";
 import { RoleInsights } from "./role-insights";
 
 export function SystemOverview() {
-  return <RoleInsights role="administrator" heading />;
+  return (
+    <>
+      <AiUsageAlerts />
+      <RoleInsights role="administrator" heading />
+    </>
+  );
 }

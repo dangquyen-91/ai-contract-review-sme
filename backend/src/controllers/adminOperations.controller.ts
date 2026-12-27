@@ -2,6 +2,8 @@ import { asyncHandler } from '../utils/asyncHandler';
 import { ok, paginated } from '../utils/ApiResponse';
 import { aiJobListSchema, auditListSchema } from '../validations/adminOperations.validation';
 import { getAiJobOverview, listAiJobs } from '../services/reporting/aiJobs.service';
+import { getAiUsageReport, setAiBudget } from '../services/reporting/aiUsageReport.service';
+import { checkLlmKey } from '../services/ai/llm.service';
 import { cancelReviewAsAdministrator } from '../services/review/review.service';
 import { listAuditEvents, recordAudit, requestActor } from '../services/audit/audit.service';
 
@@ -31,6 +33,29 @@ export const cancelAiJobHandler = asyncHandler(async (req, res) => {
     changes: { status: { from: previousStatus, to: result.status }, refunded: result.status === 'cancelled' },
   });
   ok(res, result);
+});
+
+export const aiUsageHandler = asyncHandler(async (_req, res) => {
+  res.setHeader('Cache-Control', 'private, no-store');
+  ok(res, await getAiUsageReport());
+});
+
+export const setAiBudgetHandler = asyncHandler(async (req, res) => {
+  const { monthlyBudgetVnd } = req.body as { monthlyBudgetVnd: number | null };
+  const { previous } = await setAiBudget(monthlyBudgetVnd);
+  if (previous !== monthlyBudgetVnd) {
+    await recordAudit({
+      action: 'ai_job.budget_update',
+      actor: requestActor(req.user),
+      target: { type: 'ai_budget' },
+      changes: { monthlyBudgetVnd: { from: previous, to: monthlyBudgetVnd } },
+    });
+  }
+  ok(res, await getAiUsageReport());
+});
+
+export const checkAiKeyHandler = asyncHandler(async (_req, res) => {
+  ok(res, await checkLlmKey());
 });
 
 export const listAuditEventsHandler = asyncHandler(async (req, res) => {

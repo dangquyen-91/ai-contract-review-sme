@@ -183,7 +183,7 @@ export function StudioChat({
             disabled={readOnly || Boolean(studio.busy)}
             value={message}
             onChange={(event) => setMessage(event.target.value)}
-            className="mt-2.5 min-h-14 max-h-36 w-full resize-none border-0 bg-transparent text-[13px] leading-6 text-slate-700 outline-none placeholder:text-slate-400 disabled:opacity-50"
+            className="mt-2.5 min-h-14 max-h-36 w-full resize-none border-0 bg-transparent text-[13px] leading-6 text-slate-700 outline-none focus-visible:outline-none! placeholder:text-slate-400 disabled:opacity-50"
           />
           <div className="relative mt-1 flex items-center gap-1">
             <StudioChatTools

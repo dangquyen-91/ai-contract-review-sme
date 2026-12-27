@@ -208,7 +208,7 @@ export function ContractChat({ contractId, canAsk, contractTitle, canManagePlan 
                 disabled={chat.isLoading || Boolean(chat.error)}
                 readOnly={chat.isSending}
                 aria-describedby={`${id}-input-help`}
-                className="block max-h-40 min-h-14 w-full resize-none border-0 bg-transparent px-1 py-0.5 text-ui leading-6 text-slate-700 outline-none placeholder:text-slate-400 disabled:cursor-wait disabled:opacity-60"
+                className="block max-h-40 min-h-14 w-full resize-none border-0 bg-transparent px-1 py-0.5 text-ui leading-6 text-slate-700 outline-none focus-visible:outline-none! placeholder:text-slate-400 disabled:cursor-wait disabled:opacity-60"
               />
               <div className="mt-2 flex items-center justify-between gap-2">
                 <span className="pl-1 text-ui-caption tabular-nums text-slate-400">{chat.draft.length.toLocaleString("vi-VN")} / 2.000</span>

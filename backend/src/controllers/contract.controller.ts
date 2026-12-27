@@ -52,6 +52,7 @@ export const createContractVersionHandler = asyncHandler(async (req: Request, re
     file: { name: req.file.originalname, mimeType: req.file.mimetype, buffer: req.file.buffer },
     waitForExtraction: !respondAsync,
   });
+  await recordActivity(req.user, 'contract.version_upload', { type: 'contract', id: req.params.id, label: contract.title });
   if (respondAsync) res.set('Preference-Applied', 'respond-async');
   ok(res, contract, respondAsync ? 202 : 201);
 });

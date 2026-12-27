@@ -4,14 +4,13 @@ import { env } from '../../config/env';
 import { logger } from '../../config/logger';
 import { LegalSourceModel } from '../../models/legalSource.model';
 import { EMBEDDING_DIMENSIONS, LegalKnowledgeChunkModel } from '../../models/legalKnowledgeChunk.model';
-import { embedTexts, isLlmConfigured, rateLimitInfoOf } from '../ai/llm.service';
+import { embedTexts, estimateTokens, isLlmConfigured, rateLimitInfoOf } from '../ai/llm.service';
 import { CURRENT_EMBEDDING, embeddingInputOf, NEEDS_EMBEDDING } from './legalKnowledgeIngest.service';
 import { requestPlaybookRecheck } from '../playbook/playbookRelease.service';
 
 const LEGAL_INGESTION_QUEUE = 'legal-ingestion';
 const MAX_ATTEMPTS = 5;
 const EMBED_BATCH_SIZE = 20;
-const CHARS_PER_TOKEN = 2.5;
 const BUDGET_WINDOW_MS = 60_000;
 const MAX_INLINE_WAIT_MS = 5 * 60_000;
 const DEFAULT_RATE_LIMIT_WAIT_MS = 60_000;
@@ -54,9 +53,6 @@ class MinuteBudget {
 }
 
 const budget = new MinuteBudget(env.LEGAL_EMBED_TOKENS_PER_MINUTE, env.LEGAL_EMBED_REQUESTS_PER_MINUTE);
-
-const estimateTokens = (texts: string[]) =>
-  Math.ceil(texts.reduce((sum, t) => sum + t.length, 0) / CHARS_PER_TOKEN);
 
 export async function queueLegalIngestion(legalSourceId: string, delayMs = 0): Promise<string> {
   const jobId = `ingest-${legalSourceId}-${Date.now()}`;
@@ -146,6 +142,7 @@ async function runIngestion(job: Job<LegalIngestionJobData>): Promise<void> {
         taskType: 'RETRIEVAL_DOCUMENT',
         outputDimensionality: EMBEDDING_DIMENSIONS,
         retryAttempts: 1,
+        feature: 'content',
       });
       rateLimitedInARow = 0;
     } catch (err) {

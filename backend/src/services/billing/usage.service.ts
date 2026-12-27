@@ -5,6 +5,7 @@ import { UsageRunModel, SubscriptionPeriodModel } from '../../models/subscriptio
 import { assertUsageAvailable, type UsageKind } from './usagePolicy';
 import { assertUsageAccess, assertNoActiveReview, calculateUsageCost } from './usageAccess.service';
 import { isOrganizationVerified, lockSubscriptionOrganization, organizationNotVerified, resolveSubscription } from './subscription.service';
+import { withAiFeature } from '../ai/aiUsage.service';
 import { ContractModel } from '../../models/contract.model';
 import { findContractBilling, reviewChatLeft, settleContractCharge } from './contractCharge';
 
@@ -259,7 +260,7 @@ export async function withUsage<T>(
   const stopHeartbeat = keepUsageLeaseAlive(run.id, () => controller.abort());
   try {
     controller.signal.throwIfAborted();
-    const result = await work(controller.signal);
+    const result = await withAiFeature(input.kind, () => work(controller.signal));
     controller.signal.throwIfAborted();
     await finishUsage(input.orgId, run.id, true, result);
     return { runId: run.id, replayed: false, result };

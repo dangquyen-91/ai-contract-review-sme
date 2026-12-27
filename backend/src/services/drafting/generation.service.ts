@@ -109,7 +109,7 @@ Không đặt nghĩa vụ bảo mật tuyệt đối, tự miễn bảo hiểm h
 Nếu dữ liệu đủ, issues là mảng rỗng và trả đúng một mục cho mỗi key trong TEMPLATE, không thêm/bớt key. Không viết một đoạn duy nhất cho mọi điều; bám sát nội dung riêng của từng điều.
 TEMPLATE: ${JSON.stringify(template.sections)}
 DATA: ${JSON.stringify(Object.fromEntries(Object.entries(source).map(([key, value]) => [key, mask(value)])))}`;
-  const raw = await generateJson(prompt, responseSchema, AbortSignal.timeout(90_000));
+  const raw = await generateJson(prompt, responseSchema, AbortSignal.timeout(90_000), { feature: 'drafting' });
   const parsed = resultSchema.safeParse(raw);
   if (parsed.success && parsed.data.issues.length) {
     const messages = parsed.data.issues.map(issue => `${template.fields.find(field => field.key === issue.field)?.label ?? 'Thông tin hợp đồng'}: ${issue.message}`);
