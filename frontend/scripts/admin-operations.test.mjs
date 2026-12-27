@@ -50,6 +50,19 @@ test('the analysis steps follow the stored stage statuses', () => {
   assert.equal(jobs.aiJobSteps({ status: 'failed', stages: { segmentation: 'failed' } })[0].statusLabel, 'Lỗi');
 });
 
+test('a raw Gemini error reads as a cause the Administrator can act on', () => {
+  const describe = (error, errorCode = 'UNKNOWN') => ({ ...jobs.describeAiJobError({ error, errorCode }) });
+  const gemini = (code, message) => JSON.stringify({ error: { code, message, details: [{ reason: 'X' }] } });
+  const key = describe(gemini(401, 'API key not valid. Please pass a valid API key.'));
+  assert.equal(key.title, 'Khóa Gemini không dùng được');
+  assert.equal(key.technical, 'Gemini 401: API key not valid. Please pass a valid API key.');
+  assert.equal(describe(gemini(400, 'API key not valid.')).title, 'Khóa Gemini không dùng được');
+  assert.equal(describe(gemini(429, 'Quota'), 'AI_OVERLOADED').title, 'AI quá tải');
+  assert.deepEqual(describe(gemini(404, 'Model not found')), { title: 'Lỗi khác', detail: 'Gemini từ chối yêu cầu.', technical: 'Gemini 404: Model not found' });
+  assert.deepEqual(describe('Không đọc được tệp.', 'EXTRACTION_FAILED'), { title: 'Không đọc được tệp', detail: 'Không đọc được tệp.', technical: null });
+  assert.deepEqual(describe(null, null), { title: 'Rà soát thất bại', detail: null, technical: null });
+});
+
 test('audit events read as Vietnamese actions, with risky ones highlighted', () => {
   assert.equal(audit.auditActionLabel('member.remove'), 'Xóa thành viên');
   assert.equal(audit.auditActionLabel('future.action'), 'future.action');
@@ -57,6 +70,9 @@ test('audit events read as Vietnamese actions, with risky ones highlighted', () 
   assert.equal(audit.auditTone('ai_job.cancel'), 'danger');
   assert.equal(audit.auditTone('subscription.schedule_downgrade'), 'warning');
   assert.equal(audit.auditTone('template.publish'), 'neutral');
+  assert.equal(audit.auditTone('organization.verification_reject'), 'warning');
+  assert.equal(audit.auditTone('organization.verification_approve'), 'neutral');
+  assert.equal(audit.auditActionLabel('contract.version_upload'), 'Tải lên phiên bản mới');
   assert.equal(audit.actorLabel({ role: 'system', name: 'Hệ thống' }), 'Hệ thống');
   assert.equal(audit.actorLabel({ role: 'manager', name: 'An' }), 'An · Quản lý hệ thống');
 });
@@ -72,6 +88,7 @@ test('recorded changes become readable rows', () => {
   assert.deepEqual({ before: edit.before, after: edit.after }, { before: 'Nhân viên', after: 'Chuyên gia' });
   assert.deepEqual({ before: plain.before, after: plain.after }, { before: null, after: '3' });
   assert.equal(audit.auditTargetTypeLabel('review'), 'Tác vụ rà soát');
+  assert.deepEqual(rows({ added: [{ title: 'Phạt tối đa 8%' }], removed: [], changed: [{ before: { title: 'Cũ' }, after: { title: 'Mới' } }] }), ['Quy định thêm: Phạt tối đa 8%', 'Quy định xóa: —', 'Quy định sửa: Mới']);
   assert.deepEqual(rows(null), []);
 });
 

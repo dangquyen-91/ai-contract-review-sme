@@ -16,7 +16,7 @@ export default async function OrganizationActivityPage() {
       <PageHeading
         eyebrow="Quản lý tổ chức"
         title="Nhật ký hoạt động"
-        description="Ai đã tải lên, rà soát, soạn, tải xuống hay xóa hợp đồng; ai được mời hoặc rời tổ chức; các thay đổi về gói và thanh toán."
+        description="Ai đã tải lên, rà soát, soạn hay xóa hợp đồng; ai được mời, tham gia hoặc bị xóa khỏi tổ chức; việc xác thực doanh nghiệp, chính sách rà soát, gói dịch vụ và thanh toán."
       />
       <AuditLogViewer organizationId={user.orgId ?? undefined} />
     </>

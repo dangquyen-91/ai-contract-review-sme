@@ -6,7 +6,7 @@ const failure = (message: string, status: number) => NextResponse.json({ success
 
 /**
  * Forwards an Administrator's request to the backend's platform operations
- * (`/ai-jobs`, `/audit-log`). Only the listed query filters are passed on.
+ * (`/ai-jobs`, `/ai-usage`, `/audit-log`). Only the listed query filters are passed on.
  */
 export async function proxyAdminOperation(request: Request, path: string, forwarded: readonly string[] = []) {
   const session = await getApiSession();
@@ -18,10 +18,19 @@ export async function proxyAdminOperation(request: Request, path: string, forwar
     const value = params.get(name);
     if (value !== null) query.set(name, value);
   }
+  let body: string | undefined;
+  if (request.method === "PUT") {
+    try {
+      body = JSON.stringify(await request.json());
+    } catch {
+      return failure("Dữ liệu JSON không hợp lệ.", 400);
+    }
+  }
   try {
     const upstream = await fetch(backendApiUrl(`${path}${query.size ? `?${query}` : ""}`), {
       method: request.method,
-      headers: { Authorization: `Bearer ${session.accessToken}` },
+      headers: { Authorization: `Bearer ${session.accessToken}`, ...(body ? { "Content-Type": "application/json" } : {}) },
+      body,
       cache: "no-store",
       signal: AbortSignal.timeout(15_000),
     });

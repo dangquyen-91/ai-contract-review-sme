@@ -16,6 +16,7 @@ import {
   aiJobStageLabels,
   aiJobStatusLabels,
   canCancelAiJob,
+  describeAiJobError,
   formatDuration,
 } from "@/lib/admin/ai-job-labels";
 import type { AiJob, AiJobErrorCode, AiJobFilters, AiJobStatus } from "@/types/admin-operations";
@@ -26,6 +27,7 @@ import styles from "@/styles/user_management/user-management.module.css";
 import { JobBadge } from "./ai-job-badge";
 import { AiJobDetailDialog } from "./ai-job-detail-dialog";
 import { AiJobOverviewPanel } from "./ai-job-overview";
+import { AiUsagePanel } from "./ai-usage-panel";
 
 const PAGE_SIZE = 20;
 const statusFilters: { value: AiJobFilters["status"] & string; label: string }[] = [
@@ -106,6 +108,7 @@ export function AiJobMonitor() {
       ) : (
         <p role="status" className="mb-6 rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-500">Đang tải số liệu AI…</p>
       )}
+      <AiUsagePanel />
       <header className={styles.heading}>
         <div className={styles.headingCopy}>
           <span className={styles.headingIcon}><Sparkles size={20} aria-hidden="true" /></span>
@@ -203,8 +206,8 @@ export function AiJobMonitor() {
                     <TableCell>
                       <JobBadge job={job} />
                       {/* The cause matters for failures; a cancelled job's badge already says it all. */}
-                      {job.status === "failed" && job.errorCode && (
-                        <span className="mt-1 block text-xs text-red-600">{aiJobErrorLabels[job.errorCode]}</span>
+                      {job.status === "failed" && (
+                        <span className="mt-1 block text-xs text-red-600">{describeAiJobError(job).title}</span>
                       )}
                     </TableCell>
                     <TableCell className="whitespace-nowrap">{stageText(job)}</TableCell>

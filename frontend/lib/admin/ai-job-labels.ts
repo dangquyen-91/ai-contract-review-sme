@@ -50,6 +50,30 @@ export const aiJobErrorLabels: Record<AiJobErrorCode, string> = {
   UNKNOWN: "Lỗi khác",
 };
 
+/** The status and message inside an error Gemini returned as raw JSON, or null for any other error. */
+function geminiError(error: string) {
+  try {
+    const body = JSON.parse(error)?.error;
+    if (typeof body?.code !== "number") return null;
+    return { status: body.code as number, message: String(body.message ?? "") };
+  } catch {
+    return null;
+  }
+}
+
+/** Why a job failed, in words an Administrator can act on. `technical` is what Gemini answered. */
+export function describeAiJobError(job: Pick<AiJob, "errorCode" | "error">): { title: string; detail: string | null; technical: string | null } {
+  const title = job.errorCode ? aiJobErrorLabels[job.errorCode] : "Rà soát thất bại";
+  const gemini = job.error ? geminiError(job.error) : null;
+  if (!gemini) return { title, detail: job.error, technical: null };
+  const technical = `Gemini ${gemini.status}${gemini.message ? `: ${gemini.message}` : ""}`;
+  if (gemini.status === 401 || gemini.status === 403 || /api key/i.test(gemini.message))
+    return { title: "Khóa Gemini không dùng được", detail: "Kiểm tra GEMINI_API_KEY trên máy chủ, khởi động lại backend rồi rà soát lại.", technical };
+  if (gemini.status === 429 || gemini.status >= 500)
+    return { title: aiJobErrorLabels.AI_OVERLOADED, detail: "Gemini đang quá tải hoặc hết hạn mức. Vui lòng rà soát lại sau.", technical };
+  return { title, detail: "Gemini từ chối yêu cầu.", technical };
+}
+
 export const aiUsageKindLabels: Record<AiUsageKind, string> = {
   analysis: "Rà soát hợp đồng",
   chat: "Hỏi đáp AI",

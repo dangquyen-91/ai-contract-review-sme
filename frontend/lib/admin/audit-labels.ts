@@ -37,6 +37,8 @@ const actionLabels: Record<string, string> = {
   "legal_source.ingestion_resume": "Tiếp tục xử lý văn bản pháp luật",
   "invitation.create": "Gửi lời mời",
   "invitation.revoke": "Thu hồi lời mời",
+  "invitation.accept": "Chấp nhận lời mời",
+  "invitation.decline": "Từ chối lời mời",
   "member.remove": "Xóa thành viên",
   "member.create_internal": "Tạo tài khoản nội bộ",
   "member.reset_password": "Đặt lại mật khẩu thành viên",
@@ -45,12 +47,14 @@ const actionLabels: Record<string, string> = {
   "organization.verification_submit": "Gửi giấy phép kinh doanh",
   "organization.verification_approve": "Duyệt xác thực tổ chức",
   "organization.verification_reject": "Từ chối hoặc thu hồi xác thực tổ chức",
+  "organization.review_policy_update": "Cập nhật chính sách rà soát",
   "subscription.schedule_downgrade": "Đặt lịch hạ gói",
   "subscription.cancel_downgrade": "Hủy lịch hạ gói",
   "payment.fulfilled": "Kích hoạt thanh toán",
   "payment.activation_failed": "Kích hoạt thanh toán thất bại",
   "account.password_change": "Đổi mật khẩu",
   "ai_job.cancel": "Hủy tác vụ AI",
+  "ai_job.budget_update": "Đổi ngân sách AI",
   "plan.create": "Thêm gói dịch vụ",
   "plan.update": "Sửa gói dịch vụ",
   "plan.activate": "Mở bán lại gói dịch vụ",
@@ -58,6 +62,7 @@ const actionLabels: Record<string, string> = {
   "payment.invoice_requested": "Yêu cầu xuất hóa đơn",
   "payment.invoice_issued": "Đã xuất hóa đơn",
   "contract.upload": "Tải lên hợp đồng",
+  "contract.version_upload": "Tải lên phiên bản mới",
   "contract.delete": "Xóa hợp đồng",
   "review.start": "Bắt đầu rà soát AI",
   "review.cancel": "Hủy rà soát AI",
@@ -97,13 +102,14 @@ const targetTypeLabels: Record<string, string> = {
   playbook_unit: "Tiêu chí rà soát",
   playbook_release: "Phiên bản bộ tiêu chí",
   playbook_test_run: "Lượt chạy thử",
+  ai_budget: "Ngân sách AI",
 };
 export const auditTargetTypeLabel = (type: string) => targetTypeLabels[type] ?? type;
 
 /** Actions that remove or break something stand out in the log. */
 export function auditTone(action: string) {
-  if (/[._](delete|remove|revoke|activation_failed|cancel)$/.test(action)) return "danger" as const;
-  if (action === "account.password_change" || action.endsWith("_downgrade")) return "warning" as const;
+  if (/[._](delete|remove|revoke|activation_failed|cancel|tax_code_release)$/.test(action)) return "danger" as const;
+  if (action === "account.password_change" || action.endsWith("_downgrade") || /\.(decline|verification_reject)$/.test(action)) return "warning" as const;
   return "neutral" as const;
 }
 
@@ -122,6 +128,7 @@ const fieldLabels: Record<string, string> = {
   planCode: "Gói",
   effectiveAt: "Hiệu lực từ",
   amount: "Số tiền",
+  monthlyBudgetVnd: "Ngân sách mỗi tháng",
   purpose: "Loại giao dịch",
   action: "Hành động",
   reason: "Lý do",
@@ -134,6 +141,10 @@ const fieldLabels: Record<string, string> = {
   kind: "Loại",
   key: "Mã tiêu chí",
   revision: "Lần sửa",
+  rules: "Tổng số quy định",
+  added: "Quy định thêm",
+  removed: "Quy định xóa",
+  changed: "Quy định sửa",
   previousVersion: "Phiên bản trước",
   contractType: "Loại hợp đồng",
   baseVersion: "Phiên bản gốc",
@@ -187,6 +198,13 @@ const reviewStatusLabels: Record<string, string> = {
 const purposeLabels: Record<string, string> = { subscription: "Gói dịch vụ", top_up: "Mua thêm lượt", contract_review: "Rà soát theo hợp đồng" };
 const paymentActionLabels: Record<string, string> = { purchase: "Mua mới", renew: "Gia hạn", upgrade: "Nâng cấp", downgrade: "Hạ gói" };
 
+/** The title of a review policy rule in an event; an edited rule is kept as `{ before, after }`. */
+function policyRuleTitle(item: unknown): string | undefined {
+  if (typeof item !== "object" || item === null) return undefined;
+  if ("after" in item) return policyRuleTitle(item.after);
+  return "title" in item ? String(item.title) : JSON.stringify(item);
+}
+
 function formatValue(field: string, value: unknown): string {
   if (value === null || value === undefined || value === "") return "—";
   if (field === "isActive") return value ? "Đang hoạt động" : "Đã khóa";
@@ -194,14 +212,14 @@ function formatValue(field: string, value: unknown): string {
   if (field === "status") return reviewStatusLabels[String(value)] ?? String(value);
   if (field === "format") return value === "print" ? "Bản in" : "Tệp Word";
   if (field === "refunded") return value ? "Đã hoàn lại cho tài khoản" : "Chưa hoàn";
-  if ((field === "amount" || field === "price") && typeof value === "number") return `${value.toLocaleString("vi-VN")} ₫`;
+  if ((field === "amount" || field === "price" || field === "monthlyBudgetVnd") && typeof value === "number") return `${value.toLocaleString("vi-VN")} ₫`;
   if (field === "purpose") return purposeLabels[String(value)] ?? String(value);
   if (field === "action") return paymentActionLabels[String(value)] ?? String(value);
   if (field === "effectiveAt") {
     const date = new Date(String(value));
     return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
   }
-  if (Array.isArray(value)) return value.map((item) => legalSourceFieldLabels[String(item)] ?? String(item)).join(", ") || "—";
+  if (Array.isArray(value)) return value.map((item) => policyRuleTitle(item) ?? legalSourceFieldLabels[String(item)] ?? String(item)).join(", ") || "—";
   if (typeof value === "boolean") return value ? "Có" : "Không";
   if (typeof value === "object") return JSON.stringify(value);
   return String(value);

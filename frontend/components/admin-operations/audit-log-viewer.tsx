@@ -79,7 +79,7 @@ export function AuditLogViewer({ organizationId }: { organizationId?: string } =
             </h2>
             <p>
               {organizationId
-                ? "Thành viên đã làm gì với hợp đồng, bản nháp và gói của tổ chức, vào lúc nào. Nhật ký chỉ được xem, không thể sửa hoặc xóa."
+                ? "Nhật ký chỉ được xem, không thể sửa hoặc xóa."
                 : "Ai đã làm gì, với đối tượng nào và lúc nào. Nhật ký chỉ được xem, không thể sửa hoặc xóa."}
             </p>
           </div>
