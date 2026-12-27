@@ -7,6 +7,14 @@ import { sessionResponse } from './auth.controller';
 import { invitationPaginationSchema } from '../validations/invitation.validation';
 import { recordAudit, requestActor } from '../services/audit/audit.service';
 import { UserModel } from '../models/user.model';
+import { MembershipModel } from '../models/membership.model';
+
+/** Tells the Owner's activity log who joined; accepting already moved the user into the organization. */
+async function recordAcceptance(user: { id?: string; email: string }) {
+  const membership = await MembershipModel.findOne({ userId: user.id }).select('orgId role').lean();
+  if (!membership) return;
+  await recordAudit({ action: 'invitation.accept', actor: { id: user.id, role: membership.role }, orgId: String(membership.orgId), target: { type: 'invitation', label: user.email } });
+}
 
 export const createInvitationHandler = asyncHandler(async (req, res) => {
   if (!req.user) throw AppError.unauthorized();
@@ -46,6 +54,7 @@ export const removeMemberHandler = asyncHandler(async (req, res) => {
 export const acceptInvitationHandler = asyncHandler(async (req, res) => {
   if (!req.user) throw AppError.unauthorized();
   const user = await service.acceptInvitation(req.user.sub, req.body.token);
+  await recordAcceptance(user);
   res.setHeader('Cache-Control', 'no-store');
   ok(res, sessionResponse(await sessionFor(user)));
 });
@@ -58,12 +67,14 @@ export const listReceivedInvitationsHandler = asyncHandler(async (req, res) => {
 export const acceptReceivedInvitationHandler = asyncHandler(async (req, res) => {
   if (!req.user) throw AppError.unauthorized();
   const user = await service.acceptInvitation(req.user.sub, undefined, req.params.invitationId);
+  await recordAcceptance(user);
   res.setHeader('Cache-Control', 'no-store');
   ok(res, sessionResponse(await sessionFor(user)));
 });
 export const declineReceivedInvitationHandler = asyncHandler(async (req, res) => {
   if (!req.user) throw AppError.unauthorized();
-  await service.declineReceivedInvitation(req.user.sub, req.params.invitationId);
+  const invitation = await service.declineReceivedInvitation(req.user.sub, req.params.invitationId);
+  await recordAudit({ action: 'invitation.decline', actor: requestActor(req.user), orgId: String(invitation.orgId), target: { type: 'invitation', id: invitation.id, label: invitation.email } });
   ok(res, { declined: true });
 });
 

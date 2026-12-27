@@ -299,11 +299,13 @@ export async function listReceivedInvitations(userId: string) {
 export async function declineReceivedInvitation(userId: string, invitationId: string) {
   const user = await UserModel.findOne({ _id: userId, isActive: true });
   if (!user) throw AppError.unauthorized();
-  const result = await OrganizationInvitationModel.updateOne(
+  const invitation = await OrganizationInvitationModel.findOneAndUpdate(
     { _id: invitationId, email: user.email, status: 'pending', expiresAt: { $gt: new Date() } },
     { $set: { status: 'declined' } },
+    { new: true },
   );
-  if (result.modifiedCount !== 1) throw AppError.badRequest('Lời mời không còn hiệu lực.');
+  if (!invitation) throw AppError.badRequest('Lời mời không còn hiệu lực.');
+  return invitation;
 }
 
 export async function acceptInvitation(userId: string, token?: string, invitationId?: string) {

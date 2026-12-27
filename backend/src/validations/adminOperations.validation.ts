@@ -15,6 +15,11 @@ export const aiJobListSchema = z.object({
 });
 export const aiJobParamsSchema = z.object({ id: z.string().regex(/^[a-f\d]{24}$/i) });
 
+export const aiBudgetSchema = z.object({
+  // Null turns the budget and its warnings off.
+  monthlyBudgetVnd: z.number().int('Ngân sách phải là số nguyên.').min(1000, 'Ngân sách tối thiểu 1.000đ.').max(1_000_000_000, 'Ngân sách tối đa 1.000.000.000đ.').nullable(),
+});
+
 export const auditListSchema = z
   .object({
     page,

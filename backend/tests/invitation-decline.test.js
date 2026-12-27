@@ -1,7 +1,8 @@
-// Unit test cases for MEM-09 declineReceivedInvitation (UTCID01–UTCID10 in the test-case sheet).
+// Unit test cases for MEM-09 declineReceivedInvitation (UTCID01–UTCID11 in the test-case sheet).
 const {
   DAY, start, stop, account, ownerWithCompany, seedInvitation, call, errorOf, statusOf, membershipOf, missingId, UserModel,
 } = require('./helpers/invitations');
+const { AuditEventModel } = require('../dist/models/auditEvent.model');
 
 const decline = (id, user) => call('post', `/invitations/received/${id}/decline`, user);
 const GONE = 'Lời mời không còn hiệu lực.';
@@ -79,4 +80,13 @@ test('UTCID10: a request without a token is rejected', async () => {
   expect(response.status).toBe(401);
   expect(errorOf(response)).toBe('Vui lòng đăng nhập để tiếp tục.');
   expect(await statusOf(invitation)).toBe('pending');
+});
+
+test('UTCID11: declining is written to the activity log of the organization; a refused decline is not', async () => {
+  const { user, invitation } = await invited();
+  expect((await decline(invitation.id, user)).status).toBe(200);
+  expect((await decline(invitation.id, user)).status).toBe(400);
+  const events = await AuditEventModel.find({ orgId: invitation.orgId, action: 'invitation.decline' }).lean();
+  expect(events).toHaveLength(1);
+  expect(events[0]).toMatchObject({ actorId: user._id, target: { type: 'invitation', id: invitation.id, label: user.email } });
 });

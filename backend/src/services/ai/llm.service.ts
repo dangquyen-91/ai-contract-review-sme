@@ -1,6 +1,8 @@
-import { ApiError, GoogleGenAI, Schema } from '@google/genai';
+import { ApiError, GenerateContentResponseUsageMetadata, GoogleGenAI, Schema } from '@google/genai';
 import { env } from '../../config/env';
 import { AppError } from '../../errors/AppError';
+import { keyStateOf, recordKeyState, recordTokens, trackKey } from './aiUsage.service';
+import { AiFeature } from '../../models/aiUsage.model';
 import { keepResponse, readStoredResponse, storedResponseSlot } from './llmResponseStore.service';
 
 export const isLlmConfigured = Boolean(env.GEMINI_API_KEY);
@@ -9,13 +11,27 @@ const client = env.GEMINI_API_KEY ? new GoogleGenAI({ apiKey: env.GEMINI_API_KEY
 
 export interface GenerateJsonOptions {
   accept?: (response: unknown) => boolean;
+  // What the tokens are counted for; defaults to the surrounding withAiFeature scope.
+  feature?: AiFeature;
+}
+
+function countUsage(usage: GenerateContentResponseUsageMetadata | undefined, feature?: AiFeature) {
+  void recordTokens(
+    env.GEMINI_MODEL,
+    {
+      input: usage?.promptTokenCount ?? 0,
+      cachedInput: usage?.cachedContentTokenCount ?? 0,
+      output: (usage?.candidatesTokenCount ?? 0) + (usage?.thoughtsTokenCount ?? 0),
+    },
+    feature,
+  );
 }
 
 export async function generateJson(
   prompt: string,
   responseSchema?: Schema,
   signal?: AbortSignal,
-  { accept = () => true }: GenerateJsonOptions = {},
+  { accept = () => true, feature }: GenerateJsonOptions = {},
 ): Promise<unknown> {
   if (!client) {
     throw AppError.internal('Dịch vụ AI chưa được cấu hình.');
@@ -25,7 +41,7 @@ export async function generateJson(
   const stored = slot ? await readStoredResponse(slot) : undefined;
   if (stored !== undefined && accept(stored)) return stored;
 
-  const parsed = await requestJson(client, prompt, responseSchema, signal);
+  const parsed = await requestJson(client, prompt, responseSchema, signal, feature);
   return slot && accept(parsed) ? keepResponse(slot, parsed, stored !== undefined) : parsed;
 }
 
@@ -34,8 +50,9 @@ async function requestJson(
   prompt: string,
   responseSchema: Schema | undefined,
   signal: AbortSignal | undefined,
+  feature: AiFeature | undefined,
 ): Promise<unknown> {
-  const response = await ai.models.generateContent({
+  const response = await trackKey(() => ai.models.generateContent({
     model: env.GEMINI_MODEL,
     contents: prompt,
     config: {
@@ -46,7 +63,8 @@ async function requestJson(
         retryOptions: { attempts: 3, initialDelay: 1, maxDelay: 5 },
       },
     },
-  });
+  }));
+  countUsage(response.usageMetadata, feature);
 
   const text = response.text;
   if (!text) {
@@ -69,7 +87,8 @@ export async function generateText(
     throw AppError.internal('Dịch vụ AI chưa được cấu hình.');
   }
 
-  const response = await client.models.generateContent({
+  const ai = client;
+  const response = await trackKey(() => ai.models.generateContent({
     model: env.GEMINI_MODEL,
     contents: prompt,
     config: {
@@ -79,7 +98,8 @@ export async function generateText(
         retryOptions: { attempts: 3, initialDelay: 1, maxDelay: 5 },
       },
     },
-  });
+  }));
+  countUsage(response.usageMetadata);
 
   const text = response.text;
   if (!text) {
@@ -97,7 +117,8 @@ export async function* generateTextStream(
     throw AppError.internal('Dịch vụ AI chưa được cấu hình.');
   }
 
-  const stream = await client.models.generateContentStream({
+  const ai = client;
+  const stream = await trackKey(() => ai.models.generateContentStream({
     model: env.GEMINI_MODEL,
     contents: prompt,
     config: {
@@ -107,14 +128,25 @@ export async function* generateTextStream(
         retryOptions: { attempts: 3, initialDelay: 1, maxDelay: 5 },
       },
     },
-  });
+  }));
 
-  for await (const chunk of stream) {
-    if (chunk.text) yield chunk.text;
+  // Each chunk carries the running total; a stream the reader leaves early still cost what it sent.
+  let usage: GenerateContentResponseUsageMetadata | undefined;
+  try {
+    for await (const chunk of stream) {
+      usage = chunk.usageMetadata ?? usage;
+      if (chunk.text) yield chunk.text;
+    }
+  } finally {
+    countUsage(usage);
   }
 }
 
 const EMBED_BATCH_SIZE = 100;
+const CHARS_PER_TOKEN = 2.5;
+
+export const estimateTokens = (texts: string[]) =>
+  Math.ceil(texts.reduce((sum, text) => sum + text.length, 0) / CHARS_PER_TOKEN);
 
 export type EmbeddingTaskType = 'RETRIEVAL_QUERY' | 'RETRIEVAL_DOCUMENT';
 
@@ -123,6 +155,7 @@ interface EmbedOptions {
   outputDimensionality?: number;
   signal?: AbortSignal;
   retryAttempts?: number;
+  feature?: AiFeature;
 }
 
 export interface RateLimitInfo {
@@ -156,16 +189,17 @@ export function rateLimitInfoOf(err: unknown): RateLimitInfo | null {
 
 export async function embedTexts(
   texts: string[],
-  { taskType, outputDimensionality, signal, retryAttempts = 3 }: EmbedOptions,
+  { taskType, outputDimensionality, signal, retryAttempts = 3, feature }: EmbedOptions,
 ): Promise<number[][]> {
   if (!client) {
     throw AppError.internal('Dịch vụ AI chưa được cấu hình.');
   }
 
+  const ai = client;
   const vectors: number[][] = [];
   for (let start = 0; start < texts.length; start += EMBED_BATCH_SIZE) {
     const batch = texts.slice(start, start + EMBED_BATCH_SIZE);
-    const response = await client.models.embedContent({
+    const response = await trackKey(() => ai.models.embedContent({
       model: env.GEMINI_EMBEDDING_MODEL,
       contents: batch,
       config: {
@@ -176,7 +210,9 @@ export async function embedTexts(
           retryOptions: { attempts: retryAttempts, initialDelay: 1, maxDelay: 5 },
         },
       },
-    });
+    }));
+    // The Gemini API does not report embedding tokens, so they are estimated from the text length.
+    void recordTokens(env.GEMINI_EMBEDDING_MODEL, { input: estimateTokens(batch), output: 0 }, feature);
 
     const embeddings = response.embeddings ?? [];
     if (embeddings.length !== batch.length || embeddings.some((e) => !e.values?.length)) {
@@ -186,4 +222,26 @@ export async function embedTexts(
   }
 
   return vectors;
+}
+
+/**
+ * Asks Google about the configured key and model without spending tokens. It cannot tell whether
+ * the quota is used up, so a `limited` key stays limited until a real call succeeds.
+ */
+export async function checkLlmKey(): Promise<{ accepted: boolean }> {
+  if (!client) throw AppError.badRequest('Máy chủ chưa có GEMINI_API_KEY.', 'AI_NOT_CONFIGURED');
+  try {
+    await client.models.get({ model: env.GEMINI_MODEL, config: { abortSignal: AbortSignal.timeout(10_000) } });
+  } catch (error) {
+    const state = keyStateOf(error);
+    if (state) {
+      await recordKeyState(state, error);
+      return { accepted: false };
+    }
+    if (error instanceof ApiError && error.status === 404)
+      throw AppError.badRequest(`Google không có mô hình ${env.GEMINI_MODEL}. Hãy kiểm tra GEMINI_MODEL trên máy chủ.`, 'AI_MODEL_NOT_FOUND');
+    throw new AppError('Chưa kết nối được tới Google để kiểm tra khóa. Vui lòng thử lại.', 503);
+  }
+  await recordKeyState('ok', undefined, new Date(), { keepLimited: true });
+  return { accepted: true };
 }

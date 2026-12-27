@@ -214,6 +214,7 @@ export async function classifyContract(contractId: string, signal?: AbortSignal)
       buildPrompt(profiles, redactor.mask(excerpt), placeholderInstruction(redactor)),
       responseSchema,
       signal,
+      { feature: 'analysis' },
     );
     const parsed = llmSchema.safeParse(raw);
     if (!parsed.success) throw AppError.internal('AI trả về kết quả phân loại không hợp lệ. Vui lòng thử lại.');

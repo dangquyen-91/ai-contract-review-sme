@@ -3,6 +3,7 @@ import { addJobWithTimeout, createQueue, createWorker } from '../../config/queue
 import { logger } from '../../config/logger';
 import { ClauseCategory } from '../../models/clauseTypeTaxonomy.model';
 import { PLAYBOOK_TEST_RUN_STAGES, PlaybookTestRunModel } from '../../models/playbookTestRun.model';
+import { withAiFeature } from '../ai/aiUsage.service';
 import { createRedactor, Redactor } from '../ai/redaction.service';
 import { segmentContractClauses } from '../analysis/clauseSegmentation.service';
 import { getTaxonomyByCodes } from '../analysis/clauseTypeTaxonomy.service';
@@ -351,5 +352,5 @@ async function processTestRun(job: Job<TestRunJobData>) {
 }
 
 export function startPlaybookTestRunWorker() {
-  return createWorker<TestRunJobData, void>(TEST_RUN_QUEUE, processTestRun, { concurrency: 1, lockDuration: 120000 });
+  return createWorker<TestRunJobData, void>(TEST_RUN_QUEUE, (job) => withAiFeature('content', () => processTestRun(job)), { concurrency: 1, lockDuration: 120000 });
 }

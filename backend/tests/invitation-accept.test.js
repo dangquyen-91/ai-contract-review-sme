@@ -1,8 +1,9 @@
-// Unit test cases for MEM-07 acceptInvitation (UTCID01–UTCID22 in the test-case sheet).
+// Unit test cases for MEM-07 acceptInvitation (UTCID01–UTCID23 in the test-case sheet).
 const {
   DAY, start, stop, account, ownerWithCompany, seedInvitation, call, errorOf, statusOf, membershipOf,
   UserModel, OrganizationModel, OrganizationInvitationModel,
 } = require('./helpers/invitations');
+const { AuditEventModel } = require('../dist/models/auditEvent.model');
 const { sessionOf } = require('./helpers/accounts');
 
 const byToken = (token, user) => call('post', '/invitations/accept', user, { token });
@@ -224,4 +225,12 @@ test('UTCID22: an account that signed up on its own after the invitation and was
   }
   expect(await membershipOf(person)).toBeNull();
   expect(await statusOf(invitation)).toBe('pending');
+});
+
+test('UTCID23: joining is written to the activity log of the organization', async () => {
+  const { company, user, invitation } = await invited();
+  expect((await byId(invitation, user)).status).toBe(200);
+  const events = await AuditEventModel.find({ orgId: company._id, action: 'invitation.accept' }).lean();
+  expect(events).toHaveLength(1);
+  expect(events[0]).toMatchObject({ actorId: user._id, actorRole: 'staff', target: { type: 'invitation', label: user.email } });
 });

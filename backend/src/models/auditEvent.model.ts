@@ -36,6 +36,8 @@ export const AUDIT_ACTIONS = [
   // Owner: organization, members and plan
   'invitation.create',
   'invitation.revoke',
+  'invitation.accept',
+  'invitation.decline',
   'member.remove',
   'member.create_internal',
   'member.reset_password',
@@ -56,6 +58,7 @@ export const AUDIT_ACTIONS = [
   'payment.invoice_issued',
   // Members of an organization, shown to its Owner as the activity log
   'contract.upload',
+  'contract.version_upload',
   'contract.delete',
   'review.start',
   'review.cancel',
@@ -69,11 +72,12 @@ export const AUDIT_ACTIONS = [
   'account.password_change',
   // Administrator: AI operations
   'ai_job.cancel',
+  'ai_job.budget_update',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 export const AUDIT_GROUPS = ['user', 'template', 'legal_source', 'playbook', 'invitation', 'member', 'organization', 'subscription', 'plan', 'payment', 'account', 'ai_job', 'contract', 'review', 'draft', 'verification'] as const;
 /** Groups an organization Owner sees in the activity log of the organization. */
-export const ORGANIZATION_ACTIVITY_GROUPS = ['contract', 'review', 'draft', 'verification', 'member', 'invitation', 'subscription', 'payment'] as const;
+export const ORGANIZATION_ACTIVITY_GROUPS = ['organization', 'contract', 'review', 'draft', 'verification', 'member', 'invitation', 'subscription', 'payment'] as const;
 
 const schema = new Schema(
   {

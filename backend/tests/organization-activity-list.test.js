@@ -1,4 +1,4 @@
-// Unit test cases for ORG-07 listOrganizationActivity (UTCID01–UTCID09 in the test-case sheet).
+// Unit test cases for ORG-07 listOrganizationActivity (UTCID01–UTCID10 in the test-case sheet).
 const h = require('./helpers/contracts');
 const { AuditEventModel } = require('../dist/models/auditEvent.model');
 const { recordAudit } = require('../dist/services/audit/audit.service');
@@ -85,4 +85,15 @@ test('UTCID09: Staff and the Owner of another organization cannot read the log',
   const other = await h.business('Công ty Khác');
   await h.expectError(activity(space, staff), ONLY_OWNER, 403);
   await h.expectError(listOrganizationActivity(other.owner.id, space.id, 1, 20), ONLY_OWNER, 403);
+});
+
+test('UTCID10: the business license and the review policy are part of the log, and a Manager decision shows as LawScan', async () => {
+  const space = await h.business();
+  const manager = await h.account('manager');
+  await recordAudit({ action: 'organization.verification_submit', actor: { id: space.owner.id, role: 'owner' }, orgId: space.id, target: { type: 'organization', id: space.id } });
+  await recordAudit({ action: 'organization.verification_reject', actor: { id: manager.id, role: 'manager' }, orgId: space.id, target: { type: 'organization', id: space.id }, changes: { reason: 'Ảnh mờ' } });
+  await recordActivity(memberOf(space, space.owner), 'organization.review_policy_update', { type: 'organization', id: space.id }, { revision: 1 });
+  const response = await activity(space, space.owner, '?group=organization');
+  expect(actions(response)).toEqual(['organization.review_policy_update', 'organization.verification_reject', 'organization.verification_submit']);
+  expect(response.body.data[1]).toMatchObject({ actor: { id: null, name: 'LawScan', email: null }, changes: { reason: 'Ảnh mờ' } });
 });

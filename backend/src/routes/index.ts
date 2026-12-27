@@ -18,7 +18,7 @@ import dashboardRoutes from './dashboard.routes';
 import expertFeedbackRoutes from './expertFeedback.routes';
 import expertScheduleRoutes from './expertSchedule.routes';
 import { listPlansHandler, listTopUpPacksHandler } from '../controllers/subscription.controller';
-import { aiJobRoutes, auditLogRoutes } from './adminOperations.routes';
+import { aiJobRoutes, aiUsageRoutes, auditLogRoutes } from './adminOperations.routes';
 
 const router = Router();
 
@@ -35,6 +35,7 @@ router.use('/reports', reportsRoutes);
 router.use('/dashboard', dashboardRoutes);
 router.use('/users', userManagementRoutes);
 router.use('/ai-jobs', aiJobRoutes);
+router.use('/ai-usage', aiUsageRoutes);
 router.use('/audit-log', auditLogRoutes);
 router.use('/organizations', organizationRoutes);
 router.use('/invitations', invitationRoutes);
