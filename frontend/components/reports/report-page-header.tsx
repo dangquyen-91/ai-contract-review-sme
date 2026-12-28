@@ -1,4 +1,4 @@
-import { BarChart3, CalendarDays, Globe2 } from "lucide-react";
+import { BarChart3, Globe2 } from "lucide-react";
 import styles from "./reports.module.css";
 
 export function ReportPageHeader({
@@ -22,10 +22,6 @@ export function ReportPageHeader({
           <span>
             <Globe2 aria-hidden="true" size={13} />
             {scope}
-          </span>
-          <span>
-            <CalendarDays aria-hidden="true" size={13} />
-            Múi giờ Việt Nam
           </span>
         </div>
       </div>

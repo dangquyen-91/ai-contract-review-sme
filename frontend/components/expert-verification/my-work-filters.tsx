@@ -113,7 +113,7 @@ export function MyWorkFilters({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <span className="flex items-center gap-1.5 text-xs leading-5 text-muted-foreground">
             <CalendarDays className="size-3.5 shrink-0" aria-hidden="true" />
-            Lọc theo ngày nhận việc · Giờ Việt Nam (GMT+7)
+            Lọc theo ngày nhận việc
           </span>
           <div className="flex w-full items-center gap-2 sm:w-auto">
             <Button

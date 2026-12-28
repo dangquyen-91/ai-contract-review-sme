@@ -265,8 +265,7 @@ export function RoleInsights({
               {query.isFetching ? "Đang cập nhật… " : ""}Cập nhật{" "}
               {new Date(data.computedAt).toLocaleString("vi-VN", {
                 timeZone: data.timezone,
-              })}{" "}
-              · Giờ Việt Nam.
+              })}.
               {data.period.partial ? " Kỳ chưa kết thúc." : ""} Chỉ số “Hiện
               tại” không thay đổi theo bộ lọc kỳ.
             </p>

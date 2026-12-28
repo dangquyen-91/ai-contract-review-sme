@@ -259,8 +259,7 @@ export function AvailableOverview({
               minute: "2-digit",
               second: "2-digit",
               timeZone: "Asia/Ho_Chi_Minh",
-            }).format(health.dataUpdatedAt)}{" "}
-            (giờ Việt Nam)
+            }).format(health.dataUpdatedAt)}
           </p>
         )}
         {compact && (

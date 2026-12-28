@@ -268,7 +268,7 @@ function ReviewHours({ slices }: { slices: InsightSlice[] }) {
         <div className="min-w-0">
           <h3 className={styles.chartTitle}>Khung giờ rà soát nhiều nhất</h3>
           <p className={styles.chartDescription}>
-            Lượt yêu cầu rà soát trong kỳ theo giờ trong ngày (giờ Việt Nam).
+            Lượt yêu cầu rà soát trong kỳ theo giờ trong ngày.
           </p>
         </div>
         {total > 0 && (

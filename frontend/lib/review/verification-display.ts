@@ -9,7 +9,7 @@ export function verificationDate(value?: string) {
   if (!value) return "Chưa có thời gian";
   const date = new Date(value);
   return Number.isFinite(date.getTime())
-    ? `${date.toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })} (GMT+7)`
+    ? date.toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })
     : "Chưa có thời gian";
 }
 

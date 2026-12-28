@@ -83,7 +83,7 @@ export function FindingEditorFields({ form, clauses, editing, busy }: {
           <div className="min-w-0 space-y-1.5">
             <label htmlFor={`${id}-group`} className="text-sm font-medium">Nhóm vấn đề</label>
             <select {...form.register("checkGroup")} id={`${id}-group`} className={field} aria-invalid={Boolean(errors.checkGroup)}>
-              {issueGroups.map((group) => <option key={group} value={group}>{issueDisplay[group].label}</option>)}
+              {issueGroups.filter((group) => group !== "policy" || form.formState.defaultValues?.checkGroup === "policy").map((group) => <option key={group} value={group}>{issueDisplay[group].label}</option>)}
             </select>
             {errors.checkGroup && <p role="alert" className="m-0 text-xs text-rose-700">{errors.checkGroup.message}</p>}
           </div>

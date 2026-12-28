@@ -104,7 +104,7 @@ export function ReportsOverview({
             <div>
               <p>
                 <strong>Kỳ báo cáo:</strong> {report.period.startDate} –{" "}
-                {report.period.endDate} · Giờ Việt Nam
+                {report.period.endDate}
                 {report.period.partial ? " · Kỳ chưa kết thúc" : ""}
               </p>
               {report.comparison?.period && (

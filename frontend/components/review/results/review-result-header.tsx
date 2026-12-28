@@ -25,7 +25,7 @@ export function ReviewResultHeader({ result, onShareSummary, role }: { result: C
       <div className="min-w-0 flex-1 basis-64">
         <p className={styles.eyebrow}>Kết quả rà soát hợp đồng</p>
         <h2 className={styles.resultTitle}>{result.contract.title}</h2>
-        <p className="mb-0 mt-2 text-xs leading-5 text-[#73766f]">Cập nhật {validDate ? <time dateTime={date.toISOString()}>{date.toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })} (GMT+7)</time> : "Chưa có thời điểm cập nhật"}</p>
+        <p className="mb-0 mt-2 text-xs leading-5 text-[#73766f]">Cập nhật {validDate ? <time dateTime={date.toISOString()}>{date.toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}</time> : "Chưa có thời điểm cập nhật"}</p>
       </div>
       <Button variant="outline" size="sm" className="max-w-full rounded-md border-[#d8ddd1] bg-white text-[#484d45] shadow-none whitespace-normal hover:bg-[#f4f5f1] hover:text-[#292c28]" disabled={!contractId || !complete} title={!complete ? "Chờ hoàn tất tóm tắt và đánh giá rủi ro để tạo bản chia sẻ" : undefined} onClick={onShareSummary}><Icon name="document" />Tóm tắt để chia sẻ</Button>
     </div>

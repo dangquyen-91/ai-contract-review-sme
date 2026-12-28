@@ -1,6 +1,6 @@
 export type ContractStatus = "uploaded" | "processing" | "reviewed" | "archived" | "unsupported";
 export type ReviewBillingConfirmation = { versionId: string; units: number };
-export const ISSUE_GROUPS = ["compliance", "clarity", "completeness", "balance", "drafting"] as const;
+export const ISSUE_GROUPS = ["compliance", "clarity", "completeness", "balance", "drafting", "policy"] as const;
 export type IssueGroup = (typeof ISSUE_GROUPS)[number];
 export type FindingGroup = IssueGroup | "referral";
 // Where a cited legal text was published; `url` opens the official text.
@@ -18,6 +18,7 @@ export type IssueCounts = {
   missing: number;
   negotiable: number;
   drafting: number;
+  policy?: number;
   unverified: number;
   referrals: number;
   total: number;

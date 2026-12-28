@@ -11,6 +11,8 @@ export function IssueSummary({ counts, onOpen }: { counts?: IssueCounts | null; 
     );
   }
 
+  const groups = issueGroups.filter((group) => group !== "policy" || (counts.policy ?? 0) > 0);
+
   return (
     <div className={`${styles.scope} ${styles.issueSummary}`}>
       <div className={styles.issueOverview}>
@@ -19,9 +21,9 @@ export function IssueSummary({ counts, onOpen }: { counts?: IssueCounts | null; 
           <span className={styles.issueLeadLabel}>vấn đề<br className="hidden md:block" /> đã xác định</span>
         </div>
         <dl aria-label="Tổng quan vấn đề" className={styles.issueMetrics}>
-          {issueGroups.map((group) => {
+          {groups.map((group) => {
             const display = issueDisplay[group];
-            const count = counts[issueCountKeys[group]];
+            const count = counts[issueCountKeys[group]] ?? 0;
             const content = (
               <>
                 <span className={styles.issueMetricLabel}>

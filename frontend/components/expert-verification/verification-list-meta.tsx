@@ -53,8 +53,7 @@ export function VerificationListDate({
             hour: "2-digit",
             minute: "2-digit",
             timeZone: "Asia/Ho_Chi_Minh",
-          })}{" "}
-          · GMT+7
+          })}
         </span>
       </time>
     </div>

@@ -1,6 +1,6 @@
 import type { FindingGroup, IssueCounts, IssueGroup, RiskFinding } from "@/types/contracts";
 
-export const issueGroups: IssueGroup[] = ["compliance", "clarity", "completeness", "balance", "drafting"];
+export const issueGroups: IssueGroup[] = ["compliance", "clarity", "completeness", "balance", "drafting", "policy"];
 
 type IssueDisplay = {
   label: string;
@@ -38,6 +38,11 @@ export const issueDisplay: Record<FindingGroup, IssueDisplay> = {
     border: "border-l-[#b4bcb0]", surface: "border-[#e4e6df] bg-white",
     accent: "text-[#62695d]", marker: "bg-[#939e8b]", tone: "neutral",
   },
+  policy: {
+    label: "Trái chuẩn công ty", badge: "border-transparent bg-[#edf1f7] text-[#315eac]",
+    border: "border-l-[#a6b9d7]", surface: "border-[#e4e6df] bg-white",
+    accent: "text-[#315eac]", marker: "bg-[#8097ba]", tone: "info",
+  },
   referral: {
     label: "Đề nghị chuyên gia xem xét", badge: "border-transparent bg-[#edf1f7] text-[#315eac]",
     border: "border-l-[#a6b9d7]", surface: "border-[#e4e6df] bg-white",
@@ -46,7 +51,7 @@ export const issueDisplay: Record<FindingGroup, IssueDisplay> = {
 };
 
 export const issueCountKeys: Record<IssueGroup, keyof IssueCounts> = {
-  compliance: "violations", clarity: "unclear", completeness: "missing", balance: "negotiable", drafting: "drafting",
+  compliance: "violations", clarity: "unclear", completeness: "missing", balance: "negotiable", drafting: "drafting", policy: "policy",
 };
 
 const unverifiedDisplay: IssueDisplay = {

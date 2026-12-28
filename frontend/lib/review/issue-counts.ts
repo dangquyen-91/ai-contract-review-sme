@@ -2,13 +2,14 @@ import { issueCountKeys, issueGroups } from "@/config/issue-display";
 import type { ContractReviewResult, DashboardContract, IssueCounts, RiskFinding } from "@/types/contracts";
 
 export function countFindingIssues(findings: Pick<RiskFinding, "checkGroup" | "outcome" | "verification">[]): IssueCounts {
-  const counts: IssueCounts = { violations: 0, unclear: 0, missing: 0, negotiable: 0, drafting: 0, unverified: 0, referrals: 0, total: 0 };
+  const counts: IssueCounts = { violations: 0, unclear: 0, missing: 0, negotiable: 0, drafting: 0, policy: 0, unverified: 0, referrals: 0, total: 0 };
   for (const finding of findings) {
     if (finding.verification?.verdict === "rejected") continue;
     if (finding.outcome === "unverified") counts.unverified++;
     else if (finding.outcome === "referral") counts.referrals++;
     else if (finding.outcome === "failed" && issueGroups.includes(finding.checkGroup as (typeof issueGroups)[number])) {
-      counts[issueCountKeys[finding.checkGroup as (typeof issueGroups)[number]]]++;
+      const key = issueCountKeys[finding.checkGroup as (typeof issueGroups)[number]];
+      counts[key] = (counts[key] ?? 0) + 1;
       counts.total++;
     }
   }
