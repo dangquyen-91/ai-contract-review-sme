@@ -168,6 +168,7 @@ async function buildReviewResult(versionId: string, reviewId: string) {
     assessmentSources: version?.assessmentSources ?? undefined,
     summaryPoints: version?.summaryPoints ?? [],
     summarySources: version?.summarySources ?? undefined,
+    summaryContext: version?.summaryContext ?? undefined,
     clauseCount: clauses.length,
     keyTerms: version?.keyTerms ?? undefined,
     findings: findings
@@ -198,7 +199,7 @@ async function buildPartialResult(versionId: string, reviewId: string, stages: R
   const result = await buildReviewResult(versionId, reviewId);
   return {
     ...result,
-    ...(summaryDone ? {} : { summaryPoints: [], summarySources: undefined }),
+    ...(summaryDone ? {} : { summaryPoints: [], summarySources: undefined, summaryContext: undefined }),
     ...(riskDone
       ? {}
       : {
@@ -228,13 +229,19 @@ async function restoreCompletedResult(reviewId: string, versionId: string, contr
         riskDetectionStatus: 'completed',
         summaryPoints: result.summaryPoints,
         summarySources: result.summarySources ?? [],
+        ...(result.summaryContext ? { summaryContext: result.summaryContext } : {}),
         overallAssessment: result.overallAssessment,
         assessmentSources: result.assessmentSources ?? [],
         keyTerms: result.keyTerms ?? [],
         issueCounts: result.issueCounts,
         checkCoverage: result.checkCoverage,
       },
-      $unset: { segmentationError: '', summaryError: '', riskDetectionError: '' },
+      $unset: {
+        segmentationError: '',
+        summaryError: '',
+        riskDetectionError: '',
+        ...(result.summaryContext ? {} : { summaryContext: '' }),
+      },
     },
   );
   await ContractModel.updateOne({ _id: contractId, orgId }, { $set: { status: 'reviewed' } });

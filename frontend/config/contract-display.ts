@@ -3,7 +3,7 @@ import type { ContractStatus } from "@/types/contracts";
 export const contractTypeLabels: Record<string, string> = {
   sales: "Mua bán hàng hóa",
   service: "Cung ứng dịch vụ",
-  labor: "Hợp đồng lao động",
+  labor: "Lao động",
   office_lease: "Thuê văn phòng",
   housing_purchase: "Mua bán nhà ở",
   life_insurance: "Bảo hiểm nhân thọ",

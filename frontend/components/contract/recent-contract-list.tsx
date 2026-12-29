@@ -14,15 +14,15 @@ function StatusBadge({ contract }: { contract: DashboardContract }) {
   return <RiskBadge contract={contract} />;
 }
 
-function RecentRow({ contract }: { contract: DashboardContract }) {
+function RecentRow({ contract, fill }: { contract: DashboardContract; fill?: boolean }) {
   const id = contract.id ?? contract._id;
   if (!id) return null;
   const version = contract.currentVersion?.versionNumber ?? 1;
   return (
-    <li>
+    <li className={fill ? "flex flex-1 flex-col" : undefined}>
       <Link
         href={routes.contract(id)}
-        className="group grid grid-cols-[36px_minmax(0,1fr)_auto_16px] items-center gap-3 px-5 py-3.5 transition-colors hover:bg-slate-50 focus-visible:bg-slate-50 focus-visible:outline-none max-[580px]:grid-cols-[36px_minmax(0,1fr)_16px]"
+        className="group grid flex-1 grid-cols-[36px_minmax(0,1fr)_auto_16px] items-center gap-3 px-5 py-3.5 transition-colors hover:bg-slate-50 focus-visible:bg-slate-50 focus-visible:outline-none max-[580px]:grid-cols-[36px_minmax(0,1fr)_16px]"
       >
         <span className="grid size-9 place-items-center rounded-lg bg-blue-50 text-blue-600">
           <FileText aria-hidden="true" className="size-4" />
@@ -68,8 +68,9 @@ export function RecentContractList({
         </Link>
       </header>
       {contracts.length ? (
-        <ul className="m-0 list-none divide-y divide-[#edf0f4] p-0">
-          {contracts.map((contract) => <RecentRow key={contract.id ?? contract._id} contract={contract} />)}
+        // Without the upload invite below, the rows share any height the card is stretched to (e.g. next to a taller sidebar).
+        <ul className={`m-0 list-none divide-y divide-[#edf0f4] p-0 ${invite ? "" : "flex flex-1 flex-col"}`}>
+          {contracts.map((contract) => <RecentRow key={contract.id ?? contract._id} contract={contract} fill={!invite} />)}
         </ul>
       ) : (
         !invite && <p className="m-0 px-5 py-8 text-center text-ui text-muted-foreground">Hợp đồng bạn tải lên sẽ xuất hiện tại đây.</p>

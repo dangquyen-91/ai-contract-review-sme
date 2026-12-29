@@ -529,8 +529,8 @@ test('Clipboard denial selects the summary and explains manual copy without clai
   } finally { await React.act(async () => root.unmount()); await flush(); host.remove(); }
 });
 
-test('Share button opens a clearly labelled UI preview with email disabled and no navigation', async () => {
-  shareState = { isPending: false, isError: false, data: { redacted: true, text: 'Safe summary' } };
+test('Share button opens working channels: prefilled email link, download, and native share only when supported', async () => {
+  shareState = { isPending: false, isError: false, data: { redacted: true, text: 'Tóm tắt an toàn & rõ' } };
   const host = document.createElement('div'); document.body.append(host);
   const root = createRoot(host);
   try {
@@ -539,13 +539,47 @@ test('Share button opens a clearly labelled UI preview with email disabled and n
     await React.act(async () => button.click());
     assert.equal(button.getAttribute('aria-expanded'), 'true');
     const panel = document.querySelector('section[aria-label="Chia sẻ tóm tắt"]');
-    assert.match(panel.textContent, /Giao diện thử/);
-    assert.equal(panel.querySelector('button').disabled, true);
-    assert.equal(panel.querySelector('a'), null);
+    assert.doesNotMatch(panel.textContent, /Giao diện thử|Sắp có/);
+    const mail = panel.querySelector('a');
+    assert.match(mail.textContent, /Mở ứng dụng email/);
+    assert.ok(mail.getAttribute('href').startsWith('mailto:?subject='));
+    assert.ok(mail.getAttribute('href').endsWith(`&body=${encodeURIComponent('Tóm tắt an toàn & rõ')}`));
+    assert.ok([...panel.querySelectorAll('button')].some((node) => /Tải về/.test(node.textContent)));
+    assert.ok(![...panel.querySelectorAll('button')].some((node) => /ứng dụng khác/.test(node.textContent)));
     await React.act(async () => button.click());
     assert.equal(button.getAttribute('aria-expanded'), 'false');
     assert.equal(document.querySelector('section[aria-label="Chia sẻ tóm tắt"]'), null);
   } finally { await React.act(async () => root.unmount()); await flush(); host.remove(); }
+});
+
+test('Native share button appears when the device supports it and shares the current text', async () => {
+  shareState = { isPending: false, isError: false, data: { redacted: true, text: 'Safe summary' } };
+  const shared = [];
+  Object.defineProperty(navigator, 'share', { configurable: true, value: async (data) => { shared.push(data); } });
+  const host = document.createElement('div'); document.body.append(host);
+  const root = createRoot(host);
+  try {
+    await React.act(async () => root.render(React.createElement(ShareSummaryDialog, { contractId: 'contract', onClose() {} }))); await flush();
+    await React.act(async () => [...document.querySelectorAll('button')].find((node) => node.textContent === 'Chia sẻ').click());
+    const native = [...document.querySelectorAll('section[aria-label="Chia sẻ tóm tắt"] button')].find((node) => /ứng dụng khác/.test(node.textContent));
+    await React.act(async () => native.click()); await flush();
+    assert.equal(shared.length, 1);
+    assert.equal(shared[0].text, 'Safe summary');
+    assert.match(document.body.textContent, /Đã mở bảng chia sẻ/);
+  } finally {
+    await React.act(async () => root.unmount()); await flush(); host.remove();
+    delete navigator.share;
+  }
+});
+
+test('Long summaries produce a truncated mailto link under the client limit', () => {
+  const { buildMailtoHref } = load('components/review/sharing/share-channels.tsx');
+  const short = buildMailtoHref('Ngắn');
+  assert.equal(short.truncated, false);
+  const long = buildMailtoHref('Điều khoản rủi ro cần xem lại. '.repeat(200));
+  assert.equal(long.truncated, true);
+  assert.ok(long.href.length <= 1800);
+  assert.match(decodeURIComponent(long.href.split('&body=')[1]), /đã được sao chép/);
 });
 
 test('Formatted summary preserves ordinary text and renders each recognized priority as a labelled issue card', () => {

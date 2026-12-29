@@ -45,12 +45,7 @@ function Usage({ report }: { report: AiUsageReport }) {
 
   return (
     <section aria-labelledby="ai-cost" className="mb-6 grid gap-4">
-      <div>
-        <h2 id="ai-cost" className="text-lg font-semibold text-slate-900">Khóa Gemini và chi phí</h2>
-        <p className="mt-1 text-sm text-slate-500">
-          LawScan tự đếm token và ước tính theo giá trả phí của Google, 1 USD = {tokenText(report.usdVndRate)} ₫. Số dư thật xem trong Google AI Studio.
-        </p>
-      </div>
+      <h2 id="ai-cost" className="text-lg font-semibold text-slate-900">Khóa Gemini và chi phí</h2>
       <AiAlertList alerts={aiUsageAlerts(report)} />
       <StatGrid label="Chi phí AI ước tính">
         <StatCard icon={Coins} tone="blue" label="Hôm nay" value={vndText(today.costVnd)} hint={tokens(today)} />

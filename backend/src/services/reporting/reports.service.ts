@@ -6,6 +6,7 @@ import { ReviewModel } from '../../models/review.model';
 import { OrganizationModel } from '../../models/organization.model';
 import { PaymentModel } from '../../models/payment.model';
 import { UsageRunModel } from '../../models/subscription.model';
+import { getAiCostForDays } from './aiUsageReport.service';
 import { percentage, reportWindow, REPORT_TIMEZONE } from './reportFormulas';
 import {
   compareReportMetric,
@@ -249,6 +250,11 @@ async function getReportSnapshot(
       }),
       { amount: 0, count: 0, unfulfilled: 0 },
     ) ?? null;
+  // Token usage is counted for the whole platform, so only a system-wide Administrator report shows it.
+  const aiCost =
+    actor.role === 'administrator' && !scopeId
+      ? await getAiCostForDays(window.dates[0], window.dates.at(-1)!, units)
+      : null;
   const uploadsByDate = new Map(uploadRows.map((row) => [row._id, row.count]));
   const paymentsByDate = new Map(paymentRows?.map((row) => [row._id, row.amount]));
   const unitsByDate = new Map(
@@ -290,6 +296,15 @@ async function getReportSnapshot(
       chat: units.chat ?? 0,
       drafting: units.drafting ?? 0,
     },
+    aiCost: aiCost && {
+      calls: aiCost.calls,
+      inputTokens: aiCost.inputTokens,
+      outputTokens: aiCost.outputTokens,
+      costVnd: aiCost.costVnd,
+      model: aiCost.model,
+      usdVndRate: aiCost.usdVndRate,
+      features: aiCost.features,
+    },
     daily: window.dates.map((date) => ({
       date,
       completed: daysByDate.get(date)?.completed ?? 0,
@@ -305,6 +320,7 @@ async function getReportSnapshot(
       analysis: unitsByDate.get(`${date}:analysis`) ?? 0,
       chat: unitsByDate.get(`${date}:chat`) ?? 0,
       drafting: unitsByDate.get(`${date}:drafting`) ?? 0,
+      aiCostVnd: aiCost === null ? null : (aiCost.daily.get(date) ?? 0),
       durationSumMs: daysByDate.get(date)?.durationSumMs ?? 0,
       timedReviews: daysByDate.get(date)?.timedReviews ?? 0,
     })),
@@ -347,6 +363,7 @@ export async function getComparedReports(
     chat: report.consumedUnits.chat,
     drafting: report.consumedUnits.drafting,
     payments: report.payments?.amount ?? null,
+    aiCost: report.aiCost?.costVnd ?? null,
   });
   const currentValues = values(current);
   const previousValues = previous ? values(previous) : null;

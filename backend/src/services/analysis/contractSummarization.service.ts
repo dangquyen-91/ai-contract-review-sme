@@ -77,10 +77,11 @@ function summaryPrompt(context: ReviewContext, clauses: SummaryClause[], analysi
 ${describeReviewContext(context)}
 
 Write 3-${MAX_POINTS} Vietnamese points with full diacritics ("points"). Each point is one or two short sentences that combine related clauses into one idea, in this order when the contract covers them:
-- what the contract is for and between whom;
+- what the contract is for, between whom, and the business activity, goods or services it concerns, in the contract's own words;
 - what each party mainly commits to, and what it gets in return (give the main amount or period only when it is essential to the idea);
 - the main working, delivery or service arrangements typical of this kind of contract;
 - how long the contract lasts and how it can end or be renewed.
+The user's industry above is background only: do not state it in a point unless the contract text itself names that field.
 Do not copy clauses one by one and do not list every figure - synthesize. When the user's party is known, address the user as "bạn" for that party (for example "Bạn được hưởng ...", "Bạn phải ..."); otherwise name the parties.${focusBlock}
 
 ${GROUNDING_RULES}${placeholderInstruction(redactor)}

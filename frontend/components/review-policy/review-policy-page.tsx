@@ -1,11 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { Building2, Clock, ListChecks, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialogProvider, useConfirm } from "@/components/ui/confirm-dialog";
+import { EmptyState } from "@/components/ui/empty-state";
+import { StatCard, StatGrid } from "@/components/ui/stat-card";
 import { useReviewPolicy, useReviewPolicyOptions, useSaveReviewPolicy } from "@/hooks/organizations/use-review-policy";
 import { formatVietnamDateTime } from "@/lib/format/date-time";
 import { useOrganizationDashboard } from "@/providers/dashboard-provider";
@@ -36,7 +38,7 @@ function RuleCard({ rule, canEdit, busy, onEdit, onRemove }: {
 }) {
   const unit = rule.field?.unit ?? "";
   return (
-    <li className="grid gap-2 border-t border-[#eef1f5] px-4 py-3 first:border-t-0 sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-4">
+    <li className="grid gap-2 border-t border-[#edf0f4] px-5 py-4 first:border-t-0 sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-4">
       <div className="min-w-0 space-y-1.5">
         <p className="m-0 flex flex-wrap items-center gap-2 text-ui font-semibold leading-6">
           <code className="font-mono text-ui-meta font-semibold text-slate-500">{rule.code}</code>
@@ -74,12 +76,12 @@ function PolicyWorkspace({ orgId, canEdit }: { orgId: string; canEdit: boolean }
   const [editing, setEditing] = useState<{ rule?: PolicyRule } | null>(null);
 
   if (policy.isPending || options.isPending) {
-    return <div role="status" aria-label="Đang tải chính sách" className="h-80 animate-pulse rounded-[14px] bg-slate-100 motion-reduce:animate-none" />;
+    return <div role="status" aria-label="Đang tải chính sách" className="h-80 animate-pulse rounded-xl bg-slate-100 motion-reduce:animate-none" />;
   }
   if (policy.isError || options.isError) {
     const error = policy.error ?? options.error;
     return (
-      <div role="alert" className="flex flex-wrap items-center gap-3 rounded-[14px] border border-red-200 bg-red-50 p-5 text-ui text-red-900">
+      <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl border border-red-200 bg-red-50 p-5 text-ui text-red-900">
         {error?.message}
         <Button size="sm" variant="outline" onClick={() => { void policy.refetch(); void options.refetch(); }}>Thử lại</Button>
       </div>
@@ -121,11 +123,29 @@ function PolicyWorkspace({ orgId, canEdit }: { orgId: string; canEdit: boolean }
 
   return (
     <div className="space-y-5">
-      <div className="grid gap-3 rounded-[14px] border border-[#e4e8ef] bg-white p-4 text-ui leading-6 sm:grid-cols-3">
-        <p className="m-0"><span className="text-muted-foreground">Ngành của tổ chức: </span><strong className="font-semibold">{meta.industry?.name ?? "Chưa chọn ngành trong danh mục"}</strong></p>
-        <p className="m-0"><span className="text-muted-foreground">Số tiêu chí công ty: </span><strong className="font-semibold tabular-nums">{data.rules.length}</strong></p>
-        <p className="m-0"><span className="text-muted-foreground">Cập nhật lần cuối: </span><strong className="font-semibold">{data.updatedAt ? formatVietnamDateTime(data.updatedAt) : "Chưa có"}</strong></p>
-      </div>
+      <StatGrid label="Tổng quan chính sách">
+        <StatCard
+          label="Ngành của tổ chức"
+          value={<span className="text-lg sm:text-xl">{meta.industry?.name ?? "Chưa chọn ngành"}</span>}
+          hint={meta.industry ? undefined : "Chưa chọn ngành trong danh mục"}
+          icon={Building2}
+          tone="blue"
+        />
+        <StatCard
+          label="Số tiêu chí công ty"
+          value={data.rules.length.toLocaleString("vi-VN")}
+          hint={`Chấm thêm bên cạnh bộ tiêu chí chung ${meta.playbookVersion}`}
+          icon={ListChecks}
+          tone="violet"
+        />
+        <StatCard
+          label="Cập nhật lần cuối"
+          value={<span className="text-lg sm:text-xl">{data.updatedAt ? formatVietnamDateTime(data.updatedAt) : "Chưa có"}</span>}
+          hint={data.updatedAt ? "Áp dụng cho các lượt rà soát sau" : "Chưa lưu chính sách lần nào"}
+          icon={Clock}
+          tone="slate"
+        />
+      </StatGrid>
       {!canEdit && (
         <p className="m-0 rounded-lg border border-border bg-slate-50 p-3 text-ui-meta leading-5 text-slate-700">
           Chỉ chủ tổ chức thay đổi được chính sách. Bạn có thể xem để biết hợp đồng của công ty được chấm thêm những tiêu chí nào.
@@ -151,16 +171,16 @@ function PolicyWorkspace({ orgId, canEdit }: { orgId: string; canEdit: boolean }
         })}
       </div>
       {current && (
-        <section className="overflow-hidden rounded-[14px] border border-[#e4e8ef] bg-white">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e4e8ef] bg-[#fbfcfe] px-4 py-3">
+        <section aria-labelledby="policy-type-heading" className="overflow-hidden rounded-xl border border-border bg-card">
+          <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
             <div>
-              <h2 className="m-0 text-ui font-semibold">{current.contractType.name}</h2>
-              <p className="m-0 text-ui-caption text-muted-foreground">Tiêu chí được chấm thêm, bên cạnh bộ tiêu chí chung phiên bản {meta.playbookVersion}.</p>
+              <h2 id="policy-type-heading" className="m-0 text-ui-card font-semibold">{current.contractType.name}</h2>
+              <p className="mb-0 mt-1 text-ui-meta text-muted-foreground">Tiêu chí được chấm thêm, bên cạnh bộ tiêu chí chung phiên bản {meta.playbookVersion}.</p>
             </div>
             {canEdit && (
               <Button size="sm" disabled={save.isPending} onClick={() => { save.reset(); setEditing({}); }}><Plus aria-hidden="true" />Thêm tiêu chí</Button>
             )}
-          </div>
+          </header>
           {rules.length ? (
             <ul className="m-0 list-none p-0">
               {rules.map((rule) => (
@@ -169,9 +189,11 @@ function PolicyWorkspace({ orgId, canEdit }: { orgId: string; canEdit: boolean }
               ))}
             </ul>
           ) : (
-            <p className="m-0 px-4 py-8 text-center text-ui text-muted-foreground">
-              Chưa có tiêu chí công ty cho loại hợp đồng này. Hợp đồng được chấm theo bộ tiêu chí chung.
-            </p>
+            <EmptyState
+              icon="shield"
+              title="Chưa có tiêu chí công ty"
+              description="Hợp đồng loại này đang được chấm theo bộ tiêu chí chung."
+            />
           )}
         </section>
       )}

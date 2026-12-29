@@ -148,3 +148,12 @@ test('UTCID09: a cancelled review stops before asking the AI for replacements', 
   );
   expect(generateJson).toHaveBeenCalledTimes(1);
 });
+
+test('UTCID10: the prompt asks for the business activity from the contract and keeps the chosen industry as background', async () => {
+  answers({ points: [point('Hợp đồng kéo dài 12 tháng.', [3, 'Thời hạn hợp đồng 12 tháng'])] });
+  await summarizeContract({ ...CONTEXT, industryName: 'Bán lẻ' }, CLAUSES, undefined, noRedaction());
+  const prompt = generateJson.mock.calls[0][0];
+  expect(prompt).toContain('The user\'s business is in the "Bán lẻ" industry.');
+  expect(prompt).toContain('the business activity, goods or services it concerns');
+  expect(prompt).toContain('do not state it in a point unless the contract text itself names that field');
+});

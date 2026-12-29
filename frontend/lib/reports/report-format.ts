@@ -1,4 +1,5 @@
-import { visibleReportColumns } from "./report-columns";
+import { reportMoneyKeys, visibleReportColumns } from "./report-columns";
+import { aiFeatureLabels } from "@/lib/admin/ai-usage-labels";
 import {
   operationalReportFeatures,
   roleReportConfig,
@@ -33,7 +34,7 @@ export function reportCsv(report: OperationalReport) {
     if (value == null) return "Chưa có dữ liệu";
     if (key === "duration") return formatReportDuration(value);
     if (key === "success" || key === "violations") return formatReportPercent(value);
-    if (key === "payments") return formatCsvMoney(value);
+    if (key === "aiCost") return formatCsvMoney(value);
     return value;
   };
   const scopeName = report.scope.organizationId
@@ -74,10 +75,14 @@ export function reportCsv(report: OperationalReport) {
     ],
     ["Lượt chat đã dùng", report.consumedUnits.chat],
     ["Lượt soạn AI đã dùng", report.consumedUnits.drafting],
-    ...(features.payments && report.payments
+    ...(features.aiCost && report.aiCost
       ? [
-          ["Thanh toán đã nhận (VND)", formatCsvMoney(report.payments.amount)],
-          ["Giao dịch đã thanh toán", report.payments.count],
+          ["Chi phí AI ước tính (VND)", formatCsvMoney(report.aiCost.costVnd)],
+          ["Lần gọi AI", report.aiCost.calls],
+          ["Token vào", report.aiCost.inputTokens],
+          ["Token ra", report.aiCost.outputTokens],
+          ["Mô hình AI", report.aiCost.model],
+          ["Tỷ giá quy đổi (VND / 1 USD)", report.aiCost.usdVndRate],
         ]
       : []),
     [],
@@ -87,6 +92,21 @@ export function reportCsv(report: OperationalReport) {
       row.completed,
       row.failed,
     ]),
+    ...(features.aiCost && report.aiCost
+      ? [
+          [],
+          ["Tính năng AI", "Lần gọi", "Token vào", "Token ra", "Chi phí (VND)", "Lượt đã chốt", "Chi phí mỗi lượt (VND)"],
+          ...report.aiCost.features.map((row) => [
+            aiFeatureLabels[row.feature],
+            row.calls,
+            row.inputTokens,
+            row.outputTokens,
+            formatCsvMoney(row.costVnd),
+            row.units ?? "—",
+            row.costPerUnitVnd === null ? "—" : formatCsvMoney(row.costPerUnitVnd),
+          ]),
+        ]
+      : []),
     ...(features.workspaceRanking
       ? [
           [],
@@ -132,12 +152,13 @@ export function reportCsv(report: OperationalReport) {
       units: "Lượt rà soát đã dùng",
       chat: "Chat",
       drafting: "Soạn AI",
-      payments: "Tiền đã nhận (VND)",
+      aiCost: "Chi phí AI ước tính (VND)",
     };
     for (const [key, change] of Object.entries(report.comparison.changes)) {
       if (
         (key === "violations" && !features.issues) ||
-        (key === "payments" && (!features.payments || !report.payments))
+        key === "payments" ||
+        (key === "aiCost" && (!features.aiCost || !report.aiCost))
       )
         continue;
       rows.push([
@@ -183,7 +204,7 @@ export function reportCsv(report: OperationalReport) {
           side === "current" ? "Kỳ này" : "So sánh",
           value?.date ? formatCsvDate(value.date) : "Chưa có dữ liệu",
           ...columns.map(({ key }) =>
-            key === "receivedAmount"
+            reportMoneyKeys.includes(key)
               ? formatCsvMoney(value?.[key] ?? null)
               : (value?.[key] ?? "Chưa có dữ liệu"),
           ),

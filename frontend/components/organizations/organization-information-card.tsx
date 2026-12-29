@@ -25,7 +25,6 @@ export function OrganizationInformationCard({ organization, roleLabel }: {
     <dl className="mt-4 grid gap-3 border-t border-border pt-4 text-sm">
       {[{ label: "Mã số thuế", value: organization.taxCode }, { label: "Địa chỉ", value: organization.address }, { label: "Ngành kinh doanh", value: industryName }, { label: "Vai trò của bạn", value: roleLabel }].map(({ label, value }) => <div key={label} className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-3"><dt className="text-muted-foreground">{label}</dt><dd className="m-0 break-words font-medium">{value || "Chưa cập nhật"}</dd></div>)}
     </dl>
-    <p className="mb-0 mt-3 text-xs leading-5 text-muted-foreground">Ngành giúp AI kiểm tra thêm các điểm riêng của lĩnh vực khi rà soát hợp đồng. Ngành được chọn khi tạo tổ chức và không thay đổi được.</p>
     {editing && <OrganizationEditDialog organization={organization} onClose={() => setEditing(false)} />}
   </section>;
 }

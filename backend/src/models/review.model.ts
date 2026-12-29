@@ -1,5 +1,5 @@
 import { Schema, model, Types, InferSchemaType } from 'mongoose';
-import { assessmentSourceSchema, checkCoverageSchema, issueCountsSchema, keyTermSchema, summarySourceSchema } from './contractVersion.model';
+import { assessmentSourceSchema, checkCoverageSchema, issueCountsSchema, keyTermSchema, summaryContextSchema, summarySourceSchema } from './contractVersion.model';
 import { policyRuleSchema } from './organization.model';
 import { BASIS_KINDS, FINDING_GROUPS, FINDING_OUTCOMES, RISK_DETECTED_BY, RISK_FINDING_TYPES } from './riskFinding.model';
 
@@ -83,6 +83,7 @@ const reviewResultSchema = new Schema(
     assessmentSources: { type: [assessmentSourceSchema], default: undefined },
     summaryPoints: { type: [String], default: [] },
     summarySources: { type: [summarySourceSchema], default: undefined },
+    summaryContext: { type: summaryContextSchema, default: undefined },
     clauseCount: { type: Number, required: true },
     findings: { type: [findingSnapshotSchema], default: [] },
     keyTerms: { type: [keyTermSchema], default: undefined },

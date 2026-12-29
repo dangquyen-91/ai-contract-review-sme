@@ -1,3 +1,5 @@
+import type { AiFeature } from "@/types/admin-operations";
+
 export type OperationalReport = {
   role: "administrator" | "owner";
   computedAt: string;
@@ -36,6 +38,8 @@ export type OperationalReport = {
   };
   payments: { amount: number; count: number; unfulfilled: number } | null;
   consumedUnits: { analysis: number; chat: number; drafting: number };
+  /** Estimated Gemini cost of the period; only on a system-wide Administrator report. */
+  aiCost?: ReportAiCost | null;
   daily: { date: string; completed: number; failed: number }[];
   usage: {
     id: string;
@@ -60,6 +64,16 @@ export type OperationalReport = {
       previous: ReportSeries | null;
     }[];
   };
+};
+type ReportAiTotals = { calls: number; inputTokens: number; outputTokens: number; costVnd: number };
+export type ReportAiCost = ReportAiTotals & {
+  model: string;
+  usdVndRate: number;
+  features: (ReportAiTotals & {
+    feature: AiFeature;
+    units: number | null;
+    costPerUnitVnd: number | null;
+  })[];
 };
 export type ReportFilters = {
   period: "week" | "month" | "quarter" | "year" | "custom";
@@ -88,6 +102,7 @@ export type ReportSeries = {
   analysis: number;
   chat: number;
   drafting: number;
+  aiCostVnd?: number | null;
   durationSumMs: number;
   timedReviews: number;
   averageDurationMs: number | null;

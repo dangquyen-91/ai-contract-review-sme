@@ -7,18 +7,19 @@ export const reportValueColumns = [
   { key: "completed", label: "Thành công" },
   { key: "failed", label: "Thất bại" },
   { key: "cancelled", label: "Đã hủy" },
-  { key: "receivedAmount", label: "Tiền nhận (VND)" },
   { key: "analysis", label: "Lượt rà soát" },
   { key: "chat", label: "Chat" },
   { key: "drafting", label: "Soạn AI" },
+  { key: "aiCostVnd", label: "Chi phí AI (VND)" },
 ] as const;
+
+/** Money columns, written as VND in tables, CSV and Excel. */
+export const reportMoneyKeys: readonly string[] = ["aiCostVnd"];
 
 export function visibleReportColumns(report: OperationalReport) {
   const features = operationalReportFeatures(report.role);
-  return reportValueColumns.filter(
-    (column) =>
-      column.key !== "receivedAmount" ||
-      (features.payments && report.payments !== null),
+  return reportValueColumns.filter((column) =>
+    column.key === "aiCostVnd" ? features.aiCost && !!report.aiCost : true,
   );
 }
 

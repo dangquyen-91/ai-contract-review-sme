@@ -15,6 +15,7 @@ import { classificationOutcomeCopy, serverCodeMessage } from "@/lib/review/revie
 import { isApiClientError } from "@/lib/api/client";
 import type { ClassificationOutcome, ReviewBillingConfirmation } from "@/types/contracts";
 import { ContractReviewPayment } from "./contract-review-payment";
+import { RedactionNotice } from "./redaction-notice";
 import { defaultIdentity, UploadIdentityChoice, type UploadIdentity } from "./upload-identity-choice";
 
 export type ReviewTarget = { id: string; title: string };
@@ -238,6 +239,8 @@ export function ContractConfirmationDialog({ contractId, contractTitle, isReview
     {view === "blocked" && <p className="mb-0 mt-3 text-ui-meta leading-5 text-[#80572a]">Nếu chọn sai loại, AI sẽ đối chiếu sai điều khoản và nguồn luật, kết quả có thể không chính xác.</p>}
   </div>;
 
+  const redaction = canChoose && profile && <RedactionNotice policy={profile.redactionPolicy} />;
+
   const waiting = view === "reading" || view === "classifying";
   const identityBlock = matchEligible && !waiting && view !== "extraction_failed"
     ? <UploadIdentityChoice contractId={contractId} match={match} value={currentIdentity} disabled={busy} onChange={setIdentity} />
@@ -254,7 +257,7 @@ export function ContractConfirmationDialog({ contractId, contractTitle, isReview
       : contract.status === "reviewed"
         ? `AI sẽ rà soát lại “${contractTitle}” trên phiên bản hiện tại. Kết quả cũ vẫn được giữ trong lịch sử phiên bản.`
         : `Đã tải lên “${contractTitle}”. Kiểm tra loại hợp đồng và vai trò của bạn trước khi rà soát.`}
-    confirmation={<>{shownStatus}{identityBlock}{!asVersion && summary}{!asVersion && editor}{scopeOpen && scopeSource && <CriteriaScopeDialog source={scopeSource} onClose={() => setScopeOpen(false)} />}</>}
+    confirmation={<>{shownStatus}{identityBlock}{!asVersion && summary}{!asVersion && editor}{!asVersion && redaction}{scopeOpen && scopeSource && <CriteriaScopeDialog source={scopeSource} onClose={() => setScopeOpen(false)} />}</>}
     hideFocus={waiting || view === "extraction_failed" || (!asVersion && view === "blocked" && !showEdit)}
     submitDisabled={asVersion ? false : !canStart}
     secondaryAction={asVersion ? { label: "Lưu phiên bản, rà soát sau", onClick: () => { void saveAsVersion(); } } : undefined}

@@ -31,7 +31,6 @@ export function MemberCapacityDialog({ subscription, onClose, onManage }: {
       <div className="mt-2 flex flex-wrap gap-3">
         <Button asChild><Link href="/pricing">Xem các gói dịch vụ<Icon name="arrow" /></Link></Button>
         <Button variant="outline" onClick={() => onManage("members")}>Quản lý thành viên</Button>
-        <Button variant="outline" onClick={onClose}>Đóng</Button>
       </div>
     </DialogContent>
   </Dialog>;

@@ -2,7 +2,8 @@
 
 import dynamic from "next/dynamic";
 import { reportSeriesKeys } from "@/lib/reports/report-columns";
-import type { OperationalReport } from "@/types/reports";
+import type { OperationalReport, ReportAiCost } from "@/types/reports";
+import { aiFeatureLabels } from "@/lib/admin/ai-usage-labels";
 import {
   formatReportDuration,
   formatReportPercent,
@@ -139,6 +140,58 @@ function WorkspaceRanking({ report }: { report: OperationalReport }) {
   );
 }
 
+function AiCostByFeature({ cost }: { cost: ReportAiCost }) {
+  const vnd = (value: number) => `${value.toLocaleString("vi-VN")} đ`;
+  return (
+    <section className={`${styles.panel} ${styles.chart} min-w-0`}>
+      <div className={styles.chartHeader}>
+        <div className="min-w-0">
+          <h3 className={styles.chartTitle}>Chi phí AI theo tính năng</h3>
+          <p className={styles.chartDescription}>
+            Chi phí mỗi lượt = chi phí tính năng ÷ lượt đã chốt trong kỳ.
+          </p>
+        </div>
+      </div>
+      <div className="mt-3 overflow-x-auto">
+        <table className="w-full min-w-[480px] text-sm">
+          <thead>
+            <tr className="text-xs text-slate-500">
+              {["Tính năng", "Lần gọi", "Token vào / ra", "Chi phí", "Chi phí mỗi lượt"].map(
+                (label, index) => (
+                  <th
+                    key={label}
+                    scope="col"
+                    className={`pb-2 font-medium ${index ? "text-right" : "text-left"}`}
+                  >
+                    {label}
+                  </th>
+                ),
+              )}
+            </tr>
+          </thead>
+          <tbody>
+            {cost.features.map((row) => (
+              <tr key={row.feature} className="border-t border-slate-100 tabular-nums">
+                <th scope="row" className="py-2 text-left font-normal text-slate-700">
+                  {aiFeatureLabels[row.feature]}
+                </th>
+                <td className="py-2 text-right">{formatCount(row.calls)}</td>
+                <td className="py-2 text-right text-xs text-slate-500">
+                  {formatCount(row.inputTokens)} / {formatCount(row.outputTokens)}
+                </td>
+                <td className="py-2 text-right font-medium">{vnd(row.costVnd)}</td>
+                <td className="py-2 text-right">
+                  {row.costPerUnitVnd === null ? "—" : vnd(row.costPerUnitVnd)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
 export function ReportCharts({ report }: { report: OperationalReport }) {
   const features = operationalReportFeatures(report.role);
   const compare = !!report.comparison?.period;
@@ -192,21 +245,6 @@ export function ReportCharts({ report }: { report: OperationalReport }) {
           change: changes.success,
         }}
       />
-      {features.payments && report.payments && (
-        <ReportSeriesChart
-          {...shared}
-          title="Thanh toán đã nhận"
-          description="Tiền VND đã được xác nhận, theo ngày thanh toán; không phải lợi nhuận."
-          series={single("receivedAmount", "Thanh toán đã nhận")}
-          formatValue={formatMoney}
-          formatTick={formatMoneyTick}
-          summary={{
-            value: `${report.payments.amount.toLocaleString("vi-VN")} đ`,
-            caption: `${formatCount(report.payments.count)} giao dịch`,
-            change: changes.payments,
-          }}
-        />
-      )}
       <ReportSeriesChart
         {...shared}
         title="Hạn mức AI đã sử dụng"
@@ -221,6 +259,25 @@ export function ReportCharts({ report }: { report: OperationalReport }) {
           goodDirection: "neutral",
         }}
       />
+      {features.aiCost && report.aiCost && (
+        <ReportSeriesChart
+          {...shared}
+          title="Chi phí AI ước tính"
+          description={`${description} Tính từ token LawScan đếm được; không phải hóa đơn của Google.`}
+          series={single("aiCostVnd", "Chi phí AI")}
+          formatValue={formatMoney}
+          formatTick={formatMoneyTick}
+          summary={{
+            value: `${report.aiCost.costVnd.toLocaleString("vi-VN")} đ`,
+            caption: `${formatCount(report.aiCost.calls)} lần gọi AI`,
+            change: changes.aiCost,
+            goodDirection: "down",
+          }}
+        />
+      )}
+      {features.aiCost && report.aiCost && (
+        <AiCostByFeature cost={report.aiCost} />
+      )}
       <ReportSeriesChart
         {...shared}
         title="Thời gian xử lý trung bình"

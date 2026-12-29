@@ -80,6 +80,14 @@ export const summarySourceSchema = new Schema(
   { _id: false, ...decryptOnSerialize },
 );
 
+export const summaryContextSchema = new Schema(
+  {
+    contractType: { type: String },
+    industryName: { type: String },
+  },
+  { _id: false },
+);
+
 export const assessmentSourceSchema = new Schema(
   {
     pointIndex: { type: Number, required: true },
@@ -182,6 +190,7 @@ const contractVersionSchema = new Schema(
     analysisFocus: { type: String },
     summaryPoints: { type: [String], default: [] },
     summarySources: { type: [summarySourceSchema], default: undefined },
+    summaryContext: { type: summaryContextSchema, default: undefined },
     summaryStatus: { type: String, enum: SUMMARY_STATUSES, default: 'pending', index: true },
     summaryError: { type: String },
     summaryStartedAt: { type: Date },

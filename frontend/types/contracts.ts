@@ -99,6 +99,7 @@ export type DashboardContract = {
     summarySources?: SummarySource[];
     overallAssessment?: string[];
     summaryPoints?: string[];
+    summaryContext?: SummaryContext;
     extractionStatus?: "pending" | "processing" | "completed" | "failed" | "unsupported";
     extractionError?: string;
     extractionErrorCode?: string;
@@ -260,6 +261,9 @@ export type RiskFinding = {
 
 export type ProposedRevisionUpdate = { revisedText?: string; reason?: string };
 
+/** The contract type and industry the summary was written for, as stored when it completed. */
+export type SummaryContext = { contractType?: string; industryName?: string };
+
 export type ContractReviewResult = {
   contract: DashboardContract;
   findings: RiskFinding[];
@@ -311,6 +315,8 @@ export type ContractProfile = {
   name: string;
   parties: { code: string; name: string }[];
   industries: { code: string; name: string }[];
+  /** Sensitive data types replaced by placeholders before the text reaches the AI. */
+  redactionPolicy?: string[];
 };
 
 export type ContractKeyTerms = {

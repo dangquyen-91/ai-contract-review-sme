@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { parseAsStringLiteral, useQueryState } from "nuqs";
-import { ReceiptText, RefreshCw, Search, X } from "lucide-react";
+import { CircleCheck, Clock, FileText, ReceiptText, RefreshCw, Search, X } from "lucide-react";
+import { StatCard, StatGrid, type StatTone } from "@/components/ui/stat-card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -47,6 +48,51 @@ function StatusBadge({ payment }: { payment: ManagedPayment }) {
   );
 }
 
+const noFilters: ManagedPaymentFilters = { status: "", purpose: "", search: "", invoice: "" };
+
+/**
+ * Order counts across the whole system. There is no summary endpoint, so each card reads
+ * the `total` of a one-row list query; clicking a card applies the same filter to the table.
+ */
+function PaymentSummary({ onFilter }: { onFilter: (filters: ManagedPaymentFilters) => void }) {
+  const cards = [
+    { label: "Tổng đơn thanh toán", hint: "Mọi trạng thái và loại giao dịch", icon: ReceiptText, tone: "blue", filters: noFilters },
+    { label: "Đã thanh toán", hint: "Đơn đã kích hoạt quyền lợi", icon: CircleCheck, tone: "emerald", filters: { ...noFilters, status: "fulfilled" } },
+    { label: "Chờ thanh toán", hint: "Khách chưa hoàn tất trên payOS", icon: Clock, tone: "slate", filters: { ...noFilters, status: "pending" } },
+    { label: "Chờ xuất hoá đơn", hint: "Yêu cầu hoá đơn GTGT cần xử lý", icon: FileText, tone: "amber", filters: { ...noFilters, invoice: "requested" } },
+  ] as const;
+  return (
+    <StatGrid label="Tổng quan giao dịch" className="mb-6">
+      {cards.map((card) => <SummaryCard key={card.label} {...card} onFilter={onFilter} />)}
+    </StatGrid>
+  );
+}
+
+function SummaryCard({ label, hint, icon, tone, filters, onFilter, layoutClassName }: {
+  label: string;
+  hint: string;
+  icon: typeof ReceiptText;
+  tone: StatTone;
+  filters: ManagedPaymentFilters;
+  onFilter: (filters: ManagedPaymentFilters) => void;
+  layoutClassName?: string;
+}) {
+  const count = useManagedPayments(1, 1, filters);
+  return (
+    <StatCard
+      label={label}
+      value={count.data ? count.data.total.toLocaleString("vi-VN") : count.isError ? "—" : ""}
+      pending={count.isPending}
+      hint={hint}
+      icon={icon}
+      tone={tone}
+      alert={filters.invoice === "requested" && (count.data?.total ?? 0) > 0}
+      onClick={() => onFilter(filters)}
+      layoutClassName={layoutClassName}
+    />
+  );
+}
+
 // The status lives in the address so a dashboard link can open, e.g., orders waiting for activation.
 const statusParser = parseAsStringLiteral(statusOptions.map((option) => option.value));
 
@@ -81,6 +127,12 @@ export function PaymentHistoryManagement() {
 
   return (
     <section className={styles.workspace} aria-label="Lịch sử giao dịch">
+      <PaymentSummary
+        onFilter={(next) => {
+          setSearchInput("");
+          applyFilters(next);
+        }}
+      />
       <header className={styles.heading}>
         <div className={styles.headingCopy}>
           <span className={styles.headingIcon}><ReceiptText size={20} aria-hidden="true" /></span>

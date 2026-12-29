@@ -210,6 +210,8 @@ export type ChartDay = {
   analysis: number;
   chat: number;
   drafting: number;
+  /** Estimated AI cost in VND; null when the report does not show it. */
+  aiCostVnd: number | null;
   durationSumMs: number;
   timedReviews: number;
 };
@@ -235,6 +237,7 @@ export function groupReportDays(rows: ChartDay[], granularity: ReportGranularity
         analysis: 0,
         chat: 0,
         drafting: 0,
+        aiCostVnd: row.aiCostVnd === null ? null : 0,
         durationSumMs: 0,
         timedReviews: 0,
       };
@@ -253,6 +256,7 @@ export function groupReportDays(rows: ChartDay[], granularity: ReportGranularity
     ] as const)
       bucket[field] += row[field];
     if (bucket.receivedAmount !== null) bucket.receivedAmount += row.receivedAmount ?? 0;
+    if (bucket.aiCostVnd !== null) bucket.aiCostVnd += row.aiCostVnd ?? 0;
   }
   return [...buckets.values()].map((row) => ({
     ...row,

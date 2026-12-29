@@ -19,6 +19,40 @@ const bonusNote = (counter?: UsageCounter) =>
 const date = (value: string) =>
   new Date(value).toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
 
+/**
+ * One quota with the number that matters in bold. Remaining quotas turn amber
+ * at 20% or less; `usage` tiles (members) count up and turn amber when full.
+ */
+function QuotaTile({
+  label,
+  remaining,
+  limit,
+  note,
+  suffix = "còn lại",
+  usage = false,
+}: {
+  label: string;
+  remaining: number;
+  limit: number;
+  note?: string;
+  suffix?: string;
+  usage?: boolean;
+}) {
+  const low = limit > 0 && (usage ? remaining >= limit : remaining / limit <= 0.2);
+  return (
+    <div className={`rounded-lg border p-3 ${low ? "border-amber-300 bg-amber-50" : "border-border bg-muted/30"}`}>
+      <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
+      <dd className="m-0 mt-1">
+        <span className={`text-xl font-semibold tabular-nums ${low ? "text-amber-800" : "text-foreground"}`}>
+          {remaining.toLocaleString("vi-VN")}
+        </span>
+        <span className="text-muted-foreground"> / {limit.toLocaleString("vi-VN")} {suffix}</span>
+        {note && <span className="mt-0.5 block text-xs text-muted-foreground">{note}</span>}
+      </dd>
+    </div>
+  );
+}
+
 /** `readOnly`: an organization member who is not the Owner sees the plan and quota only. */
 export function SubscriptionManagement({ orgId, readOnly = false }: { orgId: string; readOnly?: boolean }) {
   const { subscription, schedule, cancel } = useSubscriptionManagement(orgId);
@@ -58,33 +92,54 @@ export function SubscriptionManagement({ orgId, readOnly = false }: { orgId: str
           </div>
         ) : (
           current && (
-            <div className="mt-3 space-y-3 text-sm">
-              <p>
-                <strong>
+            <div className="mt-3 space-y-4 text-sm">
+              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                <p className="m-0 text-lg font-semibold text-foreground">
                   {current.plan?.name ?? "Chưa có gói đang hoạt động"}
-                </strong>
-                {current.endsAt && ` · Kết thúc kỳ: ${date(current.endsAt)}`}
-              </p>
-              <p className="text-muted-foreground">
-                Rà soát còn {current.analysis.available}/
-                {current.analysis.limit} lượt{bonusNote(current.analysis)} (1
-                lượt/5 trang) · Chat còn {current.chat.available}/
-                {current.chat.limit}
-                {bonusNote(current.chat)}
-                {current.plan?.audience === "business" &&
-                  ` · Thành viên ${current.members.count}/${current.members.limit}`}
-              </p>
-              {current.plan && (
-                <p className="text-muted-foreground">
-                  Soạn AI / kiểm tra điều khoản còn{" "}
-                  {current.drafting?.available ?? 0}/
-                  {current.drafting?.limit ?? 0} lượt
-                  {bonusNote(current.drafting)} ·{" "}
-                  {current.plan.audience === "personal"
-                    ? "Hạn mức cá nhân"
-                    : "Dùng chung trong tổ chức"}
                 </p>
-              )}
+                {current.endsAt && (
+                  <p className="m-0 text-muted-foreground">
+                    Kết thúc kỳ:{" "}
+                    <strong className="font-semibold text-foreground">{date(current.endsAt)}</strong>
+                  </p>
+                )}
+                {current.plan && (
+                  <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">
+                    {current.plan.audience === "personal" ? "Hạn mức cá nhân" : "Dùng chung trong tổ chức"}
+                  </span>
+                )}
+              </div>
+              <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <QuotaTile
+                  label="Rà soát"
+                  remaining={current.analysis.available}
+                  limit={current.analysis.limit}
+                  note={`1 lượt/${current.reviewPagesPerUnit || 5} trang${bonusNote(current.analysis)}`}
+                />
+                <QuotaTile
+                  label="Chat"
+                  remaining={current.chat.available}
+                  limit={current.chat.limit}
+                  note={bonusNote(current.chat).trim() || undefined}
+                />
+                {current.plan && (
+                  <QuotaTile
+                    label="Soạn AI / kiểm tra điều khoản"
+                    remaining={current.drafting?.available ?? 0}
+                    limit={current.drafting?.limit ?? 0}
+                    note={bonusNote(current.drafting).trim() || undefined}
+                  />
+                )}
+                {current.plan?.audience === "business" && (
+                  <QuotaTile
+                    label="Thành viên"
+                    remaining={current.members.count}
+                    limit={current.members.limit}
+                    suffix="đang dùng"
+                    usage
+                  />
+                )}
+              </dl>
               {current.trial && (
                 <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-blue-200 bg-blue-50 p-3">
                   <p>

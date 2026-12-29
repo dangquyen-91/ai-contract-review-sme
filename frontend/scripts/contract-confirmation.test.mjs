@@ -44,7 +44,7 @@ function harness({ contract = {}, role = 'owner', profilesReady = true } = {}) {
     ...contract,
   };
   const profiles = [
-    { code: 'sale', name: 'Hợp đồng mua bán hàng hóa', parties: [{ code: 'seller', name: 'Bên bán' }, { code: 'buyer', name: 'Bên mua' }] },
+    { code: 'sale', name: 'Hợp đồng mua bán hàng hóa', parties: [{ code: 'seller', name: 'Bên bán' }, { code: 'buyer', name: 'Bên mua' }], redactionPolicy: ['money_amount', 'person_name', 'unknown_type'] },
     { code: 'labor', name: 'Hợp đồng lao động', parties: [{ code: 'employee', name: 'Người lao động' }, { code: 'employer', name: 'Người sử dụng lao động' }] },
   ];
   const passthrough = props => jsx.jsx('div', props);
@@ -82,7 +82,15 @@ function harness({ contract = {}, role = 'owner', profilesReady = true } = {}) {
     '@/lib/api/client': { isApiClientError: () => false },
     './contract-review-payment': { ContractReviewPayment: () => null },
     './upload-identity-choice': { defaultIdentity: () => ({ mode: 'new' }), UploadIdentityChoice: () => null },
+    '@/components/review/criteria/criteria-scope-dialog': { CriteriaScopeDialog: () => null },
+    '@/hooks/dashboard/use-dashboard': { useDashboardOverview: () => ({ data: undefined }) },
+    '@/hooks/organizations/use-industry-options': { useIndustryOptions: () => [] },
   };
+  deps['./redaction-notice'] = load('../components/review/upload/redaction-notice.tsx', {
+    'react/jsx-runtime': jsx,
+    'lucide-react': { ShieldCheck: () => null },
+    '@/lib/review/sensitive-data': load('../lib/review/sensitive-data.ts'),
+  });
   deps['@/components/review/upload/analysis-focus-dialog'] = load('../components/review/upload/analysis-focus-dialog.tsx', deps);
   const { ContractConfirmationDialog } = load('../components/review/upload/contract-confirmation-dialog.tsx', deps);
   return {
@@ -118,7 +126,7 @@ test('missing AI role displays the choice immediately and enables review after s
   const selected = ctx.render();
   assert.equal(selected.submit.props.disabled, false);
   await selected.dialog.props.onReview('Thanh toán');
-  assert.deepEqual(JSON.parse(JSON.stringify(ctx.confirmations)), [{ contractId: 'contract-1', type: 'sale', ourParty: 'buyer' }]);
+  assert.deepEqual(JSON.parse(JSON.stringify(ctx.confirmations)), [{ contractId: 'contract-1', type: 'sale', ourParty: 'buyer', industry: null }]);
   assert.deepEqual(JSON.parse(JSON.stringify(ctx.reviews)), [['Thanh toán', { versionId: 'version-1', units: 1 }]]);
 });
 
@@ -156,4 +164,18 @@ test('personal labor contracts keep their automatic employee role', async () => 
   assert.equal(personal.submit.props.disabled, false);
   await personal.dialog.props.onReview('');
   assert.equal(ctx.confirmations[0].ourParty, 'employee');
+});
+
+test('the confirmation lists, read-only, the data hidden from the AI for the chosen contract type', () => {
+  const view = harness().render();
+  const notice = view.nodes.find(node => node.type === 'section' && node.props['aria-label'] === 'Thông tin được che trước khi gửi AI');
+  assert.ok(notice);
+  // Catalog order, Vietnamese names, unknown types left out; no inputs to change them.
+  assert.deepEqual(find(notice).filter(node => node.type === 'li').map(node => text(node)), ['tên cá nhân', 'số tiền']);
+  assert.equal(find(notice).some(node => ['input', 'button'].includes(node.type)), false);
+});
+
+test('no redaction notice before the contract type is known', () => {
+  const view = harness({ profilesReady: false }).render();
+  assert.equal(view.nodes.some(node => node.type === 'section' && node.props['aria-label'] === 'Thông tin được che trước khi gửi AI'), false);
 });
