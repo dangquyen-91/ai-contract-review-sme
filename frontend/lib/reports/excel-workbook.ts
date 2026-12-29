@@ -10,12 +10,17 @@ export const excelFormats = {
   points: '0.0 "điểm %"',
   date: "dd/mm/yyyy",
   month: "mm/yyyy",
-  dateTime: "dd/mm/yyyy hh:mm:ss.000",
+  dateTime: "dd/mm/yyyy hh:mm:ss",
 } as const;
 export type ExcelKind = keyof typeof excelFormats | "text";
 export type ExportCell = string | number | Date | null;
 export type ExportColumn = { label: string; width?: number; kind?: ExcelKind };
 export const unknownValue = "Chưa có dữ liệu";
+/** Short placeholder for a missing number inside a dense table. */
+export const missingMark = "—";
+const numericKinds: ExcelKind[] = ["count", "money", "percent", "duration", "points"];
+export const isNumericKind = (kind?: ExcelKind) =>
+  kind != null && numericKinds.includes(kind);
 
 export function excelMetric(
   value: number | null | undefined,
@@ -108,7 +113,7 @@ export function createExcelWorkbook(
       color: { argb: "FF64748B" },
     };
     sheet.getRow(3).height = 24;
-    sheet.headerFooter.oddFooter = "LawScan &C&P / &N";
+    sheet.headerFooter.oddFooter = "&LLawScan&RTrang &P / &N";
   }
   return workbook;
 }
@@ -119,6 +124,7 @@ export function writeExcelTable(
   row: number,
   columns: ExportColumn[],
   rows: ExportCell[][],
+  options: { filter?: boolean } = {},
 ) {
   columns.forEach((column, index) => {
     sheet.getColumn(index + 1).width = column.width ?? (index === 0 ? 48 : 25);
@@ -129,10 +135,10 @@ export function writeExcelTable(
       ref: `A${row}`,
       headerRow: true,
       totalsRow: false,
-      style: { theme: "TableStyleMedium2", showRowStripes: true },
+      style: { theme: "TableStyleLight9", showRowStripes: true },
       columns: columns.map((column) => ({
         name: column.label,
-        filterButton: true,
+        filterButton: options.filter ?? false,
       })),
       rows,
     });
@@ -141,8 +147,9 @@ export function writeExcelTable(
     sheet.getCell(row + 1, 1).value = unknownValue;
   }
   const header = sheet.getRow(row);
-  header.height = 38;
-  header.eachCell((cell) => {
+  header.height = 34;
+  columns.forEach((column, index) => {
+    const cell = header.getCell(index + 1);
     cell.fill = {
       type: "pattern",
       pattern: "solid",
@@ -155,35 +162,61 @@ export function writeExcelTable(
       color: { argb: "FFFFFFFF" },
     };
     cell.alignment = {
-      horizontal: "center",
+      horizontal: index === 0 ? "left" : "center",
       vertical: "middle",
       wrapText: true,
+      indent: index === 0 ? 1 : 0,
     };
   });
   rows.forEach((values, index) => {
     const target = sheet.getRow(row + index + 1);
-    target.height = Math.max(
-      24,
+    // Only text columns wrap; Arial 11 needs ~1.1 width units per character.
+    const lines = Math.max(
+      1,
       ...values.map((value, column) =>
-        typeof value === "string"
-          ? Math.ceil(value.length / (columns[column]?.width ?? 25)) * 15 + 8
-          : 24,
+        typeof value === "string" && !isNumericKind(columns[column]?.kind)
+          ? Math.ceil((value.length * 1.1) / (columns[column]?.width ?? 25))
+          : 1,
       ),
     );
-    target.eachCell((cell) => {
-      cell.font = { name: "Arial", size: 11, color: { argb: "FF1E293B" } };
-      cell.alignment = {
-        horizontal: typeof cell.value === "number" ? "right" : "left",
-        vertical: "middle",
-        wrapText: typeof cell.value === "string",
-      };
-    });
+    target.height = lines > 1 ? lines * 15 + 8 : 24;
     columns.forEach((column, position) => {
+      const cell = target.getCell(position + 1);
+      const numeric = isNumericKind(column.kind) || typeof cell.value === "number";
+      const missing = cell.value === unknownValue || cell.value === missingMark;
+      cell.font = missing
+        ? { name: "Arial", size: 10, italic: true, color: { argb: "FF94A3B8" } }
+        : { name: "Arial", size: 11, color: { argb: "FF1E293B" } };
+      cell.alignment = {
+        horizontal: numeric || missing ? "right" : position === 0 ? "left" : "center",
+        vertical: "middle",
+        wrapText: !numeric && typeof cell.value === "string",
+        indent: position === 0 || numeric || missing ? 1 : 0,
+      };
+      cell.border = { bottom: { style: "thin", color: { argb: "FFE2E8F0" } } };
       if (column.kind && column.kind !== "text")
-        target.getCell(position + 1).numFmt = excelFormats[column.kind];
+        cell.numFmt = excelFormats[column.kind];
     });
   });
   return row + Math.max(1, rows.length) + 3;
+}
+
+export function writeExcelSectionTitle(
+  sheet: Worksheet,
+  row: number,
+  text: string,
+) {
+  const cell = sheet.getCell(row, 1);
+  cell.value = text;
+  cell.font = { name: "Arial", size: 12, bold: true, color: { argb: "FF1E3A8A" } };
+  cell.alignment = { vertical: "bottom" };
+  sheet.getRow(row).height = 26;
+}
+
+export function writeExcelNote(sheet: Worksheet, row: number, text: string) {
+  const cell = sheet.getCell(row, 1);
+  cell.value = text;
+  cell.font = { name: "Arial", size: 9, italic: true, color: { argb: "FF64748B" } };
 }
 
 export function writeExcelMetadata(
@@ -214,10 +247,10 @@ export function writeExcelMetadata(
     const row = sheet.getRow(index + 5);
     row.getCell(1).value = label;
     row.getCell(2).value = value;
-    row.eachCell((cell) => {
-      cell.font = { name: "Arial", size: 11 };
-      cell.alignment = { vertical: "middle" };
-    });
+    row.getCell(1).font = { name: "Arial", size: 10, color: { argb: "FF64748B" } };
+    row.getCell(1).alignment = { vertical: "middle", indent: 1 };
+    row.getCell(2).font = { name: "Arial", size: 11, bold: true, color: { argb: "FF1E293B" } };
+    row.getCell(2).alignment = { horizontal: "left", vertical: "middle" };
     if (kind !== "text") row.getCell(2).numFmt = excelFormats[kind];
   });
 }

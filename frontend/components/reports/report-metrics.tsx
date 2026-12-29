@@ -8,7 +8,7 @@ import {
   ShieldAlert,
   Timer,
   Sparkles,
-  Wallet,
+  Coins,
 } from "lucide-react";
 import { StatCard, StatGrid, type StatTone } from "@/components/ui/stat-card";
 import {
@@ -85,17 +85,16 @@ export function ReportMetrics({
       formula:
         "Tổng đơn vị đã chốt thành công trong sổ hạn mức. File 6 trang tính 2 lượt; yêu cầu thất bại không tính lượt đã dùng.",
     },
-    ...(features.payments && report.payments
+    ...(features.aiCost && report.aiCost
       ? [
           {
-            id: "payments",
-            icon: Wallet,
-            tone: "violet" as const,
-            label: "Thanh toán đã nhận",
-            value: report.payments.amount.toLocaleString("vi-VN") + " đ",
-            detail: `${report.payments.count} giao dịch · ${report.payments.unfulfilled} chờ kích hoạt`,
-            formula:
-              "Tổng số tiền VND của giao dịch đã xác nhận thanh toán theo ngày thanh toán. Bao gồm đơn đã nhận tiền nhưng còn chờ kích hoạt.",
+            id: "aiCost",
+            icon: Coins,
+            tone: "amber" as const,
+            label: "Chi phí AI ước tính",
+            value: report.aiCost.costVnd.toLocaleString("vi-VN") + " đ",
+            detail: `${report.aiCost.calls.toLocaleString("vi-VN")} lần gọi AI · mô hình ${report.aiCost.model}`,
+            formula: `Tổng token LawScan đếm được × đơn giá của mô hình tại ngày gọi, quy đổi 1 USD = ${report.aiCost.usdVndRate.toLocaleString("vi-VN")} đ. Gồm cả lần gọi thất bại và việc nạp kho luật; tính trọn ngày nên kỳ đang diễn ra có thể gồm cả phần còn lại của hôm nay. Đây là số ước tính, không phải hóa đơn của Google.`,
           },
         ]
       : []),

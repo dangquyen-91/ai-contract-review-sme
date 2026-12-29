@@ -64,7 +64,7 @@ export function ReviewAnalysisPane({ result, sectionId, isDocx, showSummary = tr
   return (
     <div id={`${sectionId}-analysis`} className={`${styles.scope} min-w-0 border-r border-[#e4e6df] max-[1080px]:border-r-0 max-[1080px]:border-b ${workspaceStyles.analysisPane}`}>
       {showSummary && <div className={`${styles.analysisSection} border-b border-[#e4e6df] bg-[#fbfcfa]`}>
-        <ExecutiveSummary points={version?.summaryPoints} assessment={version?.overallAssessment} complete={version?.summaryStatus === "completed"} />
+        <ExecutiveSummary points={version?.summaryPoints} assessment={version?.overallAssessment} complete={version?.summaryStatus === "completed"} context={version?.summaryContext} />
       </div>}
       <section className={`${styles.analysisSection} space-y-4 bg-white`} aria-labelledby={headingId}>
         <div className="flex flex-wrap items-baseline justify-between gap-2">

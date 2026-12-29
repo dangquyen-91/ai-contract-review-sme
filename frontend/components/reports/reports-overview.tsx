@@ -194,13 +194,6 @@ export function ReportsOverview({
               cáo chỉ cộng hạn mức đã chốt thành công; tách riêng rà soát,
               chat và soạn AI.
             </li>
-            {features.payments && (
-              <li>
-                Thanh toán đã nhận tính theo ngày xác nhận thanh toán VND.
-                Không cộng đơn chưa trả tiền, đã hủy hoặc hết hạn. Đây là tiền
-                thu được, không phải lợi nhuận.
-              </li>
-            )}
             <li>
               Ô trống hoặc “Chưa có dữ liệu” khác với số 0. Biểu đồ so sánh
               các nhóm theo thứ tự trong kỳ; bảng chi tiết và CSV ghi rõ ngày

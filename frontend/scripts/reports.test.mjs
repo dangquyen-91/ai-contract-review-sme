@@ -40,12 +40,11 @@ test('CSV contains the selected period, computed metrics, daily results and safe
   const csv = reportCsv(report);
   assert.ok(csv.startsWith('\uFEFFsep=,\r\n'));
   assert.ok(csv.includes('"Tỷ lệ thành công","80%"'));
-  assert.ok(csv.includes('"Thanh toán đã nhận (VND)","99.000 đ"'));
+  // Received payments are no longer part of the operational report, even for administrators.
+  assert.equal(csv.includes('Thanh toán đã nhận'), false);
   assert.ok(csv.includes('"10/11/2026","4","1"'));
   assert.ok(csv.includes('"\'=HYPERLINK(""bad"")"'));
   assert.ok(reportCsv(reportFixture(7, '', true)).includes('Chưa có dữ liệu'));
-  report.payments = null;
-  assert.equal(reportCsv(report).includes('Thanh toán đã nhận'), false);
 });
 
 function proxy(role, success = true) {
@@ -137,7 +136,7 @@ test('Admin and Owner render and export different report features, including whe
   });
   const report = calendarReportFixture(new URLSearchParams('period=month&organizationId=' + 'b'.repeat(24)));
   const admin = renderToStaticMarkup(React.createElement(ReportMetrics, { report })) + renderToStaticMarkup(React.createElement(ReportCharts, { report }));
-  assert.match(admin, /Thanh toán đã nhận/);
+  assert.doesNotMatch(admin, /Thanh toán đã nhận/);
   assert.match(admin, /10 không gian/);
   assert.doesNotMatch(admin, /vi phạm/);
   assert.doesNotMatch(reportCsv(report), /vi phạm/);
@@ -171,4 +170,20 @@ test('operational report queries isolate roles and organizations and never reuse
   useReport(filters, 'administrator');
   assert.equal(options.placeholderData(report, { queryKey: ownerKey }), undefined);
   await assert.rejects(options.queryFn({ signal }), /Không gian làm việc đã thay đổi/);
+});
+
+test('the Administrator CSV carries the estimated AI cost; the Owner CSV never does', () => {
+  const { reportCsv } = load('../lib/reports/report-format.ts');
+  const report = calendarReportFixture(new URLSearchParams('period=month'));
+  report.aiCost = {
+    calls: 3, inputTokens: 100, outputTokens: 10, costVnd: 12_000, model: 'gemini-test', usdVndRate: 26_000,
+    features: [{ feature: 'chat', calls: 3, inputTokens: 100, outputTokens: 10, costVnd: 12_000, units: 2, costPerUnitVnd: 6_000 }],
+  };
+  report.trend.buckets.at(-1).current.aiCostVnd = 12_000;
+  const csv = reportCsv(report);
+  assert.match(csv, /Chi phí AI ước tính \(VND\)/);
+  assert.match(csv, /Hỏi đáp AI/);
+  assert.match(csv, /Chi phí AI \(VND\)/);
+  report.role = 'owner';
+  assert.doesNotMatch(reportCsv(report), /Chi phí AI|Hỏi đáp AI/);
 });

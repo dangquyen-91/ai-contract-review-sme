@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ArrowRight, BookCheck, CircleAlert, FilePenLine, FlaskConical, Rocket, Scale } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { StatCard, StatGrid } from "@/components/ui/stat-card";
 import { usePlaybookOverview } from "@/hooks/playbooks/use-playbook-overview";
 import {
   playbookLegalCheckPath,
@@ -19,27 +20,11 @@ import type { PlaybookUnitKind, PlaybookUnitSummary } from "@/types/playbooks";
 
 const KIND_ORDER: PlaybookUnitKind[] = ["facts", "contract", "clause"];
 
-function StatusCard({
-  icon,
-  title,
-  children,
-  tone = "default",
-}: {
-  icon: React.ReactNode;
-  title: string;
-  children: React.ReactNode;
-  tone?: "default" | "warning";
-}) {
+function CardLink({ href, children }: { href: string; children: React.ReactNode }) {
   return (
-    <section
-      className={`rounded-2xl border p-5 shadow-sm ${tone === "warning" ? "border-amber-200 bg-amber-50" : "border-slate-200 bg-white"}`}
-    >
-      <div className="flex items-center gap-2 text-sm font-medium text-slate-600">
-        {icon}
-        {title}
-      </div>
-      <div className="mt-3">{children}</div>
-    </section>
+    <Link className="mt-2 inline-block text-ui-meta font-semibold text-primary hover:underline" href={href}>
+      {children}
+    </Link>
   );
 }
 
@@ -47,7 +32,7 @@ function UnitRow({ unit }: { unit: PlaybookUnitSummary }) {
   return (
     <Link
       href={playbookUnitPath(unit.id)}
-      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 transition hover:border-blue-300 hover:bg-blue-50/40"
+      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-5 py-3.5 transition-colors hover:border-primary/40 hover:bg-muted/30"
     >
       <div className="min-w-0">
         <p className="font-medium text-slate-900">{unit.title}</p>
@@ -114,65 +99,66 @@ export function PlaybookOverview() {
         </p>
       )}
 
-      <div className="grid gap-4 lg:grid-cols-3">
-        <StatusCard icon={<BookCheck size={17} />} title="Phiên bản đang áp dụng">
-          {activeRelease ? (
-            <>
-              <p className="text-2xl font-bold">{activeRelease.version}</p>
-              <p className="mt-1 text-sm text-slate-500">
-                Từ {formatVietnamDateTime(activeRelease.publishedAt)} ·{" "}
-                {activeRelease.stats.approvedChecks}/{activeRelease.stats.checks} tiêu chí đang dùng
-              </p>
-              <Link className="mt-2 inline-block text-sm text-blue-700 hover:underline" href={playbookReleasesPath}>
-                Lịch sử phiên bản ({releases.data?.length ?? 0})
-              </Link>
-            </>
-          ) : (
-            <p className="text-sm text-slate-500">{releases.isPending ? "Đang tải…" : "Chưa có phiên bản."}</p>
-          )}
-        </StatusCard>
-
-        <StatusCard
-          icon={needsReview ? <CircleAlert size={17} /> : <Scale size={17} />}
-          title="Căn cứ pháp lý"
-          tone={needsReview ? "warning" : "default"}
+      <StatGrid label="Tình trạng bộ tiêu chí">
+        <StatCard
+          label="Phiên bản đang áp dụng"
+          icon={BookCheck}
+          tone="blue"
+          pending={releases.isPending}
+          value={activeRelease?.version ?? "Chưa có"}
+          hint={
+            activeRelease
+              ? `Từ ${formatVietnamDateTime(activeRelease.publishedAt)} · ${activeRelease.stats.approvedChecks}/${activeRelease.stats.checks} tiêu chí đang dùng`
+              : "Chưa có phiên bản nào được áp dụng"
+          }
         >
-          {legalCheck.data ? (
+          <CardLink href={playbookReleasesPath}>Lịch sử phiên bản ({releases.data?.length ?? 0})</CardLink>
+        </StatCard>
+        <StatCard
+          label="Căn cứ pháp lý"
+          icon={needsReview ? CircleAlert : Scale}
+          tone="emerald"
+          alert={needsReview > 0}
+          pending={legalCheck.isPending}
+          value={
+            legalCheck.data
+              ? `${legalCheck.data.verifiedLegalRefs ?? "—"}/${legalCheck.data.legalRefs ?? "—"}`
+              : "—"
+          }
+          hint={
+            legalCheck.data
+              ? needsReview
+                ? `${needsReview} mục có điều luật chưa xác minh được, cần xem lại`
+                : "Mọi điều luật trích dẫn đều xác minh được trong kho pháp lý"
+              : "Chưa có dữ liệu"
+          }
+        >
+          {legalCheck.data && (
             <>
-              <p className="text-2xl font-bold">
-                {legalCheck.data.verifiedLegalRefs ?? "—"}/{legalCheck.data.legalRefs ?? "—"}
-              </p>
-              <p className="mt-1 text-sm text-slate-600">
-                {needsReview
-                  ? `${needsReview} mục có điều luật chưa xác minh được, cần xem lại`
-                  : "Mọi điều luật trích dẫn đều xác minh được trong kho pháp lý"}
-              </p>
-              <p className="mt-1 text-xs text-slate-500">
+              <p className="m-0 mt-1">
                 Kiểm tra lúc {formatVietnamDateTime(legalCheck.data.checkedAt)}
                 {legalCheck.data.trigger ? ` · ${verificationTriggerLabels[legalCheck.data.trigger] ?? legalCheck.data.trigger}` : ""}
               </p>
-              <Link className="mt-2 inline-block text-sm text-blue-700 hover:underline" href={playbookLegalCheckPath}>
-                {needsReview ? "Xem tiêu chí cần xem lại" : "Xem chi tiết"}
-              </Link>
+              <CardLink href={playbookLegalCheckPath}>{needsReview ? "Xem tiêu chí cần xem lại" : "Xem chi tiết"}</CardLink>
             </>
-          ) : (
-            <p className="text-sm text-slate-500">{legalCheck.isPending ? "Đang tải…" : "Chưa có dữ liệu."}</p>
           )}
-        </StatusCard>
-
-        <StatusCard
-          icon={<FilePenLine size={17} />}
-          title="Thay đổi chưa áp dụng"
-          tone={pendingUnits.length ? "warning" : "default"}
-        >
-          <p className="text-2xl font-bold">{units.isPending ? "…" : pendingUnits.length}</p>
-          <p className="mt-1 text-sm text-slate-600">
-            {pendingUnits.length
+        </StatCard>
+        <StatCard
+          label="Thay đổi chưa áp dụng"
+          icon={FilePenLine}
+          tone="violet"
+          alert={pendingUnits.length > 0}
+          pending={units.isPending}
+          value={pendingUnits.length}
+          hint={
+            pendingUnits.length
               ? pendingUnits.map((unit) => unit.title).join(", ")
-              : "Bản nháp trùng với phiên bản đang áp dụng"}
-          </p>
-        </StatusCard>
-      </div>
+              : "Bản nháp trùng với phiên bản đang áp dụng"
+          }
+        >
+          {pendingUnits.length > 0 && <CardLink href={playbookPublishPath}>Kiểm tra &amp; áp dụng</CardLink>}
+        </StatCard>
+      </StatGrid>
 
       {units.isPending ? (
         <p className="py-12 text-center text-slate-500">Đang tải bộ tiêu chí…</p>

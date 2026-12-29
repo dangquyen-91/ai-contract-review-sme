@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Briefcase, Building2, CalendarDays, Check, Copy, Hash, MapPin, RefreshCw, Search, X, type LucideIcon } from "lucide-react";
+import { Briefcase, Building2, CalendarDays, Check, Clock, Copy, Hash, MapPin, RefreshCw, Search, ShieldCheck, ShieldQuestion, X, type LucideIcon } from "lucide-react";
+import { StatCard, StatGrid } from "@/components/ui/stat-card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
@@ -17,6 +18,9 @@ import { useIndustryOptions } from "@/hooks/organizations/use-industry-options";
 import { NativeSelect } from "@/components/ui/native-select";
 import { ListPagination } from "@/components/management/list-pagination";
 import styles from "@/styles/user_management/user-management.module.css";
+
+const countOf = (query: { data?: { total: number }; isError: boolean }) =>
+  query.data ? query.data.total.toLocaleString("vi-VN") : query.isError ? "—" : "";
 
 function formatDate(value: string) {
   return new Date(value).toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
@@ -87,11 +91,21 @@ export function OrganizationsManagement() {
   const list = useOrganizationsList(page, 20, { search, industry, ...(verification ? { verification } : {}) });
   const pending = useOrganizationsList(1, 1, { verification: "pending" });
   const allOrganizations = useOrganizationsList(1);
+  const verified = useOrganizationsList(1, 1, { verification: "verified" });
+  const unverified = useOrganizationsList(1, 1, { verification: "unverified" });
   const industries = useIndustryOptions();
   const [selected, setSelected] = useState<Organization | null>(null);
   const hasFilters = Boolean(search || industry || verification);
   const clearFilters = () => { setSearchInput(""); setSearch(""); setIndustry(""); setVerification(""); void setPage(1); };
   const industryLabel = (code: string) => industries.find((option) => option.code === code)?.name ?? code;
+  /** A summary card shows its organizations in the table, replacing any other filter. */
+  const showVerification = (status: OrganizationVerificationStatus | "") => {
+    setSearchInput("");
+    setSearch("");
+    setIndustry("");
+    setVerification(status);
+    void setPage(1);
+  };
 
   useEffect(() => {
     if (list.data && page > list.data.totalPages) void setPage(list.data.totalPages);
@@ -99,6 +113,45 @@ export function OrganizationsManagement() {
 
   return (
     <section className={styles.workspace} aria-label="Danh sách tổ chức">
+      <StatGrid label="Tổng quan tổ chức" className="mb-6">
+        <StatCard
+          label="Tổng tổ chức"
+          value={countOf(allOrganizations)}
+          pending={allOrganizations.isPending}
+          hint="Đang sử dụng LawScan"
+          icon={Building2}
+          tone="blue"
+          onClick={() => showVerification("")}
+        />
+        <StatCard
+          label="Đã xác thực"
+          value={countOf(verified)}
+          pending={verified.isPending}
+          hint="Giấy phép kinh doanh đã được duyệt"
+          icon={ShieldCheck}
+          tone="emerald"
+          onClick={() => showVerification("verified")}
+        />
+        <StatCard
+          label="Chờ duyệt"
+          value={countOf(pending)}
+          pending={pending.isPending}
+          hint="Giấy phép đang chờ bạn xem xét"
+          icon={Clock}
+          tone="amber"
+          alert={(pending.data?.total ?? 0) > 0}
+          onClick={() => showVerification("pending")}
+        />
+        <StatCard
+          label="Chưa xác thực"
+          value={countOf(unverified)}
+          pending={unverified.isPending}
+          hint="Chưa gửi giấy phép kinh doanh"
+          icon={ShieldQuestion}
+          tone="slate"
+          onClick={() => showVerification("unverified")}
+        />
+      </StatGrid>
       <header className={styles.heading}>
         <div className={styles.headingCopy}>
           <span className={styles.headingIcon}><Building2 size={20} aria-hidden="true" /></span>
@@ -124,7 +177,7 @@ export function OrganizationsManagement() {
               <option value="">Tất cả xác thực</option>
               {Object.entries(verificationStatuses).map(([status, { label }]) => <option key={status} value={status}>{label}{status === "pending" && pending.data ? ` (${pending.data.total})` : ""}</option>)}
             </NativeSelect>
-            <Button type="button" size="icon-sm" variant="ghost" aria-label="Tải lại danh sách" title="Tải lại danh sách" className={styles.refresh} disabled={list.isFetching || allOrganizations.isFetching} onClick={() => { void list.refetch(); void allOrganizations.refetch(); void pending.refetch(); }}><RefreshCw className={list.isFetching || allOrganizations.isFetching ? "animate-spin motion-reduce:animate-none" : ""} aria-hidden="true" /></Button>
+            <Button type="button" size="icon-sm" variant="ghost" aria-label="Tải lại danh sách" title="Tải lại danh sách" className={styles.refresh} disabled={list.isFetching || allOrganizations.isFetching} onClick={() => { void list.refetch(); void allOrganizations.refetch(); void pending.refetch(); void verified.refetch(); void unverified.refetch(); }}><RefreshCw className={list.isFetching || allOrganizations.isFetching ? "animate-spin motion-reduce:animate-none" : ""} aria-hidden="true" /></Button>
           </div>
         </form>
         {hasFilters && <div className={styles.filterSummary}><span>Đang lọc{search ? `: “${search}”` : ""}{industry ? ` · ${industryLabel(industry)}` : ""}{verification ? ` · ${verificationStatuses[verification].label}` : ""}</span><Button size="xs" variant="ghost" onClick={clearFilters}><X aria-hidden="true" />Xóa bộ lọc</Button></div>}

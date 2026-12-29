@@ -9,7 +9,7 @@ export default async function AuditLogPage() {
       <PageHeading
         eyebrow="Vận hành"
         title="Nhật ký quản trị"
-        description="Các thao tác nhạy cảm về tài khoản, mẫu hợp đồng, văn bản pháp luật, tổ chức, gói dịch vụ, thanh toán và AI."
+        description="Các thao tác về tài khoản, mẫu hợp đồng, văn bản pháp luật, tổ chức, gói dịch vụ, thanh toán và AI."
       />
       <AuditLogViewer />
     </>

@@ -13,7 +13,7 @@ jest.mock('../dist/services/playbook/playbookReview.service', () => ({
   runPlaybookReview: jest.fn(async () => undefined),
 }));
 const {
-  start, stop, readyContract, reviewInput, periodById, ReviewModel, ContractVersionModel, UsageRunModel,
+  start, stop, readyContract, reviewInput, storedReview, periodById, ReviewModel, ContractVersionModel, UsageRunModel,
 } = require('./helpers/reviews');
 const { AppError } = require('../dist/errors/AppError');
 const { segmentClauses } = require('../dist/services/analysis/clause.service');
@@ -149,4 +149,36 @@ test('UTCID10: a job run again after its charge succeeded only rebuilds the resu
   expect(segmentClauses).not.toHaveBeenCalled();
   expect(await reviewOf(reviewId)).toMatchObject({ status: 'completed', result: { clauseCount: 0 } });
   expect(await periodById(ready.plan)).toMatchObject({ analysisUsed: 2, analysisReserved: 0 });
+});
+
+const RETAIL = { contractType: 'labor', industryName: 'Bán lẻ' };
+const summaryWithContext = (versionId, summaryContext) =>
+  generateContractSummary.mockImplementationOnce(async () => {
+    await ContractVersionModel.updateOne({ _id: versionId }, { $set: { summaryPoints: ['Ý tóm tắt.'], summaryContext } });
+  });
+
+test('UTCID11: the result keeps the contract type and industry the summary was written for', async () => {
+  const { ready, job, reviewId } = await queuedJob();
+  summaryWithContext(ready.version._id, RETAIL);
+  await processReview(job);
+  expect((await reviewOf(reviewId)).result).toMatchObject({ summaryPoints: ['Ý tóm tắt.'], summaryContext: RETAIL });
+});
+
+test('UTCID12: a failed re-review restores the summary context of the previous completed review', async () => {
+  const { ready, job } = await queuedJob({ attemptsMade: 1 });
+  await storedReview(ready, {
+    status: 'completed',
+    finishedAt: new Date(Date.now() - 60_000),
+    result: { clauseCount: 0, summaryPoints: ['Ý cũ.'], summaryContext: RETAIL, findings: [] },
+  });
+  generateContractSummary.mockImplementationOnce(async () => {
+    await ContractVersionModel.updateOne(
+      { _id: ready.version._id },
+      { $set: { summaryContext: { contractType: 'labor', industryName: 'Xây dựng' } } },
+    );
+    throw llmBusy();
+  });
+  await expect(processReview(job)).rejects.toThrow();
+  const version = await ContractVersionModel.findById(ready.version._id).lean();
+  expect(version).toMatchObject({ summaryPoints: ['Ý cũ.'], summaryContext: RETAIL });
 });

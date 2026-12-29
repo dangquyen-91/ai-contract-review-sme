@@ -93,3 +93,31 @@ test('UTCID07: a report covers between 1 and 90 days', async () => {
   expect(() => getReports(admin, 91, undefined, now)).toThrow(new RangeError('Invalid report period'));
   expect(() => getReports(admin, 0, undefined, now)).toThrow(new RangeError('Invalid report period'));
 });
+
+test('UTCID08: a system-wide Administrator report adds the estimated AI cost of its days; scoped reports never show it', async () => {
+  const { AiTokenUsageModel } = require('../dist/models/aiUsage.model');
+  const { env } = require('../dist/config/env');
+  await AiTokenUsageModel.deleteMany({});
+  const usage = (day, feature, costUsd) => ({ day, model: 'gemini-3.1-flash-lite', feature, calls: 2, inputTokens: 100, outputTokens: 10, costUsd });
+  await AiTokenUsageModel.create([
+    usage('2026-11-10', 'analysis', 0.5),
+    usage('2026-11-10', 'content', 0.25),
+    usage('2026-11-09', 'chat', 1),
+    usage('2026-11-11', 'analysis', 9),
+  ]);
+  await insert(UsageRunModel, [usageRow({ orgId: id(), status: 'succeeded', kind: 'analysis', units: 4, updatedAt: inside })]);
+
+  const report = await getReports(admin, 1, undefined, now);
+  const vnd = (usd) => Math.round(usd * env.USD_VND_RATE);
+  expect(report.aiCost).toMatchObject({ calls: 4, inputTokens: 200, outputTokens: 20, costVnd: vnd(0.75) });
+  const analysis = report.aiCost.features.find((row) => row.feature === 'analysis');
+  expect(analysis).toMatchObject({ costVnd: vnd(0.5), units: 4, costPerUnitVnd: Math.round(vnd(0.5) / 4) });
+  expect(report.aiCost.features.find((row) => row.feature === 'content')).toMatchObject({ units: null, costPerUnitVnd: null });
+  expect(report.chartDays[0].aiCostVnd).toBe(vnd(0.75));
+
+  const org = await OrganizationModel.create({ name: 'Công ty Lọc' });
+  expect((await getReports(admin, 1, org.id, now)).aiCost).toBeNull();
+  expect((await getReports(actor('owner', org._id), 1, undefined, now)).aiCost).toBeNull();
+  expect((await getReports(actor('owner', org._id), 1, undefined, now)).chartDays[0].aiCostVnd).toBeNull();
+  await AiTokenUsageModel.deleteMany({});
+});

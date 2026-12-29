@@ -8,7 +8,7 @@ export const roleReportConfig: Record<
   administrator: {
     title: "Báo cáo vận hành hệ thống",
     description:
-      "Theo dõi hiệu suất AI, thanh toán và mức sử dụng trên toàn hệ thống.",
+      "Theo dõi hiệu suất AI, chi phí và mức sử dụng trên toàn hệ thống.",
     href: "/admin/reports",
   },
   owner: {
@@ -46,7 +46,7 @@ export const roleReportConfig: Record<
 export function operationalReportFeatures(role: "administrator" | "owner") {
   return {
     issues: permissions.contracts(role),
-    payments: permissions.admin(role),
+    aiCost: permissions.admin(role),
     workspaceRanking: permissions.admin(role),
     organizationFilter: permissions.admin(role),
   };

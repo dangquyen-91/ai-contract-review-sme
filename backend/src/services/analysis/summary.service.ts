@@ -2,6 +2,7 @@ import { AppError } from '../../errors/AppError';
 import { ClauseModel } from '../../models/clause.model';
 import { ContractModel } from '../../models/contract.model';
 import { ContractVersionModel } from '../../models/contractVersion.model';
+import { ReviewModel } from '../../models/review.model';
 import { summarizeContract } from './contractSummarization.service';
 import { claimStage, getCurrentVersion, getCurrentVersionWithText } from '../contract/contractVersion.service';
 import { buildReviewContext } from '../contract/contractProfile.service';
@@ -23,7 +24,9 @@ export async function generateContractSummary(
   if (version.segmentationStatus !== 'completed') {
     throw AppError.badRequest('Hợp đồng chưa được tách điều khoản.');
   }
-  const reviewContext = await buildReviewContext(contract);
+  // Use the industry pinned on the review, as risk detection does, so both stages describe the same context.
+  const pinned = await ReviewModel.findById(reviewId).select('industry').lean();
+  const reviewContext = await buildReviewContext(contract, { industry: pinned?.industry });
   const redactor = createRedactor(version.extractedText ?? '', reviewContext.redactionPolicy);
 
   const claimed = await claimStage(version._id, 'summary', {
@@ -53,7 +56,12 @@ export async function generateContractSummary(
     await ContractVersionModel.updateOne(
       { _id: version._id },
       {
-        $set: { summaryPoints: summary.points, summarySources: summary.sources, summaryStatus: 'completed' },
+        $set: {
+          summaryPoints: summary.points,
+          summarySources: summary.sources,
+          summaryContext: { contractType: reviewContext.profileCode, industryName: reviewContext.industryName },
+          summaryStatus: 'completed',
+        },
         $unset: { summaryError: '' },
       },
     );

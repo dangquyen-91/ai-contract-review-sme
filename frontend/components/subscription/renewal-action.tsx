@@ -24,13 +24,13 @@ export function RenewalAction({
   if (renewal.offSale)
     return (
       <p className="text-muted-foreground">
-        {next} đã ngừng bán nên không gia hạn được. Gói hiện tại dùng đến hết ngày {date(renewal.dueAt!)}; hãy chọn gói khác để tiếp tục.
+        {next} đã ngừng bán nên không gia hạn được. Gói hiện tại dùng đến hết ngày <strong className="font-semibold text-foreground">{date(renewal.dueAt!)}</strong>; hãy chọn gói khác để tiếp tục.
       </p>
     );
   if (!renewal.payable)
     return (
       <p className="text-muted-foreground">
-        Khi kỳ hiện tại kết thúc ngày {date(renewal.dueAt!)}, tài khoản chuyển về {next}.
+        Khi kỳ hiện tại kết thúc ngày <strong className="font-semibold text-foreground">{date(renewal.dueAt!)}</strong>, tài khoản chuyển về <strong className="font-semibold text-foreground">{next}</strong>.
       </p>
     );
   if (renewal.status === "renewed")
@@ -38,7 +38,7 @@ export function RenewalAction({
   if (renewal.status === "not_open")
     return (
       <p className="text-muted-foreground">
-        Gia hạn {next} được mở từ ngày {date(renewal.opensAt!)} (7 ngày trước khi hết hạn).
+        Gia hạn <strong className="font-semibold text-foreground">{next}</strong> được mở từ ngày <strong className="font-semibold text-foreground">{date(renewal.opensAt!)}</strong> (7 ngày trước khi hết hạn).
       </p>
     );
   return (

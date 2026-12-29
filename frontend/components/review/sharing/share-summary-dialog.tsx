@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { Copy, Check, FileText, ShieldCheck, Share2, Mail, Pencil, Eye } from "lucide-react";
+import { Copy, Check, FileText, ShieldCheck, Share2, Pencil, Eye } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useContractShareSummary } from "@/hooks/contracts/use-contract-share-summary";
 import { ShareSummaryPreview } from "@/components/review/sharing/share-summary-preview";
+import { ShareChannels } from "@/components/review/sharing/share-channels";
 
 export function ShareSummaryDialog({ contractId, version, onClose }: {
   contractId: string; version?: string; onClose: () => void;
@@ -14,6 +15,7 @@ export function ShareSummaryDialog({ contractId, version, onClose }: {
   const [draft, setDraft] = useState<string | null>(null);
   const [copiedText, setCopiedText] = useState<string | null>(null);
   const [copyError, setCopyError] = useState("");
+  const [notice, setNotice] = useState("");
   const [editing, setEditing] = useState(false);
   const [sharing, setSharing] = useState(false);
   const shareId = useId();
@@ -38,9 +40,9 @@ export function ShareSummaryDialog({ contractId, version, onClose }: {
     try {
       if (!navigator.clipboard?.writeText) throw new Error("Clipboard unavailable");
       await navigator.clipboard.writeText(snapshot);
-      setCopiedText(snapshot); setCopyError("");
+      setCopiedText(snapshot); setCopyError(""); setNotice("");
     } catch {
-      setCopiedText(null);
+      setCopiedText(null); setNotice("");
       setEditing(true);
       setCopyError("Chưa sao chép tự động được. Nội dung đã được chọn; nhấn Ctrl+C hoặc ⌘C để sao chép.");
     }
@@ -68,25 +70,27 @@ export function ShareSummaryDialog({ contractId, version, onClose }: {
           </div>
           {editing ? <>
           <label htmlFor="share-summary-text" className="sr-only">Nội dung tóm tắt có thể chỉnh sửa</label>
-          <textarea ref={textarea} id="share-summary-text" value={text} onChange={(event) => { setDraft(event.target.value); setCopyError(""); }}
+          <textarea ref={textarea} id="share-summary-text" value={text} onChange={(event) => { setDraft(event.target.value); setCopyError(""); setNotice(""); }}
             spellCheck={false} maxLength={10000} rows={15}
             aria-describedby="share-summary-draft-note"
             className="min-h-64 w-full resize-none overflow-hidden rounded-xl border border-input bg-card p-4 text-ui leading-6 text-card-foreground focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2" />
           </> : <ShareSummaryPreview text={text} counts={query.data?.issueCounts} />}
           <div id="share-summary-draft-note" className="flex flex-wrap items-center justify-between gap-2 text-ui-meta text-muted-foreground">
             <span>Bản chỉnh sửa chỉ giữ trong hộp này, không đổi báo cáo đầy đủ.</span>
-            {draft !== null && <Button variant="ghost" size="sm" onClick={() => { setDraft(null); setCopyError(""); setCopiedText(null); }}>Khôi phục bản tóm tắt</Button>}
+            {draft !== null && <Button variant="ghost" size="sm" onClick={() => { setDraft(null); setCopyError(""); setCopiedText(null); setNotice(""); }}>Khôi phục bản tóm tắt</Button>}
           </div>
         </>}
-      {sharing && ready && <section id={shareId} aria-label="Chia sẻ tóm tắt" className="rounded-xl border border-border bg-muted p-4 text-ui leading-6 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-150">
-        <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-semibold">Chia sẻ tóm tắt</h3><span className="rounded-md bg-card px-2 py-0.5 text-ui-caption text-muted-foreground">Giao diện thử</span></div>
-        <p className="mb-3 mt-1 text-muted-foreground">Chia sẻ qua email đang được chuẩn bị. Hiện bạn có thể sao chép nội dung để gửi thủ công.</p>
-        <Button variant="outline" size="sm" disabled><Mail />Chia sẻ qua email · Sắp có</Button>
-        <p className="mb-0 mt-2 text-ui-meta text-muted-foreground">Chưa gửi email hoặc tạo liên kết chia sẻ.</p>
-      </section>}
+      {sharing && ready && (
+        <ShareChannels
+          id={shareId}
+          text={text}
+          onCopy={copy}
+          onStatus={(message) => { setNotice(message); setCopyError(""); setCopiedText(null); }}
+        />
+      )}
       </div>
       <footer className="shrink-0 space-y-2 border-t border-border bg-card p-4 sm:px-6">
-        <p role="status" aria-live="polite" className="m-0 text-ui-meta leading-5 text-muted-foreground">{copyError || (copiedText === text && copiedText !== null ? "Đã sao chép. Bạn có thể dán vào email hoặc tin nhắn." : "")}</p>
+        <p role="status" aria-live="polite" className="m-0 text-ui-meta leading-5 text-muted-foreground">{copyError || (copiedText === text && copiedText !== null ? "Đã sao chép. Bạn có thể dán vào email hoặc tin nhắn." : notice)}</p>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Button variant="ghost" size="sm" onClick={onClose}>Đóng</Button>
         <div className="flex flex-wrap gap-2">

@@ -40,7 +40,7 @@ export function ContractOverviewTab({ result, role, onOpenRisks, onSource }: {
         contractId={contractId} versionId={version?._id ?? version?.id ?? result.contract.reviewBilling?.versionId}
         title={result.contract.title} complete={complete} findingCount={findings.length} role={role} />}
       <div className="border-t border-border pt-6">
-        <ExecutiveSummary points={version?.summaryPoints} assessment={version?.overallAssessment} complete={version?.summaryStatus === "completed"} />
+        <ExecutiveSummary points={version?.summaryPoints} assessment={version?.overallAssessment} complete={version?.summaryStatus === "completed"} context={version?.summaryContext} />
       </div>
     </div>
   );

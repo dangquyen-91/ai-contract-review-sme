@@ -107,6 +107,7 @@ test('weekly/monthly averages are weighted by valid attempts and preserve missin
     failed: 0,
     cancelled: 0,
     receivedAmount: null,
+    aiCostVnd: null,
     analysis: 1,
     chat: 0,
     drafting: 0,
@@ -119,6 +120,7 @@ test('weekly/monthly averages are weighted by valid attempts and preserve missin
     expect(bucket.averageDurationMs).toBe(19);
     expect(bucket.uploads).toBe(2);
     expect(bucket.receivedAmount).toBeNull();
+    expect(bucket.aiCostVnd).toBeNull();
   }
   expect(groupReportDays([day('2026-11-10', 0, 0)], 'day')[0].averageDurationMs).toBeNull();
   expect(resolve('year', '2025-01-01').granularity).toBe('month');

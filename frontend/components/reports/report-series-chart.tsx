@@ -185,6 +185,18 @@ export function ReportSeriesChart({
   const hasData = rows.some((row) =>
     keys.some((key) => typeof row[key] === "number"),
   );
+  // Comparison bars take a slot of their own in every bucket. Draw them only when the
+  // comparison period has a value, and never beside side-by-side series: 3 series × 2
+  // periods split each day into 6 thin bars that no longer sit on their date.
+  const previousHasValue = rows.some((row) =>
+    series.some((item) => {
+      const value = row[`previous_${item.key}`];
+      return typeof value === "number" && value !== 0;
+    }),
+  );
+  const previousBars =
+    compare && previousHasValue && (stacked || series.length === 1);
+  const showCompare = chartType === "line" ? compare : previousBars;
   const format = (value: number | null) =>
     value === null
       ? "—"
@@ -277,8 +289,8 @@ export function ReportSeriesChart({
           </div>
         )}
       </div>
-      {(series.length > 1 || compare) && hasData && (
-        <ChartLegend series={series} compare={compare} chartType={chartType} />
+      {(series.length > 1 || showCompare) && hasData && (
+        <ChartLegend series={series} compare={showCompare} chartType={chartType} />
       )}
       {!hasData ? (
         <div className={styles.chartEmpty}>
@@ -387,7 +399,7 @@ export function ReportSeriesChart({
               margin={{ left: 0, right: 8, top: 10, bottom: 0 }}
             >
               {axes}
-              {(compare ? ["", "previous_"] : [""]).flatMap((prefix) =>
+              {(previousBars ? ["", "previous_"] : [""]).flatMap((prefix) =>
                 series.map((item, index) => (
                   <Bar
                     key={`${prefix}${item.key}`}
@@ -398,7 +410,7 @@ export function ReportSeriesChart({
                     stackId={stacked ? prefix || "current" : undefined}
                     stroke="#fff"
                     strokeWidth={stacked ? 1 : 0}
-                    maxBarSize={compare || !stacked ? 14 : 24}
+                    maxBarSize={previousBars || !stacked ? 14 : 24}
                     radius={
                       !stacked || index === series.length - 1
                         ? [4, 4, 0, 0]

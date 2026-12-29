@@ -100,6 +100,7 @@ export async function segmentClauses(
         $unset: {
           segmentationError: '',
           summaryError: '',
+          summaryContext: '',
           riskDetectionError: '',
           issueCounts: '',
           checkCoverage: '',

@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import { Building2, Check, Mail, Pencil, Plus, RefreshCw, Search, LockKeyhole, LockKeyholeOpen, Trash2, Users, X } from "lucide-react";
+import { Building2, Check, Mail, Pencil, Plus, RefreshCw, Search, LockKeyhole, LockKeyholeOpen, Trash2, UserCheck, UserLock, UserRound, Users, X } from "lucide-react";
+import { StatCard, StatGrid } from "@/components/ui/stat-card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -19,6 +20,9 @@ import styles from "@/styles/user_management/user-management.module.css";
 import { UserEditor } from "./user-editor";
 import { DeleteUserDialog } from "./delete-user-dialog";
 
+const countOf = (query: { data?: { total: number }; isError: boolean }) =>
+  query.data ? query.data.total.toLocaleString("vi-VN") : query.isError ? "—" : "";
+
 export function UserManagement({ currentUserId }: { currentUserId: string }) {
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
@@ -30,7 +34,19 @@ export function UserManagement({ currentUserId }: { currentUserId: string }) {
   const [deleteTarget, setDeleteTarget] = useState<ManagedUser | null>(null);
   const list = useManagedUsers({ search, role, status, page, limit: userManagementPageSize });
   const allUsers = useManagedUsers({ search: "", role: "", status: "", page: 1, limit: userManagementPageSize });
+  // Counts for the summary cards: one row each, the total is what matters.
+  const activeUsers = useManagedUsers({ search: "", role: "", status: "active", page: 1, limit: 1 });
+  const lockedUsers = useManagedUsers({ search: "", role: "", status: "inactive", page: 1, limit: 1 });
+  const personalUsers = useManagedUsers({ search: "", role: "user", status: "", page: 1, limit: 1 });
   const statusMutation = useSetManagedUserStatus();
+  /** A summary card shows its users in the table, replacing any other filter. */
+  const showOnly = (filters: { role?: ManagedUserRole | ""; status?: UserListParams["status"] }) => {
+    setSearchInput("");
+    setSearch("");
+    setRole(filters.role ?? "");
+    setStatus(filters.status ?? "");
+    setPage(1);
+  };
   const hasFilters = Boolean(search || role || status);
   const clearFilters = () => { setSearchInput(""); setSearch(""); setRole(""); setStatus(""); setPage(1); };
   const total = list.data?.total ?? 0;
@@ -38,6 +54,44 @@ export function UserManagement({ currentUserId }: { currentUserId: string }) {
   const pageCount = Math.max(1, Math.ceil(total / pageSize));
 
   return <section className={styles.workspace} aria-label="Quản lý người dùng">
+    <StatGrid label="Tổng quan người dùng" className="mb-6">
+      <StatCard
+        label="Tổng người dùng"
+        value={countOf(allUsers)}
+        pending={allUsers.isPending}
+        hint="Mọi tài khoản trên hệ thống"
+        icon={Users}
+        tone="blue"
+        onClick={() => showOnly({})}
+      />
+      <StatCard
+        label="Đang hoạt động"
+        value={countOf(activeUsers)}
+        pending={activeUsers.isPending}
+        hint="Có thể đăng nhập và sử dụng"
+        icon={UserCheck}
+        tone="emerald"
+        onClick={() => showOnly({ status: "active" })}
+      />
+      <StatCard
+        label="Tạm khóa"
+        value={countOf(lockedUsers)}
+        pending={lockedUsers.isPending}
+        hint="Không thể truy cập hệ thống"
+        icon={UserLock}
+        tone="red"
+        onClick={() => showOnly({ status: "inactive" })}
+      />
+      <StatCard
+        label="Người dùng cá nhân"
+        value={countOf(personalUsers)}
+        pending={personalUsers.isPending}
+        hint="Chưa thuộc tổ chức nào"
+        icon={UserRound}
+        tone="violet"
+        onClick={() => showOnly({ role: "user" })}
+      />
+    </StatGrid>
     <header className={styles.heading}>
       <div className={styles.headingCopy}>
         <span className={styles.headingIcon}><Users size={20} aria-hidden="true" /></span>
@@ -56,7 +110,7 @@ export function UserManagement({ currentUserId }: { currentUserId: string }) {
         <div className={styles.filters}>
           <NativeSelect aria-label="Lọc vai trò" value={role} onChange={(event) => { setRole(event.target.value as ManagedUserRole | ""); setPage(1); }}><option value="">Tất cả vai trò</option>{userRoleOptions.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}</NativeSelect>
           <NativeSelect aria-label="Lọc trạng thái" value={status} onChange={(event) => { setStatus(event.target.value as UserListParams["status"]); setPage(1); }}><option value="">Tất cả trạng thái</option><option value="active">Hoạt động</option><option value="inactive">Tạm khóa</option></NativeSelect>
-          <Button size="icon-sm" variant="ghost" aria-label="Tải lại danh sách" title="Tải lại danh sách" onClick={() => { void list.refetch(); void allUsers.refetch(); }} disabled={list.isFetching || allUsers.isFetching} className={styles.refresh}><RefreshCw className={list.isFetching || allUsers.isFetching ? "animate-spin motion-reduce:animate-none" : ""} aria-hidden="true" /></Button>
+          <Button size="icon-sm" variant="ghost" aria-label="Tải lại danh sách" title="Tải lại danh sách" onClick={() => { void list.refetch(); void allUsers.refetch(); void activeUsers.refetch(); void lockedUsers.refetch(); void personalUsers.refetch(); }} disabled={list.isFetching || allUsers.isFetching} className={styles.refresh}><RefreshCw className={list.isFetching || allUsers.isFetching ? "animate-spin motion-reduce:animate-none" : ""} aria-hidden="true" /></Button>
         </div>
       </form>
       {hasFilters && <div className={styles.filterSummary}><span>Đang lọc{search ? `: “${search}”` : ""}{role ? ` · ${getUserRoleLabel(role)}` : ""}{status ? ` · ${status === "active" ? "Hoạt động" : "Tạm khóa"}` : ""}</span><Button size="xs" variant="ghost" onClick={clearFilters}><X aria-hidden="true" />Xóa bộ lọc</Button></div>}

@@ -21,7 +21,7 @@ function thresholdText(threshold: CriterionThreshold) {
 
 function CriterionItem({ item }: { item: CriterionDefinition }) {
   return (
-    <li className="space-y-1.5 border-t border-[#eef1f5] px-4 py-3 first:border-t-0">
+    <li className="flex flex-col gap-1.5 rounded-lg border border-[#e4e8ef] bg-white px-4 py-3">
       <p className="m-0 flex flex-wrap items-center gap-2 text-ui font-semibold leading-6">
         <code className="font-mono text-ui-meta font-semibold text-slate-500">{item.code}</code>
         <span className="[overflow-wrap:anywhere]">{item.title}</span>
@@ -50,7 +50,7 @@ function CriterionItem({ item }: { item: CriterionDefinition }) {
 
 function ScopeBody({ data, withoutPolicy }: { data: CriteriaScope; withoutPolicy?: boolean }) {
   return (
-    <div className="space-y-4">
+    <div className="flex flex-col gap-5">
       <p className="m-0 text-ui-meta leading-5 text-muted-foreground">
         {[
           data.contractType.name,
@@ -59,7 +59,7 @@ function ScopeBody({ data, withoutPolicy }: { data: CriteriaScope; withoutPolicy
           `bộ tiêu chí phiên bản ${data.playbookVersion}`,
         ].join(" · ")}
       </p>
-      <dl className="m-0 grid grid-cols-3 gap-2">
+      <dl className="m-0 grid grid-cols-3 gap-3">
         {[
           { label: "Luôn kiểm tra", value: data.summary.applicable },
           { label: "Kiểm tra khi có điều kiện", value: data.summary.conditional },
@@ -89,7 +89,7 @@ function ScopeBody({ data, withoutPolicy }: { data: CriteriaScope; withoutPolicy
               </p>
             )}
           </div>
-          <ul className="m-0 list-none p-0">
+          <ul className="m-0 flex list-none flex-col gap-3 border-t border-[#eef1f5] bg-[#fbfcfe] p-3">
             {topic.criteria.map((item) => <CriterionItem key={item.code} item={item} />)}
           </ul>
         </section>

@@ -64,6 +64,15 @@ const actionLabels: Record<string, string> = {
   "contract.upload": "Tải lên hợp đồng",
   "contract.version_upload": "Tải lên phiên bản mới",
   "contract.delete": "Xóa hợp đồng",
+  // Removed features (issue decisions, internal approval, negotiation letter): no longer
+  // written, but older events in the log still carry these actions.
+  "contract.issue_decide": "Quyết định xử lý vấn đề",
+  "contract.issue_clear": "Bỏ quyết định xử lý vấn đề",
+  "contract.approval_submit": "Gửi duyệt nội bộ hợp đồng",
+  "contract.approval_approve": "Duyệt nội bộ hợp đồng",
+  "contract.approval_reject": "Từ chối duyệt nội bộ hợp đồng",
+  "contract.proposal_edit": "Sửa đề xuất sửa đổi gửi đối tác",
+  "contract.negotiation_export": "Xuất thư đề nghị sửa đổi",
   "review.start": "Bắt đầu rà soát AI",
   "review.cancel": "Hủy rà soát AI",
   "draft.create": "Tạo bản nháp",

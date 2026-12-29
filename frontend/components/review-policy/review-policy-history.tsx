@@ -129,9 +129,9 @@ export function ReviewPolicyHistory({ orgId }: { orgId: string }) {
   const data = query.data;
 
   return (
-    <details className="rounded-[14px] border border-[#e4e8ef] bg-white" onToggle={(event) => setOpen(event.currentTarget.open)}>
-      <summary className="cursor-pointer px-4 py-3 text-ui font-semibold">Lịch sử thay đổi chính sách</summary>
-      <div className="space-y-4 border-t border-[#e4e8ef] p-4 text-ui">
+    <details className="rounded-xl border border-border bg-card" onToggle={(event) => setOpen(event.currentTarget.open)}>
+      <summary className="cursor-pointer px-5 py-4 text-ui-card font-semibold">Lịch sử thay đổi chính sách</summary>
+      <div className="space-y-4 border-t border-border px-5 py-4 text-ui">
         {query.isPending ? (
           <p role="status" className="m-0 text-muted-foreground">Đang tải lịch sử…</p>
         ) : query.isError ? (

@@ -68,6 +68,45 @@ export async function getAiUsageReport(now = new Date()) {
   };
 }
 
+type FeatureDay = Totals & { _id: { day: string; feature: AiFeature } };
+
+/**
+ * Tokens and estimated cost of the whole platform between two Vietnam days (inclusive),
+ * per feature and per day. `units` are the units sold in the same days, to cost a unit.
+ * Token rows are per day, so a period cut in the middle of a day counts that whole day.
+ */
+export async function getAiCostForDays(
+  startDay: string,
+  endDay: string,
+  units: Partial<Record<AiFeature, number>> = {},
+) {
+  const rows = await AiTokenUsageModel.aggregate<FeatureDay>([
+    { $match: { kind: 'usage', day: { $gte: startDay, $lte: endDay } } },
+    {
+      $group: {
+        _id: { day: '$day', feature: '$feature' },
+        calls: { $sum: '$calls' },
+        inputTokens: { $sum: '$inputTokens' },
+        outputTokens: { $sum: '$outputTokens' },
+        costUsd: { $sum: '$costUsd' },
+      },
+    },
+  ]);
+  const byDay = new Map<string, number>();
+  for (const row of rows) byDay.set(row._id.day, (byDay.get(row._id.day) ?? 0) + row.costUsd);
+  return {
+    ...totals(rows),
+    model: env.GEMINI_MODEL,
+    usdVndRate: env.USD_VND_RATE,
+    features: AI_FEATURES.map((feature) => {
+      const total = totals(rows.filter((row) => row._id.feature === feature));
+      const sold = UNIT_FEATURES.includes(feature) ? (units[feature] ?? 0) : null;
+      return { feature, ...total, units: sold, costPerUnitVnd: sold ? Math.round(total.costVnd / sold) : null };
+    }).filter((row) => row.calls > 0 || UNIT_FEATURES.includes(row.feature)),
+    daily: new Map([...byDay].map(([day, usd]) => [day, toVnd(usd)])),
+  };
+}
+
 /** Sets or clears the monthly budget; returns what it was before. */
 export async function setAiBudget(monthlyBudgetVnd: number | null) {
   const before = await AiSettingModel.findOneAndUpdate({}, { $set: { monthlyBudgetVnd } }, { upsert: true, new: false }).lean();
