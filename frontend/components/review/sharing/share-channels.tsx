@@ -1,33 +1,61 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
-import { Download, Mail, Share2 } from "lucide-react";
+import { useId, useState, useSyncExternalStore } from "react";
+import { Download, ExternalLink, Mail, Share2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+
+import { buildMailDraft, type MailDraft } from "@/lib/sharing/summary-email";
 
 const SHARE_TITLE = "Tóm tắt rà soát hợp đồng";
 const DOWNLOAD_NAME = "tom-tat-hop-dong.txt";
-// Many mail clients cut a mailto: link around 2000 characters; stay below that.
-const MAILTO_MAX_LENGTH = 1800;
 // Web Share support never changes while the page is open, so there is nothing to subscribe to.
 const subscribeNever = () => () => {};
-const TRUNCATED_NOTE ="\n\n…(Nội dung đầy đủ đã được sao chép, hãy dán vào email.)";
 
-export function buildMailtoHref(text: string): { href: string; truncated: boolean } {
-  const prefix = `mailto:?subject=${encodeURIComponent(SHARE_TITLE)}&body=`;
-  const full = prefix + encodeURIComponent(text);
-  if (full.length <= MAILTO_MAX_LENGTH) return { href: full, truncated: false };
-
-  // Cut by code point so an emoji is never split into a lone surrogate (encodeURIComponent throws on those).
-  const chars = Array.from(text);
-  const bodyOf = (count: number) => encodeURIComponent(chars.slice(0, count).join("").trimEnd() + TRUNCATED_NOTE);
-  let low = 0;
-  let high = chars.length;
-  while (low < high) {
-    const middle = Math.ceil((low + high) / 2);
-    if (prefix.length + bodyOf(middle).length <= MAILTO_MAX_LENGTH) low = middle;
-    else high = middle - 1;
-  }
-  return { href: prefix + bodyOf(low), truncated: true };
+function MailPreview({ id, mail, onOpen, onClose }: {
+  id: string;
+  mail: MailDraft;
+  onOpen: () => void;
+  onClose: () => void;
+}) {
+  return (
+    <div
+      id={id}
+      role="region"
+      aria-label="Xem trước email"
+      className="mt-3 overflow-hidden rounded-lg border border-border bg-card motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-150"
+    >
+      <dl className="m-0 border-b border-border px-4 py-3 text-ui-meta leading-5">
+        <div className="flex gap-2">
+          <dt className="w-20 shrink-0 text-muted-foreground">Người nhận</dt>
+          <dd className="m-0 italic text-muted-foreground">Bạn nhập trong ứng dụng email</dd>
+        </div>
+        <div className="mt-1 flex gap-2">
+          <dt className="w-20 shrink-0 text-muted-foreground">Tiêu đề</dt>
+          <dd className="m-0 font-semibold text-card-foreground">{mail.subject}</dd>
+        </div>
+      </dl>
+      <pre
+        tabIndex={0}
+        aria-label="Nội dung email"
+        className="m-0 max-h-72 overflow-y-auto whitespace-pre-wrap break-words px-4 py-3 font-sans text-ui leading-6 text-card-foreground focus-visible:outline-2 focus-visible:outline-ring"
+      >
+        {mail.body}
+      </pre>
+      {mail.truncated && (
+        <p className="m-0 border-t border-border bg-amber-50 px-4 py-2 text-ui-meta leading-5 text-amber-950">
+          Tóm tắt quá dài nên email chỉ điền sẵn phần đầu. Khi mở ứng dụng email, nội dung đầy đủ sẽ được sao chép để bạn dán tiếp.
+        </p>
+      )}
+      <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border px-4 py-3">
+        <Button variant="ghost" size="sm" onClick={onClose}>Đóng xem trước</Button>
+        <Button size="sm" asChild>
+          <a href={mail.href} onClick={onOpen}>
+            <ExternalLink />Mở ứng dụng email
+          </a>
+        </Button>
+      </div>
+    </div>
+  );
 }
 
 export function ShareChannels({ id, text, onCopy, onStatus }: {
@@ -42,7 +70,14 @@ export function ShareChannels({ id, text, onCopy, onStatus }: {
     () => typeof navigator.share === "function",
     () => false,
   );
-  const mail = buildMailtoHref(text);
+  const [previewing, setPreviewing] = useState(false);
+  const previewId = useId();
+  const mail = buildMailDraft(text);
+
+  function openMail() {
+    if (mail.truncated) void onCopy();
+    else onStatus("Đã mở ứng dụng email. Nếu không thấy thư nháp, hãy sao chép tóm tắt để gửi thủ công.");
+  }
 
   async function nativeShare() {
     try {
@@ -82,13 +117,14 @@ export function ShareChannels({ id, text, onCopy, onStatus }: {
         Gửi bản tóm tắt đã che thông tin qua ứng dụng trên máy bạn.
       </p>
       <div className="flex flex-wrap gap-2">
-        <Button variant="outline" size="sm" asChild>
-          <a
-            href={mail.href}
-            onClick={() => { if (mail.truncated) void onCopy(); }}
-          >
-            <Mail />Mở ứng dụng email
-          </a>
+        <Button
+          variant={previewing ? "secondary" : "outline"}
+          size="sm"
+          aria-expanded={previewing}
+          aria-controls={previewId}
+          onClick={() => setPreviewing(!previewing)}
+        >
+          <Mail />Gửi qua email
         </Button>
         {canNativeShare && (
           <Button variant="outline" size="sm" onClick={() => { void nativeShare(); }}>
@@ -99,10 +135,13 @@ export function ShareChannels({ id, text, onCopy, onStatus }: {
           <Download />Tải về (.txt)
         </Button>
       </div>
-      {mail.truncated && (
-        <p className="mb-0 mt-2 text-ui-meta text-muted-foreground">
-          Tóm tắt dài nên email chỉ điền sẵn phần đầu; nội dung đầy đủ sẽ được sao chép để bạn dán vào.
-        </p>
+      {previewing && (
+        <MailPreview
+          id={previewId}
+          mail={mail}
+          onOpen={openMail}
+          onClose={() => setPreviewing(false)}
+        />
       )}
     </section>
   );

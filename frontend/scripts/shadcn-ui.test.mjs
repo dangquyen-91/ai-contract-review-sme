@@ -540,10 +540,24 @@ test('Share button opens working channels: prefilled email link, download, and n
     assert.equal(button.getAttribute('aria-expanded'), 'true');
     const panel = document.querySelector('section[aria-label="Chia sẻ tóm tắt"]');
     assert.doesNotMatch(panel.textContent, /Giao diện thử|Sắp có/);
-    const mail = panel.querySelector('a');
+    // The email client is never opened straight away: the user first sees the prefilled email.
+    assert.equal(panel.querySelector('a'), null);
+    const emailButton = [...panel.querySelectorAll('button')].find((node) => node.textContent === 'Gửi qua email');
+    await React.act(async () => emailButton.click());
+    assert.equal(emailButton.getAttribute('aria-expanded'), 'true');
+    const preview = panel.querySelector('[aria-label="Xem trước email"]');
+    assert.match(preview.textContent, /Tóm tắt rà soát hợp đồng/);
+    const body = preview.querySelector('pre').textContent;
+    assert.match(body, /^Kính gửi Anh\/Chị,/);
+    assert.match(body, /Tóm tắt an toàn & rõ/);
+    assert.match(body, /Trân trọng,/);
+    const mail = preview.querySelector('a');
     assert.match(mail.textContent, /Mở ứng dụng email/);
     assert.ok(mail.getAttribute('href').startsWith('mailto:?subject='));
-    assert.ok(mail.getAttribute('href').endsWith(`&body=${encodeURIComponent('Tóm tắt an toàn & rõ')}`));
+    // The preview shows exactly what the email client will receive.
+    assert.equal(decodeURIComponent(mail.getAttribute('href').split('&body=')[1]), body);
+    await React.act(async () => [...preview.querySelectorAll('button')].find((node) => node.textContent === 'Đóng xem trước').click());
+    assert.equal(panel.querySelector('[aria-label="Xem trước email"]'), null);
     assert.ok([...panel.querySelectorAll('button')].some((node) => /Tải về/.test(node.textContent)));
     assert.ok(![...panel.querySelectorAll('button')].some((node) => /ứng dụng khác/.test(node.textContent)));
     await React.act(async () => button.click());
@@ -572,14 +586,55 @@ test('Native share button appears when the device supports it and shares the cur
   }
 });
 
+test('Share summary email reads as a business letter built from the generated summary', () => {
+  const { buildMailDraft } = load('lib/sharing/summary-email.ts');
+  const summary = [
+    'TÓM TẮT RÀ SOÁT HỢP ĐỒNG',
+    'Loại hợp đồng: Cung ứng dịch vụ',
+    'Mã tham chiếu: 6b332c12e5d4f2a3834f4d43',
+    'Cập nhật phân tích: 11:15:12 29/12/2026',
+    '',
+    'TỔNG QUAN',
+    '• Hợp đồng giữa [ORG_1] và [ORG_2].',
+    '',
+    'VẤN ĐỀ CẦN XỬ LÝ',
+    '1. [Vi phạm] Thiếu điều khoản phạt',
+    '',
+    'Nội dung do AI hỗ trợ rà soát, không thay thế ý kiến tư vấn pháp lý.',
+  ].join('\n');
+  const mail = buildMailDraft(summary);
+  assert.equal(mail.subject, 'Tóm tắt rà soát hợp đồng – Cung ứng dịch vụ');
+  assert.match(mail.body, /^Kính gửi Anh\/Chị,\n\n/);
+  assert.match(mail.body, /THÔNG TIN HỢP ĐỒNG\n• Loại hợp đồng: Cung ứng dịch vụ\n• Thời điểm phân tích: 11:15, ngày 29\/12\/2026\n\nTỔNG QUAN/);
+  assert.match(mail.body, /1\. \[Vi phạm\] Thiếu điều khoản phạt/);
+  assert.match(mail.body, /Trân trọng,/);
+  // Internal IDs and the duplicated title stay out; the disclaimer moves to a single footer note.
+  assert.doesNotMatch(mail.body, /Mã tham chiếu|TÓM TẮT RÀ SOÁT HỢP ĐỒNG/);
+  assert.equal(mail.body.match(/không thay thế ý kiến tư vấn pháp lý/g).length, 1);
+  assert.match(mail.body, /ví dụ \[ORG_1\]/);
+  // Edited text that no longer looks like the summary is still wrapped, untouched.
+  const edited = buildMailDraft('Ghi chú riêng');
+  assert.equal(edited.subject, 'Tóm tắt rà soát hợp đồng');
+  assert.match(edited.body, /Kính gửi Anh\/Chị,[\s\S]*Ghi chú riêng[\s\S]*Trân trọng,/);
+  assert.doesNotMatch(edited.body, /ví dụ \[ORG_1\]/);
+});
+
 test('Long summaries produce a truncated mailto link under the client limit', () => {
-  const { buildMailtoHref } = load('components/review/sharing/share-channels.tsx');
-  const short = buildMailtoHref('Ngắn');
-  assert.equal(short.truncated, false);
-  const long = buildMailtoHref('Điều khoản rủi ro cần xem lại. '.repeat(200));
+  const { buildMailDraft } = load('lib/sharing/summary-email.ts');
+  // A realistic summary (about 1,500 Vietnamese characters) goes into the email in full.
+  const usual = 'Điều khoản rủi ro cần xem lại.\n'.repeat(50);
+  assert.equal(buildMailDraft(usual).truncated, false);
+  assert.ok(buildMailDraft(usual).body.includes(usual.trim()));
+  const long = buildMailDraft('Điều khoản rủi ro cần xem lại.\n'.repeat(2000));
   assert.equal(long.truncated, true);
-  assert.ok(long.href.length <= 1800);
-  assert.match(decodeURIComponent(long.href.split('&body=')[1]), /đã được sao chép/);
+  // Gmail's mailto handler re-encodes the link inside its own URL; Google rejects ~16,400+ characters.
+  const gmailHandlerUrl = `https://mail.google.com/mail/?extsrc=mailto&url=${encodeURIComponent(long.href)}`;
+  assert.ok(gmailHandlerUrl.length < 16000);
+  // Cut on a whole line, never mid-word, and the closing always survives.
+  assert.match(long.body, /cần xem lại\.\n\n…\(Phần còn lại đã được sao chép/);
+  assert.match(long.body, /Trân trọng,/);
+  // The preview shows exactly what the email client will receive.
+  assert.equal(decodeURIComponent(long.href.split('&body=')[1]), long.body);
 });
 
 test('Formatted summary preserves ordinary text and renders each recognized priority as a labelled issue card', () => {
