@@ -2,7 +2,7 @@ export type CriterionGroup = "clarity" | "completeness" | "balance" | "complianc
 
 export type CriterionOutcome = "passed" | "failed" | "not_applicable" | "not_checked" | "unverified";
 
-export type CriterionSource = "playbook" | "company" | "document";
+export type CriterionSource = "criteria_set" | "company" | "document";
 
 export type CriterionBasisKind = "law" | "criterion" | "practice" | "policy" | "company";
 
@@ -62,7 +62,7 @@ export type CriteriaScope = {
   industry: { code: string; name: string } | null;
   party: { code: string; name: string } | null;
   parties: { code: string; name: string }[];
-  playbookVersion: string;
+  criteriaSetVersion: string;
   summary: { total: number; applicable: number; conditional: number; otherParty: number };
   requiredContent: { legalRef: string; content: string; binding: string; checks: string[]; notChecked?: string }[];
   topics: {

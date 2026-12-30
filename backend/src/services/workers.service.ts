@@ -5,7 +5,7 @@ import { startClassificationWorker } from './contract/classificationWorker.servi
 import { startUnsupportedCleanupWorker } from './contract/unsupportedCleanup.service';
 import { startReviewWorker } from './review/reviewWorker.service';
 import { startLegalIngestionWorker } from './legal/legalIngestionWorker.service';
-import { startPlaybookTestRunWorker } from './playbook/playbookTestRunWorker.service';
+import { startCriteriaSetTestRunWorker } from './criteria/criteriaSetTestRunWorker.service';
 import { backfillTextSignatures } from './contract/versionMatch.service';
 import { logger } from '../config/logger';
 
@@ -15,7 +15,7 @@ export function startBackgroundWorkers() {
   startUnsupportedCleanupWorker();
   startReviewWorker();
   startLegalIngestionWorker();
-  startPlaybookTestRunWorker();
+  startCriteriaSetTestRunWorker();
   backfillTextSignatures().catch((err) =>
     logger.warn('Failed to backfill contract text signatures', { error: err instanceof Error ? err.message : String(err) }),
   );

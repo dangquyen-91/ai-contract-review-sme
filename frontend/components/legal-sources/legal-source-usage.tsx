@@ -4,12 +4,12 @@ import Link from "next/link";
 import { TriangleAlert } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { playbookUnitPath, refStatusLabels } from "@/config/playbooks";
+import { criteriaSetUnitPath, refStatusLabels } from "@/config/criteria-sets";
 import { useLegalSourceUsage } from "@/hooks/legal-sources/use-legal-sources";
 import { formatVietnamDateTime } from "@/lib/format/date-time";
 import type { LegalSourceUsage } from "@/types/legal-sources";
 
-type UsageRef = LegalSourceUsage["playbook"]["refs"][number];
+type UsageRef = LegalSourceUsage["criteriaSet"]["refs"][number];
 
 const IN_FORCE = ["in_force", "amended"];
 
@@ -18,11 +18,11 @@ export function isInForceStatus(status?: string) {
 }
 
 export function usageImpactText(usage: LegalSourceUsage | undefined) {
-  if (!usage?.playbook.refs.length) return null;
-  const { checkCount, articleCount, refs } = usage.playbook;
+  if (!usage?.criteriaSet.refs.length) return null;
+  const { checkCount, articleCount, refs } = usage.criteriaSet;
   const required = refs.some((ref) => ref.checks.some((check) => check.kind === "required_content"));
   const who = [checkCount ? `${checkCount} tiêu chí` : "", required ? "phần nội dung bắt buộc" : ""].filter(Boolean).join(" và ");
-  return `Bộ tiêu chí ${usage.playbook.version} đang dẫn chiếu ${articleCount} điều của văn bản này (${who}). Khi văn bản không còn được dùng, các dẫn chiếu đó sẽ báo “${refStatusLabels.source_unavailable}” và cần sửa bộ tiêu chí.`;
+  return `Bộ tiêu chí ${usage.criteriaSet.version} đang dẫn chiếu ${articleCount} điều của văn bản này (${who}). Khi văn bản không còn được dùng, các dẫn chiếu đó sẽ báo “${refStatusLabels.source_unavailable}” và cần sửa bộ tiêu chí.`;
 }
 
 function refLabel(ref: UsageRef) {
@@ -40,13 +40,13 @@ function Stat({ label, value, note }: { label: string; value: string; note?: str
 }
 
 function UsageStats({ usage }: { usage: LegalSourceUsage }) {
-  const { playbook, reviews, chats, drafts } = usage;
+  const { criteriaSet, reviews, chats, drafts } = usage;
   return (
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
       <Stat
-        label={`Bộ tiêu chí ${playbook.version}`}
-        value={playbook.refs.length ? `${playbook.checkCount} tiêu chí · ${playbook.articleCount} điều` : "Không dẫn chiếu"}
-        note={playbook.problemCount ? `${playbook.problemCount} dẫn chiếu chưa khớp` : playbook.refs.length ? "Mọi dẫn chiếu đều khớp" : undefined}
+        label={`Bộ tiêu chí ${criteriaSet.version}`}
+        value={criteriaSet.refs.length ? `${criteriaSet.checkCount} tiêu chí · ${criteriaSet.articleCount} điều` : "Không dẫn chiếu"}
+        note={criteriaSet.problemCount ? `${criteriaSet.problemCount} dẫn chiếu chưa khớp` : criteriaSet.refs.length ? "Mọi dẫn chiếu đều khớp" : undefined}
       />
       <Stat
         label="Kết quả rà soát trích dẫn"
@@ -84,7 +84,7 @@ function UsageRefItem({ sourceId, item }: { sourceId: string; item: UsageRef }) 
             </span>
             {check.unit && (
               <Button asChild variant="ghost" size="sm" className="h-8 shrink-0">
-                <Link href={playbookUnitPath(check.unit.id)}>Mở trong {check.unit.title}</Link>
+                <Link href={criteriaSetUnitPath(check.unit.id)}>Mở trong {check.unit.title}</Link>
               </Button>
             )}
           </li>
@@ -115,23 +115,23 @@ export function LegalSourceUsage({ sourceId, status }: { sourceId: string; statu
       {usage && (
         <>
           <UsageStats usage={usage} />
-          {!isInForceStatus(status) && usage.playbook.refs.length > 0 && (
+          {!isInForceStatus(status) && usage.criteriaSet.refs.length > 0 && (
             <p className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-ui text-amber-900">
               <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
               Văn bản không còn hiệu lực nên không được tra cứu nữa, nhưng bộ tiêu chí vẫn dẫn chiếu. Hãy cập nhật các tiêu chí bên dưới sang văn bản thay thế.
             </p>
           )}
-          {usage.playbook.refs.length === 0 ? (
+          {usage.criteriaSet.refs.length === 0 ? (
             <p className="text-ui text-muted-foreground">
               Bộ tiêu chí đang áp dụng không dẫn chiếu văn bản này. AI vẫn có thể tìm và trích dẫn văn bản khi rà soát và chat các loại hợp đồng mà văn bản áp dụng.
             </p>
           ) : (
-            <details open={usage.playbook.problemCount > 0} className="group">
+            <details open={usage.criteriaSet.problemCount > 0} className="group">
               <summary className="cursor-pointer text-ui font-medium">
-                Xem {usage.playbook.refs.length} dẫn chiếu theo điều
+                Xem {usage.criteriaSet.refs.length} dẫn chiếu theo điều
               </summary>
               <ul className="mt-3 space-y-2">
-                {usage.playbook.refs.map((item) => (
+                {usage.criteriaSet.refs.map((item) => (
                   <UsageRefItem key={`${item.article}-${item.clause ?? ""}-${item.verifyText}`} sourceId={sourceId} item={item} />
                 ))}
               </ul>

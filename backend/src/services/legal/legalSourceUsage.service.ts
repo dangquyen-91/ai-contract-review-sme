@@ -6,9 +6,9 @@ import { ContractProfileModel } from '../../models/contractProfile.model';
 import { LegalKnowledgeChunkModel } from '../../models/legalKnowledgeChunk.model';
 import { LegalSourceModel } from '../../models/legalSource.model';
 import { RiskFindingModel } from '../../models/riskFinding.model';
-import { bundleArticleRefs, verifyPlaybookArticleRefs, type ArticleRefStatus } from '../playbook/playbook.service';
-import { unitFinder } from '../playbook/playbookLegalCheck.service';
-import { getActivePlaybook } from '../playbook/playbookRelease.service';
+import { bundleArticleRefs, verifyCriteriaSetArticleRefs, type ArticleRefStatus } from '../criteria/criteriaSet.service';
+import { unitFinder } from '../criteria/criteriaSetLegalCheck.service';
+import { getActiveCriteriaSet } from '../criteria/criteriaSetRelease.service';
 
 const REQUIRED_CONTENT_SUFFIX = ' nội dung bắt buộc';
 
@@ -27,11 +27,11 @@ interface UsageRef {
   checks: UsageCheck[];
 }
 
-async function playbookUsage(sourceCode: string | null | undefined) {
-  const registry = await getActivePlaybook();
+async function criteriaSetUsage(sourceCode: string | null | undefined) {
+  const registry = await getActiveCriteriaSet();
   const refs = sourceCode ? bundleArticleRefs(registry.bundle).filter(({ ref }) => ref.sourceCode === sourceCode) : [];
   const [results, units, profiles] = await Promise.all([
-    verifyPlaybookArticleRefs(refs),
+    verifyCriteriaSetArticleRefs(refs),
     unitFinder(registry),
     ContractProfileModel.find().select('code name').lean(),
   ]);
@@ -101,11 +101,11 @@ export async function getLegalSourceUsage(id: string) {
   const source = await LegalSourceModel.findById(id).select('code').lean();
   if (!source) throw AppError.notFound('Không tìm thấy văn bản pháp luật.');
   const chunkIds = (await LegalKnowledgeChunkModel.find({ legalSourceId: source._id }).select('_id').lean()).map((chunk) => chunk._id);
-  const [playbook, reviews, chats, drafts] = await Promise.all([
-    playbookUsage(source.code),
+  const [criteriaSet, reviews, chats, drafts] = await Promise.all([
+    criteriaSetUsage(source.code),
     reviewCitations(source._id, chunkIds),
     chatCitations(source._id, chunkIds),
     ContractDraftModel.countDocuments({ legalSourceIds: source._id }),
   ]);
-  return { playbook, reviews, chats, drafts };
+  return { criteriaSet, reviews, chats, drafts };
 }

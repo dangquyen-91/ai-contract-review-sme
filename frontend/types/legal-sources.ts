@@ -148,7 +148,7 @@ export type LegalStoredChunk = {
 export type LegalUsageRefStatus = "verified" | "source_unavailable" | "article_not_found" | "anchor_not_found";
 
 export type LegalSourceUsage = {
-  playbook: {
+  criteriaSet: {
     version: string;
     checkCount: number;
     articleCount: number;

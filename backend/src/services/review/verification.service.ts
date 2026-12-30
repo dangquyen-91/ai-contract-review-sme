@@ -22,8 +22,8 @@ import { getCurrentVersion } from '../contract/contractVersion.service';
 import { downloadContractFile, storedFileOf } from '../contract/storage.service';
 import { redactionPolicyFor } from '../contract/redactionPolicy.service';
 import { archiveExpertWork, historicalExpertWork } from './expertWork.service';
-import { FAILED_CHECK_LABELS } from '../playbook/playbookSchema';
-import { countIssues } from '../playbook/playbook.service';
+import { FAILED_CHECK_LABELS } from '../criteria/criteriaSetSchema';
+import { countIssues } from '../criteria/criteriaSet.service';
 import { hasExpertSupport } from '../billing/subscription.service';
 
 type FindingDoc = HydratedDocument<RiskFinding>;

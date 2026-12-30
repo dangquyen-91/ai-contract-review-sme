@@ -1,6 +1,6 @@
 import { AppError } from '../../errors/AppError';
-import { getActivePlaybook } from '../playbook/playbookRelease.service';
-import { normalizeLegalPhrase } from '../playbook/quoteMatching';
+import { getActiveCriteriaSet } from '../criteria/criteriaSetRelease.service';
+import { normalizeLegalPhrase } from '../criteria/quoteMatching';
 import { ArticleDifference, compareArticles } from './legalCrossCheck';
 import type { LegalArticleText } from './legalDocumentParser.service';
 
@@ -102,7 +102,7 @@ export async function checkAnchors(
   chunks: AnchorChunk[],
   { requireArticles = false }: { requireArticles?: boolean } = {},
 ): Promise<AnchorCheck> {
-  const anchors = (await getActivePlaybook()).anchorsForSource(sourceCode);
+  const anchors = (await getActiveCriteriaSet()).anchorsForSource(sourceCode);
   if (anchors.length === 0) return { result: 'not_applicable', checked: 0, failures: [] };
 
   let checked = 0;
@@ -118,7 +118,7 @@ export async function checkAnchors(
       failures.push({
         ...anchor,
         reason: 'missing_article',
-        message: `Điều ${anchor.article} is missing from the file, but playbook checks ${anchor.checks.join(', ')} cite it; the file may be incomplete or misread. If the law really dropped this article, update the playbook first.`,
+        message: `Điều ${anchor.article} is missing from the file, but criteria set checks ${anchor.checks.join(', ')} cite it; the file may be incomplete or misread. If the law really dropped this article, update the criteriaSet first.`,
       });
       continue;
     }
@@ -127,7 +127,7 @@ export async function checkAnchors(
     failures.push({
       ...anchor,
       reason: 'missing_text',
-      message: `Điều ${anchor.article} does not contain "${anchor.verifyText}", which playbook checks ${anchor.checks.join(', ')} rely on; the file may be an outdated or misread text. If the law really changed, update the playbook first.`,
+      message: `Điều ${anchor.article} does not contain "${anchor.verifyText}", which criteria set checks ${anchor.checks.join(', ')} rely on; the file may be an outdated or misread text. If the law really changed, update the criteriaSet first.`,
     });
   }
   if (checked === 0) return { result: 'not_applicable', checked, failures };

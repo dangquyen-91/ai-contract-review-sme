@@ -19,14 +19,14 @@ export const AUDIT_ACTIONS = [
   'legal_source.part_append',
   'legal_source.status_change',
   'legal_source.ingestion_resume',
-  'playbook.unit_create',
-  'playbook.unit_update',
-  'playbook.unit_delete',
-  'playbook.unit_retire',
-  'playbook.unit_restore',
-  'playbook.publish',
-  'playbook.activate',
-  'playbook.test_run',
+  'criteria_set.unit_create',
+  'criteria_set.unit_update',
+  'criteria_set.unit_delete',
+  'criteria_set.unit_retire',
+  'criteria_set.unit_restore',
+  'criteria_set.publish',
+  'criteria_set.activate',
+  'criteria_set.test_run',
   // Manager: plan and top-up pack prices and limits
   'plan.create',
   'plan.update',
@@ -75,7 +75,7 @@ export const AUDIT_ACTIONS = [
   'ai_job.budget_update',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
-export const AUDIT_GROUPS = ['user', 'template', 'legal_source', 'playbook', 'invitation', 'member', 'organization', 'subscription', 'plan', 'payment', 'account', 'ai_job', 'contract', 'review', 'draft', 'verification'] as const;
+export const AUDIT_GROUPS = ['user', 'template', 'legal_source', 'criteria_set', 'invitation', 'member', 'organization', 'subscription', 'plan', 'payment', 'account', 'ai_job', 'contract', 'review', 'draft', 'verification'] as const;
 /** Groups an organization Owner sees in the activity log of the organization. */
 export const ORGANIZATION_ACTIVITY_GROUPS = ['organization', 'contract', 'review', 'draft', 'verification', 'member', 'invitation', 'subscription', 'payment'] as const;
 

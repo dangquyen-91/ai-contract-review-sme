@@ -1,10 +1,10 @@
 import { Schema, Type } from '@google/genai';
 import { z } from 'zod';
 import { placeholderInstruction, Redactor } from '../ai/redaction.service';
-import { VAGUE_TERMS } from '../playbook/documentChecks.data';
-import { askJson } from '../playbook/playbookEvidence.service';
-import { foldForMatch } from '../playbook/quoteMatching';
-import { numberMentions } from '../playbook/valueSupport';
+import { VAGUE_TERMS } from '../criteria/documentChecks.data';
+import { askJson } from '../criteria/criteriaSetEvidence.service';
+import { foldForMatch } from '../criteria/quoteMatching';
+import { numberMentions } from '../criteria/valueSupport';
 
 export type FaithfulnessVerdict = 'supported' | 'contradicted' | 'unclear';
 

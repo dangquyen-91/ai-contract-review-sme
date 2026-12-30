@@ -113,8 +113,8 @@ export const issueCountsSchema = new Schema(
 
 export const checkCoverageSchema = new Schema(
   {
-    playbookVersion: { type: String },
-    playbookReleaseId: { type: Types.ObjectId, ref: 'PlaybookRelease' },
+    criteriaSetVersion: { type: String },
+    criteriaSetReleaseId: { type: Types.ObjectId, ref: 'CriteriaSetRelease' },
     checks: { type: Number, default: 0 },
     passed: { type: Number, default: 0 },
     failed: { type: Number, default: 0 },
@@ -122,7 +122,7 @@ export const checkCoverageSchema = new Schema(
     notChecked: { type: Number, default: 0 },
     unverified: { type: Number, default: 0 },
     documentChecks: { type: Number, default: 0 },
-    clauseTypesWithoutPlaybook: { type: [String], default: [] },
+    clauseTypesWithoutCriteriaSet: { type: [String], default: [] },
     uncoveredTopics: {
       type: [new Schema({ code: String, name: String }, { _id: false })],
       default: [],

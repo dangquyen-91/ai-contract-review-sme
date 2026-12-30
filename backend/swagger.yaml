@@ -18,7 +18,7 @@ tags:
   - name: ContractDrafts
   - name: Reviews
   - name: LegalKB
-  - name: Playbooks
+  - name: CriteriaSets
   - name: Dashboard
 
 components:
@@ -219,7 +219,7 @@ components:
           type: object
           description: Extra data for errors the client is expected to act on, e.g. the existing contract for DUPLICATE_CONTRACT / DUPLICATE_VERSION
 
-    PlaybookTestRunSummary:
+    CriteriaSetTestRunSummary:
       type: object
       properties:
         id: { type: string }
@@ -251,7 +251,7 @@ components:
         startedAt: { type: string, format: date-time, nullable: true }
         finishedAt: { type: string, format: date-time, nullable: true }
         expiresAt: { type: string, format: date-time }
-    PlaybookTestRunSide:
+    CriteriaSetTestRunSide:
       type: object
       properties:
         version: { type: string, description: Bản nháp, or the version of the active release }
@@ -264,7 +264,7 @@ components:
             notApplicable: { type: integer }
             notChecked: { type: integer }
             unverified: { type: integer }
-            clauseTypesWithoutPlaybook: { type: array, items: { type: string } }
+            clauseTypesWithoutCriteriaSet: { type: array, items: { type: string } }
         results:
           type: array
           items:
@@ -301,7 +301,7 @@ components:
               label: { type: string }
               value: { description: true, false or unknown }
               quote: { type: string, nullable: true }
-    PlaybookLegalCheck:
+    CriteriaSetLegalCheck:
       type: object
       properties:
         releaseId: { type: string }
@@ -332,16 +332,16 @@ components:
                     status: { type: string, enum: [source_unavailable, article_not_found, anchor_not_found] }
         requiredContent:
           type: array
-          description: Required content items of a contract playbook whose article cannot be verified
+          description: Required content items of a contract criteria set whose article cannot be verified
           items:
             type: object
             properties:
               contractType: { type: string }
               unit: { type: object, nullable: true, properties: { id: { type: string }, title: { type: string } } }
               refs: { type: array, items: { type: object } }
-    PlaybookChanges:
+    CriteriaSetChanges:
       type: object
-      description: Differences between two playbooks; a check is matched by code, a fact by code, a contract playbook by contract type and a clause playbook by its clause types
+      description: Differences between two criteria sets; a check is matched by code, a fact by code, a contract criteria set by contract type and a clause criteria set by its clause types
       properties:
         facts:
           type: object
@@ -349,7 +349,7 @@ components:
             added: { type: array, items: { type: object, properties: { code: { type: string }, label: { type: string } } } }
             removed: { type: array, items: { type: object, properties: { code: { type: string }, label: { type: string } } } }
             changed: { type: array, items: { type: object, properties: { code: { type: string }, label: { type: string }, parts: { type: array, items: { type: string } } } } }
-        playbooks:
+        criteriaSets:
           type: object
           properties:
             added: { type: array, items: { type: object, properties: { key: { type: string, example: 'clause:data_protection' }, title: { type: string } } } }
@@ -369,7 +369,7 @@ components:
                   title: { type: string }
                   parts: { type: array, items: { type: string }, example: [test, whyItMatters], description: Top-level properties of the check that changed }
         empty: { type: boolean }
-    PlaybookUnverifiedRef:
+    CriteriaSetUnverifiedRef:
       type: object
       properties:
         checkCode: { type: string, description: A check code, or "<contract type> nội dung bắt buộc" for a required content item }
@@ -378,7 +378,7 @@ components:
         clause: { type: integer }
         verifyText: { type: string }
         status: { type: string, enum: [source_unavailable, article_not_found, anchor_not_found] }
-    PlaybookReleaseSummary:
+    CriteriaSetReleaseSummary:
       type: object
       properties:
         id: { type: string }
@@ -389,13 +389,13 @@ components:
           type: object
           properties:
             facts: { type: integer }
-            clausePlaybooks: { type: integer }
-            contractPlaybooks: { type: integer }
+            clauseCriteriaSets: { type: integer }
+            contractCriteriaSets: { type: integer }
             checks: { type: integer }
             approvedChecks: { type: integer }
             legalRefs: { type: integer }
             verifiedLegalRefs: { type: integer }
-        units: { type: integer, description: Number of playbook units in the release }
+        units: { type: integer, description: Number of criteria set units in the release }
         verification:
           type: object
           nullable: true
@@ -405,10 +405,10 @@ components:
             trigger: { type: string }
             legalRefs: { type: integer }
             verifiedLegalRefs: { type: integer }
-            unverifiedRefs: { type: integer, description: Count; GET /playbook/legal-check lists them for the active release }
+            unverifiedRefs: { type: integer, description: Count; GET /criteria-set/legal-check lists them for the active release }
         publishedBy: { type: string, nullable: true, description: Null for the release seeded from the built-in data }
         publishedAt: { type: string, format: date-time }
-    PlaybookLegalArticleRef:
+    CriteriaSetLegalArticleRef:
       type: object
       required: [sourceCode, article, verifyText]
       properties:
@@ -416,14 +416,14 @@ components:
         article: { type: integer, minimum: 1, example: 25 }
         clause: { type: integer, minimum: 1 }
         verifyText: { type: string, maxLength: 1000, description: Words that must appear in that article of the legal knowledge base }
-    PlaybookFact:
+    CriteriaSetFact:
       type: object
       required: [code, label, extraction]
       properties:
         code: { type: string, pattern: '^[a-z][a-z0-9_]{0,63}$', example: off_plan_home }
         label: { type: string, maxLength: 200, example: Nhà ở hình thành trong tương lai }
         extraction: { type: string, maxLength: 2000, description: Instruction sent to the AI to decide whether the fact holds for the contract }
-    PlaybookField:
+    CriteriaSetField:
       type: object
       required: [key, label, aspect, kind, extraction]
       properties:
@@ -435,22 +435,22 @@ components:
         evidenceStandard: { type: string, enum: [standard, strict], description: "standard (default): a value the quote does not prove makes the criterion not_checked. strict: a value counts only when the quote proves it; otherwise the field is treated as not stated" }
         contractTypes: { type: array, items: { type: string }, description: 'Contract types whose organization review policy may use this field even when no criterion of that type uses it; the field is then read only for organizations whose policy needs it' }
         extraction: { type: string, maxLength: 2000, description: Instruction sent to the AI to read this value from the contract }
-    PlaybookLimitTier:
+    CriteriaSetLimitTier:
       type: object
       required: [facts, limit]
       properties:
         facts: { type: array, items: { type: string }, description: Fact codes that must all hold for this limit }
         limit: { type: number }
-    PlaybookCheckTest:
+    CriteriaSetCheckTest:
       type: object
-      description: One of the test kinds listed by GET /playbook/meta; the properties used depend on kind
+      description: One of the test kinds listed by GET /criteria-set/meta; the properties used depend on kind
       required: [kind]
       properties:
         kind: { type: string, enum: [stated, all_stated, at_most, at_least, at_most_tiered, at_least_tiered, fails_when_all, clause_present] }
         field: { type: string, description: stated, at_most, at_least, at_most_tiered, at_least_tiered }
         fields: { type: array, items: { type: string }, description: all_stated (at least two different fields) }
         limit: { type: number, description: at_most, at_least }
-        tiers: { type: array, items: { $ref: '#/components/schemas/PlaybookLimitTier' }, description: at_most_tiered, at_least_tiered }
+        tiers: { type: array, items: { $ref: '#/components/schemas/CriteriaSetLimitTier' }, description: at_most_tiered, at_least_tiered }
         absoluteLimit: { type: number, description: at_most_tiered, at_least_tiered }
         conditions:
           type: array
@@ -462,8 +462,8 @@ components:
               field: { type: string }
               op: { type: string, enum: [greater_than, less_than, is_true, not_stated] }
               value: { type: number, description: greater_than, less_than }
-        clauseType: { type: string, description: clause_present, a clause taxonomy code; contract playbooks only }
-    PlaybookCheck:
+        clauseType: { type: string, description: clause_present, a clause taxonomy code; contract criteria sets only }
+    CriteriaSetCheck:
       type: object
       required: [code, group, title, appliesTo, test, basis, whyItMatters, review]
       properties:
@@ -479,7 +479,7 @@ components:
             partyRoles: { type: array, items: { type: string } }
             requiresUserParty: { type: boolean }
             facts: { type: array, items: { type: string } }
-        test: { $ref: '#/components/schemas/PlaybookCheckTest' }
+        test: { $ref: '#/components/schemas/CriteriaSetCheckTest' }
         basis:
           type: object
           required: [kind, statement]
@@ -487,8 +487,8 @@ components:
           properties:
             kind: { type: string, enum: [law, criterion, practice, policy] }
             statement: { type: string, maxLength: 2000 }
-            articles: { type: array, items: { $ref: '#/components/schemas/PlaybookLegalArticleRef' } }
-            references: { type: array, items: { $ref: '#/components/schemas/PlaybookLegalArticleRef' } }
+            articles: { type: array, items: { $ref: '#/components/schemas/CriteriaSetLegalArticleRef' } }
+            references: { type: array, items: { $ref: '#/components/schemas/CriteriaSetLegalArticleRef' } }
         question: { type: string, maxLength: 1000 }
         whyItMatters: { type: string, maxLength: 2000 }
         suggestion: { type: string, maxLength: 2000 }
@@ -501,7 +501,7 @@ components:
               contractTypes: { type: array, items: { type: string } }
               facts: { type: array, items: { type: string } }
               statement: { type: string }
-              article: { $ref: '#/components/schemas/PlaybookLegalArticleRef' }
+              article: { $ref: '#/components/schemas/CriteriaSetLegalArticleRef' }
         replacesRule: { type: string }
         review:
           type: object
@@ -509,13 +509,13 @@ components:
           properties:
             status: { type: string, enum: [draft, approved, rejected], description: Only approved checks run; rejected turns a published check off }
             note: { type: string }
-    PlaybookClauseDefinition:
+    CriteriaSetClauseDefinition:
       type: object
       required: [clauseTypes, title, fields, notApplicable, checks]
       properties:
-        clauseTypes: { type: array, items: { type: string }, description: Clause taxonomy codes; each belongs to one playbook only }
+        clauseTypes: { type: array, items: { type: string }, description: Clause taxonomy codes; each belongs to one criteria set only }
         title: { type: string, maxLength: 200 }
-        fields: { type: array, items: { $ref: '#/components/schemas/PlaybookField' } }
+        fields: { type: array, items: { $ref: '#/components/schemas/CriteriaSetField' } }
         notApplicable:
           type: array
           items:
@@ -524,15 +524,15 @@ components:
             properties:
               aspect: { type: string, enum: [who, what, how_much, when, where, how, condition] }
               reason: { type: string }
-        checks: { type: array, items: { $ref: '#/components/schemas/PlaybookCheck' } }
-    PlaybookContractDefinition:
+        checks: { type: array, items: { $ref: '#/components/schemas/CriteriaSetCheck' } }
+    CriteriaSetContractDefinition:
       type: object
       required: [contractType, title, fields, checks, requiredContent]
       properties:
         contractType: { type: string, description: A contract profile code; fixed once the unit exists }
         title: { type: string, maxLength: 200 }
-        fields: { type: array, items: { $ref: '#/components/schemas/PlaybookField' } }
-        checks: { type: array, items: { $ref: '#/components/schemas/PlaybookCheck' } }
+        fields: { type: array, items: { $ref: '#/components/schemas/CriteriaSetField' } }
+        checks: { type: array, items: { $ref: '#/components/schemas/CriteriaSetCheck' } }
         requiredContent:
           type: array
           description: Each item of the governing content article, mapped to the checks that cover it
@@ -542,7 +542,7 @@ components:
             properties:
               ref:
                 allOf:
-                  - $ref: '#/components/schemas/PlaybookLegalArticleRef'
+                  - $ref: '#/components/schemas/CriteriaSetLegalArticleRef'
                   - type: object
                     properties:
                       point: { type: string, example: d }
@@ -550,15 +550,15 @@ components:
               binding: { type: string, enum: [law, practice] }
               checks: { type: array, items: { type: string } }
               notChecked: { type: string, description: Why no check covers this item; required when checks is empty }
-    PlaybookUnitSummary:
+    CriteriaSetUnitSummary:
       type: object
       properties:
         id: { type: string }
         kind: { type: string, enum: [facts, clause, contract] }
-        key: { type: string, description: facts, the first clause type of a clause playbook, or the contract type }
+        key: { type: string, description: facts, the first clause type of a clause criteria set, or the contract type }
         title: { type: string }
         status: { type: string, enum: [active, retired] }
-        revision: { type: integer, description: Send it back when saving or deleting; a stale value gets 409 PLAYBOOK_UNIT_CHANGED }
+        revision: { type: integer, description: Send it back when saving or deleting; a stale value gets 409 CRITERIA_SET_UNIT_CHANGED }
         hasUnpublishedChanges: { type: boolean }
         published: { type: boolean, description: The unit is part of a published release }
         checks: { type: integer }
@@ -566,26 +566,26 @@ components:
         facts: { type: integer, description: Facts unit only }
         updatedBy: { type: string, nullable: true }
         updatedAt: { type: string, format: date-time }
-    PlaybookUnit:
+    CriteriaSetUnit:
       allOf:
-        - $ref: '#/components/schemas/PlaybookUnitSummary'
+        - $ref: '#/components/schemas/CriteriaSetUnitSummary'
         - type: object
           properties:
             draft:
-              description: The working copy; a fact list, a clause playbook or a contract playbook depending on kind
+              description: The working copy; a fact list, a clause criteria set or a contract criteria set depending on kind
               oneOf:
                 - type: array
-                  items: { $ref: '#/components/schemas/PlaybookFact' }
-                - $ref: '#/components/schemas/PlaybookClauseDefinition'
-                - $ref: '#/components/schemas/PlaybookContractDefinition'
+                  items: { $ref: '#/components/schemas/CriteriaSetFact' }
+                - $ref: '#/components/schemas/CriteriaSetClauseDefinition'
+                - $ref: '#/components/schemas/CriteriaSetContractDefinition'
             published:
               nullable: true
               description: Content in the latest published release, or null if never published
               oneOf:
                 - type: array
-                  items: { $ref: '#/components/schemas/PlaybookFact' }
-                - $ref: '#/components/schemas/PlaybookClauseDefinition'
-                - $ref: '#/components/schemas/PlaybookContractDefinition'
+                  items: { $ref: '#/components/schemas/CriteriaSetFact' }
+                - $ref: '#/components/schemas/CriteriaSetClauseDefinition'
+                - $ref: '#/components/schemas/CriteriaSetContractDefinition'
     Organization:
       type: object
       required: [id, name, createdAt, updatedAt]
@@ -1063,9 +1063,9 @@ components:
               enum: [pending, running, completed, failed]
         analysisFocus:
           type: string
-        playbookReleaseId:
+        criteriaSetReleaseId:
           type: string
-          description: Playbook release pinned when the review was created, so a release published while it runs does not change its criteria. A retry that re-runs risk detection pins the release active at that time. Absent on reviews created before releases existed.
+          description: Criteria set release pinned when the review was created, so a release published while it runs does not change its criteria. A retry that re-runs risk detection pins the release active at that time. Absent on reviews created before releases existed.
         aiModel:
           type: string
           example: gemini-3.1-flash-lite
@@ -1120,7 +1120,7 @@ components:
               type: integer
             keyTerms:
               type: array
-              description: Contract key terms the playbook review collected
+              description: Contract key terms the criteria set review collected
               items:
                 $ref: '#/components/schemas/KeyTerm'
             findings:
@@ -1151,7 +1151,7 @@ components:
                     type: string
                   detectedBy:
                     type: string
-                    enum: [playbook, document_check, expert_referral, expert]
+                    enum: [criteria_set, document_check, expert_referral, expert]
         createdAt:
           type: string
           format: date-time
@@ -1161,7 +1161,7 @@ components:
 
     ClauseTypeTaxonomy:
       type: object
-      description: A clause category in the shared taxonomy, defined in the server code (not stored in the database). Which categories a contract is classified into is decided by its contract profile; which ones it must contain is decided by its contract playbook.
+      description: A clause category in the shared taxonomy, defined in the server code (not stored in the database). Which categories a contract is classified into is decided by its contract profile; which ones it must contain is decided by its contract criteria set.
       properties:
         code:
           type: string
@@ -1272,7 +1272,7 @@ components:
             $ref: '#/components/schemas/SensitiveDataType'
         expectedClauses:
           type: array
-          description: Clause categories the contract playbook expects for this contract type (approved clause_present checks); a missing one becomes a "Thiếu nội dung" finding
+          description: Clause categories the contract criteria set expects for this contract type (approved clause_present checks); a missing one becomes a "Thiếu nội dung" finding
           items:
             type: object
             properties:
@@ -1324,7 +1324,7 @@ components:
 
     KeyTerm:
       type: object
-      description: A playbook field value collected with a verified quote. Only one of numberValue, booleanValue, textValue is set.
+      description: A criteria set field value collected with a verified quote. Only one of numberValue, booleanValue, textValue is set.
       properties:
         key:
           type: string
@@ -1509,7 +1509,7 @@ components:
           description: referral = a question the AI suggests a lawyer should answer (title holds the question; it never states a legal conclusion or names an article, at most 3 per review); it is not a finding and is not counted in issueCounts.total
         checkCode:
           type: string
-          description: Code of the playbook check (e.g. TT-02, PV-05) or document check (VB-01..VB-06) that produced the finding. Absent on expert-added findings and referrals.
+          description: Code of the criteria set check (e.g. TT-02, PV-05) or document check (VB-01..VB-06) that produced the finding. Absent on expert-added findings and referrals.
           example: PV-05
         checkGroup:
           type: string
@@ -1523,12 +1523,12 @@ components:
           type: string
           enum: ['Chưa rõ ràng', 'Thiếu nội dung', 'Nên thương lượng', 'Vi phạm', 'Lỗi soạn thảo', 'Chưa xác minh được', 'Đề nghị chuyên gia xem xét']
           description: Fixed Vietnamese label derived from checkGroup and outcome
-        playbookVersion:
+        criteriaSetVersion:
           type: string
           example: 1.3.0
-        playbookReleaseId:
+        criteriaSetReleaseId:
           type: string
-          description: Playbook release whose criteria produced this finding
+          description: Criteria set release whose criteria produced this finding
         neutral:
           type: boolean
           description: True when a balance check failed but the user has not said which party they are; the asymmetry is reported without saying who it hurts
@@ -1600,8 +1600,8 @@ components:
                 type: string
                 enum: [verified, partially_verified, not_in_knowledge_base, unreferenced]
                 description: |
-                  Whether the playbook articles behind "text" were found in the knowledge base, in force, with their expected wording.
-                  verified: every article was found and is linked. partially_verified: only some were. not_in_knowledge_base: none was found. unreferenced: an expert referral hint whose excerpt came from the legal search, not from a playbook article; it is attached only when an AI check found it directly about the question.
+                  Whether the criteria set articles behind "text" were found in the knowledge base, in force, with their expected wording.
+                  verified: every article was found and is linked. partially_verified: only some were. not_in_knowledge_base: none was found. unreferenced: an expert referral hint whose excerpt came from the legal search, not from a criteria set article; it is attached only when an AI check found it directly about the question.
         recommendations:
           type: array
           items:
@@ -1626,13 +1626,13 @@ components:
           enum: [open, acknowledged, dismissed, resolved]
         detectedBy:
           type: string
-          enum: [playbook, document_check, expert_referral, expert]
-          description: playbook = a playbook check failed (checkCode is set); document_check = a deterministic whole-text check (VB-01..VB-06); expert_referral = a point suggested for a lawyer to check; expert = added by an expert during verification.
+          enum: [criteria_set, document_check, expert_referral, expert]
+          description: criteria_set = a criteria set check failed (checkCode is set); document_check = a deterministic whole-text check (VB-01..VB-06); expert_referral = a point suggested for a lawyer to check; expert = added by an expert during verification.
         verification:
           $ref: '#/components/schemas/FindingVerification'
         citations:
           type: array
-          description: Legal sources behind this finding. For a playbook finding these are the exact articles the check cites (relevanceScore 1), attached only when the law is in the knowledge base, in force, and the article contains the expected wording. For an expert referral these are the retrieved excerpts given as reference.
+          description: Legal sources behind this finding. For a criteria set finding these are the exact articles the check cites (relevanceScore 1), attached only when the law is in the knowledge base, in force, and the article contains the expected wording. For an expert referral these are the retrieved excerpts given as reference.
           items:
             $ref: '#/components/schemas/RiskCitation'
         createdAt:
@@ -1699,7 +1699,7 @@ components:
         industry: { type: object, nullable: true, properties: { code: { type: string }, name: { type: string } }, description: Industry whose pack is included; null lists the general criteria only }
         party: { type: object, nullable: true, properties: { code: { type: string }, name: { type: string } } }
         parties: { type: array, items: { type: object, properties: { code: { type: string }, name: { type: string } } } }
-        playbookVersion: { type: string, description: Active playbook release whose criteria are listed }
+        criteriaSetVersion: { type: string, description: Active criteria set release whose criteria are listed }
         summary:
           type: object
           properties:
@@ -1735,7 +1735,7 @@ components:
       type: object
       properties:
         code: { type: string }
-        source: { type: string, enum: [playbook, document, company], description: 'document = whole-text checks VB-01..VB-06; company = a criterion of the organization review policy (codes CTY-NNN)' }
+        source: { type: string, enum: [criteria_set, document, company], description: 'document = whole-text checks VB-01..VB-06; company = a criterion of the organization review policy (codes CTY-NNN)' }
         group: { type: string, enum: [clarity, completeness, balance, compliance, drafting, policy] }
         topic: { type: string }
         title: { type: string }
@@ -1810,7 +1810,7 @@ components:
             field: { type: object, properties: { key: { type: string }, label: { type: string }, unit: { type: string }, topic: { type: string } } }
             clauseTypeName: { type: string }
             base: { type: object, properties: { code: { type: string }, title: { type: string }, kind: { type: string, enum: [at_most, at_least] }, limits: { type: array, items: { type: number } }, basisKind: { type: string } } }
-            stale: { type: string, description: "Set when the active playbook no longer supports the rule (it is then reported as not checked or not applicable), or when the platform criterion it tightens changed so its limit is no longer stricter (it is still checked, but the policy cannot be saved until the limit is fixed)" }
+            stale: { type: string, description: "Set when the active criteria set no longer supports the rule (it is then reported as not checked or not applicable), or when the platform criterion it tightens changed so its limit is no longer stricter (it is still checked, but the policy cannot be saved until the limit is fixed)" }
 
     ReviewPolicy:
       type: object
@@ -1822,7 +1822,7 @@ components:
 
     PolicyRuleSummary:
       type: object
-      description: A rule as it was at the time of the change, with the names of that time, so it can be read after the playbook changes
+      description: A rule as it was at the time of the change, with the names of that time, so it can be read after the criteria set changes
       properties:
         code: { type: string, example: CTY-001 }
         title: { type: string }
@@ -1860,7 +1860,7 @@ components:
     ReviewPolicyOptions:
       type: object
       properties:
-        playbookVersion: { type: string }
+        criteriaSetVersion: { type: string }
         industry: { type: object, nullable: true, properties: { code: { type: string }, name: { type: string } }, description: Catalog industry of the organization; fields of its industry pack are included }
         testKinds: { type: array, items: { type: object, properties: { code: { type: string }, label: { type: string }, needsField: { type: boolean }, fieldKind: { type: string, nullable: true, enum: [text, numeric, boolean], description: Kind of field the test takes } } } }
         clauseTypes: { type: array, items: { type: object, properties: { code: { type: string }, name: { type: string } } } }
@@ -1873,7 +1873,7 @@ components:
               parties: { type: array, items: { type: object, properties: { code: { type: string }, name: { type: string } } } }
               fields:
                 type: array
-                description: Contract values declared by the playbooks that apply to this contract type; rules can only use these. A field no criterion uses is read only for organizations whose policy needs it
+                description: Contract values declared by the criteria sets that apply to this contract type; rules can only use these. A field no criterion uses is read only for organizations whose policy needs it
                 items:
                   type: object
                   properties:
@@ -1901,7 +1901,7 @@ components:
 
     IssueCounts:
       type: object
-      description: Number of issues found by the playbook review of a version. total = violations + unclear + missing + negotiable + drafting + policy; unverified points and expert referrals are counted separately and are not issues.
+      description: Number of issues found by the criteria set review of a version. total = violations + unclear + missing + negotiable + drafting + policy; unverified points and expert referrals are counted separately and are not issues.
       properties:
         violations: { type: integer, description: Compliance checks failed ("Vi phạm") }
         unclear: { type: integer, description: Clarity checks failed plus the vague-wording and conflicting-value document checks VB-05, VB-06 ("Chưa rõ ràng") }
@@ -1915,21 +1915,21 @@ components:
 
     CheckCoverage:
       type: object
-      description: What the playbook review checked, so a result with no issue can say "no issue found against N checks"
+      description: What the criteria set review checked, so a result with no issue can say "no issue found against N checks"
       properties:
-        playbookVersion: { type: string, example: 1.3.0 }
-        playbookReleaseId: { type: string, description: Playbook release the checks came from }
-        checks: { type: integer, description: Approved playbook checks that applied to this contract }
+        criteriaSetVersion: { type: string, example: 1.3.0 }
+        criteriaSetReleaseId: { type: string, description: Criteria set release the checks came from }
+        checks: { type: integer, description: Approved criteria set checks that applied to this contract }
         passed: { type: integer }
         failed: { type: integer }
         notApplicable: { type: integer }
         notChecked: { type: integer, description: Checks skipped because the value read from the contract was uncertain }
         unverified: { type: integer }
         documentChecks: { type: integer, description: Deterministic whole-text checks run (VB-01..VB-06) }
-        clauseTypesWithoutPlaybook:
+        clauseTypesWithoutCriteriaSet:
           type: array
           items: { type: string }
-          description: Clause types present in the contract that no playbook covers yet
+          description: Clause types present in the contract that no criteria set covers yet
         uncoveredTopics:
           type: array
           description: The same clause types with their Vietnamese names, for display
@@ -1948,7 +1948,7 @@ components:
               reason: { type: string }
         passedItems:
           type: array
-          description: Playbook checks the contract met, so the result can show what was verified as well as what failed
+          description: Criteria set checks the contract met, so the result can show what was verified as well as what failed
           items:
             type: object
             properties:
@@ -2562,9 +2562,9 @@ components:
         anchors:
           type: object
           description: |
-            Checks of the active playbook cite fixed wording in specific articles (e.g. "8%" in Điều 301 of commercial_law_2005). For the articles of this source that the file contains, each cited wording must appear in the article (case and spacing ignored), exactly as the checks look it up during a review (reason missing_text).
+            Checks of the active criteria set cite fixed wording in specific articles (e.g. "8%" in Điều 301 of commercial_law_2005). For the articles of this source that the file contains, each cited wording must appear in the article (case and spacing ignored), exactly as the checks look it up during a review (reason missing_text).
             Content replacement and reparse treat the file as the whole text, so a cited article that the file lacks is also a failure (reason missing_article); create and append may receive one part only and skip articles that are not in the file.
-            failed blocks create, append and content replacement (400 LEGAL_ANCHOR_MISMATCH, error.meta.failures); it usually means an outdated or incomplete text, a wrong law, or an OCR misreading. If the law really changed, the playbook must be updated first. A reparse only adds warnings. not_applicable = no check cites this source, or (create and append) the file has none of the cited articles.
+            failed blocks create, append and content replacement (400 LEGAL_ANCHOR_MISMATCH, error.meta.failures); it usually means an outdated or incomplete text, a wrong law, or an OCR misreading. If the law really changed, the criteria set must be updated first. A reparse only adds warnings. not_applicable = no check cites this source, or (create and append) the file has none of the cited articles.
           properties:
             result:
               type: string
@@ -4539,7 +4539,7 @@ paths:
         the current version against the version before it. Nothing is re-analysed. resolved = failed before, passed or
         not applicable now; remaining = failed in both (improved when a numeric value moved toward the limit); new =
         failed now but not before; no_longer_checkable = failed before, not checked or unverified now; not_comparable =
-        the criterion exists in only one review and the reviews used a different playbook, company policy or industry;
+        the criterion exists in only one review and the reviews used a different criteria set, company policy or industry;
         unchanged = no issue in either. With the same basis, a criterion evaluated in only one version (its clause exists
         only there) counts as resolved when it failed before, new when it fails now, otherwise unchanged; onlyInLabel
         explains it. unstable flags a changed result whose cited clause text is identical in both versions.
@@ -4572,7 +4572,7 @@ paths:
                           versionNumber: { type: integer }
                           reviewId: { type: string, description: Latest completed review of this version }
                           finishedAt: { type: string, format: date-time, nullable: true }
-                          playbookVersion: { type: string, nullable: true }
+                          criteriaSetVersion: { type: string, nullable: true }
                           policyRevision: { type: integer, nullable: true }
                           industry: { type: string, nullable: true }
                       to:
@@ -4582,14 +4582,14 @@ paths:
                           versionNumber: { type: integer }
                           reviewId: { type: string, description: Latest completed review of this version }
                           finishedAt: { type: string, format: date-time, nullable: true }
-                          playbookVersion: { type: string, nullable: true }
+                          criteriaSetVersion: { type: string, nullable: true }
                           policyRevision: { type: integer, nullable: true }
                           industry: { type: string, nullable: true }
-                      sameBasis: { type: boolean, description: Both reviews used the same playbook version, company policy revision and industry }
+                      sameBasis: { type: boolean, description: Both reviews used the same criteria set version, company policy revision and industry }
                       basisChanges:
                         type: object
                         properties:
-                          playbook: { type: boolean }
+                          criteriaSet: { type: boolean }
                           policy: { type: boolean }
                           industry: { type: boolean }
                       summary:
@@ -4609,7 +4609,7 @@ paths:
                           type: object
                           properties:
                             code: { type: string }
-                            source: { type: string, enum: [playbook, document, company] }
+                            source: { type: string, enum: [criteria_set, document, company] }
                             topic: { type: string }
                             title: { type: string }
                             basisKind: { type: string }
@@ -4751,7 +4751,7 @@ paths:
     get:
       tags: [Contracts]
       summary: Criteria a review of this contract will apply
-      description: Uses the confirmed contract type, the user's party, the industry (the contract's own industry, otherwise the organization's when it is a catalog code) and the active playbook. Criteria of that industry pack are included and carry industry. Criteria written for the other party are marked other_party. For an organization contract, the criteria of the organization review policy for this contract type are added as the topic "Chính sách công ty" (group policy, basis company).
+      description: Uses the confirmed contract type, the user's party, the industry (the contract's own industry, otherwise the organization's when it is a catalog code) and the active criteria set. Criteria of that industry pack are included and carry industry. Criteria written for the other party are marked other_party. For an organization contract, the criteria of the organization review policy for this contract type are added as the topic "Chính sách công ty" (group policy, basis company).
       parameters:
         - in: path
           name: id
@@ -4979,7 +4979,7 @@ paths:
       parameters:
         - $ref: '#/components/parameters/VersionIdQuery'
       description: |
-        The playbook review stores every field it read from the contract with a verified quote (keys like payment.due_time or contract.keeps_original_documents). A value is kept only when its quote exists in the contract and supports the value. deferred is true when the contract refers the value to another document (an appendix, a purchase order).
+        The criteria set review stores every field it read from the contract with a verified quote (keys like payment.due_time or contract.keeps_original_documents). A value is kept only when its quote exists in the contract and supports the value. deferred is true when the contract refers the value to another document (an appendix, a purchase order).
       responses:
         '200':
           description: OK
@@ -6371,7 +6371,7 @@ paths:
     get:
       tags: [ContractProfiles]
       summary: Published review criteria of a contract type
-      description: Any signed-in user. Lists the criteria of the active playbook for the contract type, with their legal basis and limits. With party, criteria written for the other party are marked other_party. With industry, the criteria of that industry pack are added; without it only general criteria are listed.
+      description: Any signed-in user. Lists the criteria of the active criteria set for the contract type, with their legal basis and limits. With party, criteria written for the other party are marked other_party. With industry, the criteria of that industry pack are added; without it only general criteria are listed.
       parameters:
         - in: path
           name: code
@@ -6395,10 +6395,10 @@ paths:
         '400':
           description: Unknown contract type or a party not in it
 
-  /playbook/meta:
+  /criteria-set/meta:
     get:
-      tags: [Playbooks]
-      summary: Options for the playbook editor
+      tags: [CriteriaSets]
+      summary: Options for the criteria set editor
       description: |
         Manager only. Everything a form needs to edit review criteria: check groups with their failed labels, basis kinds, the test kinds the engine supports (with the parameters each uses and the field kind it needs), condition operators, field kinds, 5W1H aspects, review statuses, clause types, contract types with their parties and clause types, legal source codes, and the facts of the current draft.
       responses:
@@ -6420,7 +6420,7 @@ paths:
                         label: { type: string }
                         params: { type: array, items: { type: string }, example: [field, limit] }
                         fieldNeed: { type: string, enum: [any, numeric, condition, none] }
-                        contractPlaybookOnly: { type: boolean }
+                        contractCriteriaSetOnly: { type: boolean }
                   conditionOps: { type: array, items: { type: object, properties: { op: { type: string }, label: { type: string }, fieldNeed: { type: string }, needsValue: { type: boolean } } } }
                   fieldKinds: { type: array, items: { type: object, properties: { code: { type: string }, label: { type: string }, numeric: { type: boolean } } } }
                   aspects: { type: array, items: { type: object, properties: { code: { type: string }, label: { type: string } } } }
@@ -6440,11 +6440,11 @@ paths:
                   facts: { type: array, items: { type: object, properties: { code: { type: string }, label: { type: string } } } }
         '403': { description: Not a manager }
 
-  /playbook/units:
+  /criteria-set/units:
     get:
-      tags: [Playbooks]
-      summary: List the editable parts of the review playbook
-      description: Manager only. The facts list first, then contract playbooks, then clause playbooks.
+      tags: [CriteriaSets]
+      summary: List the editable parts of the review criteria set
+      description: Manager only. The facts list first, then contract criteria sets, then clause criteria sets.
       parameters:
         - in: query
           name: kind
@@ -6456,13 +6456,13 @@ paths:
             application/json:
               schema:
                 type: array
-                items: { $ref: '#/components/schemas/PlaybookUnitSummary' }
+                items: { $ref: '#/components/schemas/CriteriaSetUnitSummary' }
         '403': { description: Not a manager }
     post:
-      tags: [Playbooks]
-      summary: Create a clause or contract playbook
+      tags: [CriteriaSets]
+      summary: Create a clause or contract criteria set
       description: |
-        Manager only. A clause playbook takes clause types that no other playbook covers; a contract playbook takes a contract type that has none yet. Check codes must not be used by any other playbook. The new unit is a draft until a release is published.
+        Manager only. A clause criteria set takes clause types that no other criteria set covers; a contract criteria set takes a contract type that has none yet. Check codes must not be used by any other criteria set. The new unit is a draft until a release is published.
       requestBody:
         required: true
         content:
@@ -6474,46 +6474,46 @@ paths:
                 kind: { type: string, enum: [clause, contract] }
                 definition:
                   oneOf:
-                    - $ref: '#/components/schemas/PlaybookClauseDefinition'
-                    - $ref: '#/components/schemas/PlaybookContractDefinition'
+                    - $ref: '#/components/schemas/CriteriaSetClauseDefinition'
+                    - $ref: '#/components/schemas/CriteriaSetContractDefinition'
       responses:
         '201':
           description: Created
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/PlaybookUnit' }
+              schema: { $ref: '#/components/schemas/CriteriaSetUnit' }
         '400':
-          description: PLAYBOOK_DEFINITION_INVALID (meta.issues lists each problem as { path, message }, e.g. path checks.0.test.kind), PLAYBOOK_CLAUSE_TYPES_EMPTY, PLAYBOOK_CHECK_CODE_REPEATED or PLAYBOOK_CONTRACT_TYPE_UNKNOWN
+          description: CRITERIA_SET_DEFINITION_INVALID (meta.issues lists each problem as { path, message }, e.g. path checks.0.test.kind), CRITERIA_SET_CLAUSE_TYPES_EMPTY, CRITERIA_SET_CHECK_CODE_REPEATED or CRITERIA_SET_CONTRACT_TYPE_UNKNOWN
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
         '409':
-          description: PLAYBOOK_UNIT_EXISTS, PLAYBOOK_CLAUSE_TYPE_TAKEN or PLAYBOOK_CHECK_CODE_TAKEN (meta.codes or meta.clauseTypes lists them)
+          description: CRITERIA_SET_UNIT_EXISTS, CRITERIA_SET_CLAUSE_TYPE_TAKEN or CRITERIA_SET_CHECK_CODE_TAKEN (meta.codes or meta.clauseTypes lists them)
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
 
-  /playbook/units/{id}:
+  /criteria-set/units/{id}:
     parameters:
       - in: path
         name: id
         required: true
         schema: { type: string }
     get:
-      tags: [Playbooks]
-      summary: Get a playbook unit with its draft and published content
+      tags: [CriteriaSets]
+      summary: Get a criteria set unit with its draft and published content
       responses:
         '200':
           description: OK
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/PlaybookUnit' }
+              schema: { $ref: '#/components/schemas/CriteriaSetUnit' }
         '404': { description: Not found }
     patch:
-      tags: [Playbooks]
-      summary: Save the draft of a playbook unit
+      tags: [CriteriaSets]
+      summary: Save the draft of a criteria set unit
       description: |
-        Manager only. Replaces the whole draft; nothing reaches reviews until a release is published. The definition is checked against the schema of the unit kind. A published check cannot be removed or renamed (set review.status to rejected to turn it off), and a contract playbook keeps its contract type. Records an audit event listing the checks, fields or facts added, removed or changed.
+        Manager only. Replaces the whole draft; nothing reaches reviews until a release is published. The definition is checked against the schema of the unit kind. A published check cannot be removed or renamed (set review.status to rejected to turn it off), and a contract criteria set keeps its contract type. Records an audit event listing the checks, fields or facts added, removed or changed.
       requestBody:
         required: true
         content:
@@ -6526,29 +6526,29 @@ paths:
                 definition:
                   oneOf:
                     - type: array
-                      items: { $ref: '#/components/schemas/PlaybookFact' }
-                    - $ref: '#/components/schemas/PlaybookClauseDefinition'
-                    - $ref: '#/components/schemas/PlaybookContractDefinition'
+                      items: { $ref: '#/components/schemas/CriteriaSetFact' }
+                    - $ref: '#/components/schemas/CriteriaSetClauseDefinition'
+                    - $ref: '#/components/schemas/CriteriaSetContractDefinition'
       responses:
         '200':
           description: Saved
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/PlaybookUnit' }
+              schema: { $ref: '#/components/schemas/CriteriaSetUnit' }
         '400':
-          description: PLAYBOOK_DEFINITION_INVALID (meta.issues lists each problem as { path, message }), PLAYBOOK_CHECK_REMOVED (meta.codes), PLAYBOOK_CHECK_CODE_REPEATED, PLAYBOOK_CLAUSE_TYPES_EMPTY, PLAYBOOK_CONTRACT_TYPE_LOCKED or PLAYBOOK_CLAUSE_KEY_LOCKED (a clause playbook keeps the clause type it was created for)
+          description: CRITERIA_SET_DEFINITION_INVALID (meta.issues lists each problem as { path, message }), CRITERIA_SET_CHECK_REMOVED (meta.codes), CRITERIA_SET_CHECK_CODE_REPEATED, CRITERIA_SET_CLAUSE_TYPES_EMPTY, CRITERIA_SET_CONTRACT_TYPE_LOCKED or CRITERIA_SET_CLAUSE_KEY_LOCKED (a clause criteria set keeps the clause type it was created for)
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
         '404': { description: Not found }
         '409':
-          description: PLAYBOOK_UNIT_CHANGED (stale revision), PLAYBOOK_CLAUSE_TYPE_TAKEN or PLAYBOOK_CHECK_CODE_TAKEN
+          description: CRITERIA_SET_UNIT_CHANGED (stale revision), CRITERIA_SET_CLAUSE_TYPE_TAKEN or CRITERIA_SET_CHECK_CODE_TAKEN
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
     delete:
-      tags: [Playbooks]
-      summary: Delete a playbook unit that was never published
+      tags: [CriteriaSets]
+      summary: Delete a criteria set unit that was never published
       requestBody:
         required: true
         content:
@@ -6570,14 +6570,14 @@ paths:
                   kind: { type: string }
                   key: { type: string }
                   title: { type: string }
-        '400': { description: PLAYBOOK_FACTS_LOCKED, the facts list cannot be deleted }
+        '400': { description: CRITERIA_SET_FACTS_LOCKED, the facts list cannot be deleted }
         '404': { description: Not found }
-        '409': { description: PLAYBOOK_UNIT_PUBLISHED or PLAYBOOK_UNIT_CHANGED }
+        '409': { description: CRITERIA_SET_UNIT_PUBLISHED or CRITERIA_SET_UNIT_CHANGED }
 
-  /playbook/units/{id}/retire:
+  /criteria-set/units/{id}/retire:
     post:
-      tags: [Playbooks]
-      summary: Stop using a clause or contract playbook from the next release
+      tags: [CriteriaSets]
+      summary: Stop using a clause or contract criteria set from the next release
       description: Manager only. The unit keeps its content and stays in the active release until the next publish leaves it out. The facts list cannot be retired.
       parameters:
         - { in: path, name: id, required: true, schema: { type: string } }
@@ -6591,15 +6591,15 @@ paths:
           description: Retired
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/PlaybookUnit' }
-        '400': { description: PLAYBOOK_FACTS_LOCKED }
-        '409': { description: PLAYBOOK_UNIT_RETIRED or PLAYBOOK_UNIT_CHANGED }
+              schema: { $ref: '#/components/schemas/CriteriaSetUnit' }
+        '400': { description: CRITERIA_SET_FACTS_LOCKED }
+        '409': { description: CRITERIA_SET_UNIT_RETIRED or CRITERIA_SET_UNIT_CHANGED }
 
-  /playbook/units/{id}/restore:
+  /criteria-set/units/{id}/restore:
     post:
-      tags: [Playbooks]
-      summary: Use a retired playbook again from the next release
-      description: Manager only. Refused when another playbook took its clause types or check codes in the meantime.
+      tags: [CriteriaSets]
+      summary: Use a retired criteria set again from the next release
+      description: Manager only. Refused when another criteria set took its clause types or check codes in the meantime.
       parameters:
         - { in: path, name: id, required: true, schema: { type: string } }
       requestBody:
@@ -6612,15 +6612,15 @@ paths:
           description: Restored
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/PlaybookUnit' }
-        '409': { description: PLAYBOOK_UNIT_ACTIVE, PLAYBOOK_UNIT_CHANGED, PLAYBOOK_CLAUSE_TYPE_TAKEN or PLAYBOOK_CHECK_CODE_TAKEN }
+              schema: { $ref: '#/components/schemas/CriteriaSetUnit' }
+        '409': { description: CRITERIA_SET_UNIT_ACTIVE, CRITERIA_SET_UNIT_CHANGED, CRITERIA_SET_CLAUSE_TYPE_TAKEN or CRITERIA_SET_CHECK_CODE_TAKEN }
 
-  /playbook/candidate:
+  /criteria-set/candidate:
     get:
-      tags: [Playbooks]
+      tags: [CriteriaSets]
       summary: Check the drafts as the next release
       description: |
-        Manager only. Builds the next release from the drafts of all active units and checks it: the schema, the playbook rules (fields used by tests, facts, contract types, party roles, required content coverage) and every cited legal article against the legal knowledge base. Publishing needs valid=true, which also means every article reference is verified. Send baseReleaseId and unitRevisions back to POST /playbook/publish.
+        Manager only. Builds the next release from the drafts of all active units and checks it: the schema, the criteria set rules (fields used by tests, facts, contract types, party roles, required content coverage) and every cited legal article against the legal knowledge base. Publishing needs valid=true, which also means every article reference is verified. Send baseReleaseId and unitRevisions back to POST /criteria-set/publish.
       responses:
         '200':
           description: OK
@@ -6632,9 +6632,9 @@ paths:
                   valid: { type: boolean }
                   nothingToPublish: { type: boolean, description: The drafts equal the active release }
                   problems: { type: array, items: { type: string }, example: ['payment TT-15: test uses unknown field "late_fee"'] }
-                  unverifiedRefs: { type: array, items: { $ref: '#/components/schemas/PlaybookUnverifiedRef' } }
-                  stats: { $ref: '#/components/schemas/PlaybookReleaseSummary/properties/stats' }
-                  changes: { $ref: '#/components/schemas/PlaybookChanges' }
+                  unverifiedRefs: { type: array, items: { $ref: '#/components/schemas/CriteriaSetUnverifiedRef' } }
+                  stats: { $ref: '#/components/schemas/CriteriaSetReleaseSummary/properties/stats' }
+                  changes: { $ref: '#/components/schemas/CriteriaSetChanges' }
                   baseReleaseId: { type: string }
                   baseVersion: { type: string }
                   unitRevisions: { type: array, items: { type: object, properties: { unitId: { type: string }, revision: { type: integer } } } }
@@ -6653,12 +6653,12 @@ paths:
                           facts: { type: array, items: { type: string } }
                           fields: { type: array, items: { type: string }, example: [clause:probation.probation_days] }
 
-  /playbook/publish:
+  /criteria-set/publish:
     post:
-      tags: [Playbooks]
+      tags: [CriteriaSets]
       summary: Publish the drafts as a new release
       description: |
-        Manager only. Publishes exactly the candidate that GET /playbook/candidate checked: if the active release or any unit revision changed since, the request is refused. The new release gets the next minor version (1.3.0 to 1.4.0) and becomes active at once; reviews created from then on use it, while running reviews keep the release they pinned.
+        Manager only. Publishes exactly the candidate that GET /criteria-set/candidate checked: if the active release or any unit revision changed since, the request is refused. The new release gets the next minor version (1.3.0 to 1.4.0) and becomes active at once; reviews created from then on use it, while running reviews keep the release they pinned.
       requestBody:
         required: true
         content:
@@ -6685,19 +6685,19 @@ paths:
               schema:
                 type: object
                 properties:
-                  release: { $ref: '#/components/schemas/PlaybookReleaseSummary' }
-                  changes: { $ref: '#/components/schemas/PlaybookChanges' }
+                  release: { $ref: '#/components/schemas/CriteriaSetReleaseSummary' }
+                  changes: { $ref: '#/components/schemas/CriteriaSetChanges' }
         '400':
-          description: PLAYBOOK_INVALID; meta.problems and meta.unverifiedRefs list what blocks the release
+          description: CRITERIA_SET_INVALID; meta.problems and meta.unverifiedRefs list what blocks the release
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
-        '409': { description: PLAYBOOK_CANDIDATE_CHANGED (check again), PLAYBOOK_NOTHING_TO_PUBLISH or PLAYBOOK_TEST_RUN_REQUIRED (meta.promptChanges; run POST /playbook/test-runs first) }
+        '409': { description: CRITERIA_SET_CANDIDATE_CHANGED (check again), CRITERIA_SET_NOTHING_TO_PUBLISH or CRITERIA_SET_TEST_RUN_REQUIRED (meta.promptChanges; run POST /criteria-set/test-runs first) }
 
-  /playbook/releases:
+  /criteria-set/releases:
     get:
-      tags: [Playbooks]
-      summary: List playbook releases, newest first
+      tags: [CriteriaSets]
+      summary: List criteria set releases, newest first
       responses:
         '200':
           description: OK
@@ -6705,11 +6705,11 @@ paths:
             application/json:
               schema:
                 type: array
-                items: { $ref: '#/components/schemas/PlaybookReleaseSummary' }
+                items: { $ref: '#/components/schemas/CriteriaSetReleaseSummary' }
 
-  /playbook/releases/{id}:
+  /criteria-set/releases/{id}:
     get:
-      tags: [Playbooks]
+      tags: [CriteriaSets]
       summary: Get a release with its changes from the release before it
       parameters:
         - { in: path, name: id, required: true, schema: { type: string } }
@@ -6720,16 +6720,16 @@ paths:
             application/json:
               schema:
                 allOf:
-                  - $ref: '#/components/schemas/PlaybookReleaseSummary'
+                  - $ref: '#/components/schemas/CriteriaSetReleaseSummary'
                   - type: object
                     properties:
                       previousVersion: { type: string, nullable: true }
-                      changes: { $ref: '#/components/schemas/PlaybookChanges' }
+                      changes: { $ref: '#/components/schemas/CriteriaSetChanges' }
         '404': { description: Not found }
 
-  /playbook/releases/{id}/activate:
+  /criteria-set/releases/{id}/activate:
     post:
-      tags: [Playbooks]
+      tags: [CriteriaSets]
       summary: Make an earlier release active again
       description: |
         Manager only. The release is checked again against the current contract types and legal knowledge base first. Drafts are not changed, so units edited after that release show hasUnpublishedChanges=true. Reviews created from then on use the activated release.
@@ -6743,7 +6743,7 @@ paths:
               schema:
                 type: object
                 properties:
-                  release: { $ref: '#/components/schemas/PlaybookReleaseSummary' }
+                  release: { $ref: '#/components/schemas/CriteriaSetReleaseSummary' }
                   previousRelease:
                     type: object
                     nullable: true
@@ -6751,11 +6751,11 @@ paths:
                       id: { type: string }
                       version: { type: string }
         '404': { description: Not found }
-        '409': { description: PLAYBOOK_RELEASE_ACTIVE, PLAYBOOK_RELEASE_CHANGED or PLAYBOOK_RELEASE_INVALID (meta.problems and meta.unverifiedRefs) }
+        '409': { description: CRITERIA_SET_RELEASE_ACTIVE, CRITERIA_SET_RELEASE_CHANGED or CRITERIA_SET_RELEASE_INVALID (meta.problems and meta.unverifiedRefs) }
 
-  /playbook/releases/{id}/catalog:
+  /criteria-set/releases/{id}/catalog:
     get:
-      tags: [Playbooks]
+      tags: [CriteriaSets]
       summary: Export the checks of a release as a Markdown catalog
       description: Manager only. For each contract type the required content table and every applicable check with its failed label, basis, cited articles (with whether each is verified in the legal knowledge base now) and when it applies; then the document checks and the checks not in use. Suitable for the report appendix.
       parameters:
@@ -6768,9 +6768,9 @@ paths:
               schema: { type: string }
         '404': { description: Not found }
 
-  /playbook/legal-check:
+  /criteria-set/legal-check:
     get:
-      tags: [Playbooks]
+      tags: [CriteriaSets]
       summary: Checks of the active release whose cited articles cannot be verified
       description: |
         Manager only. Every cited article of the active release is verified again whenever a legal source finishes ingesting, is edited (for example marked repealed) or is deleted, and also at startup, publish and activate. This returns the last result, grouped by check and by contract type for required content, with the unit to edit. A compliance check whose article is not verified reports "Chưa xác minh được" instead of "Vi phạm" during reviews; fix it in the draft and publish.
@@ -6779,20 +6779,20 @@ paths:
           description: OK
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/PlaybookLegalCheck' }
+              schema: { $ref: '#/components/schemas/CriteriaSetLegalCheck' }
     post:
-      tags: [Playbooks]
+      tags: [CriteriaSets]
       summary: Verify the cited articles of the active release again now
       responses:
         '200':
           description: OK
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/PlaybookLegalCheck' }
+              schema: { $ref: '#/components/schemas/CriteriaSetLegalCheck' }
 
-  /playbook/test-runs:
+  /criteria-set/test-runs:
     get:
-      tags: [Playbooks]
+      tags: [CriteriaSets]
       summary: List the latest 50 test runs
       description: Manager only. Test runs are kept for 7 days.
       responses:
@@ -6802,9 +6802,9 @@ paths:
             application/json:
               schema:
                 type: array
-                items: { $ref: '#/components/schemas/PlaybookTestRunSummary' }
+                items: { $ref: '#/components/schemas/CriteriaSetTestRunSummary' }
     post:
-      tags: [Playbooks]
+      tags: [CriteriaSets]
       summary: Run the drafts and the active release on a sample contract
       description: |
         Manager only, AI rate-limited, at most 20 per manager per day. Send either a contract file (multipart, PDF, DOCX, PNG or JPEG) or sourceRunId to reuse the text of an earlier run; with the same contract type the clauses are reused too. A background job reads the file (the uploaded file is deleted right after), splits the clauses, then collects evidence and evaluates the checks twice: with the current drafts and with the active release. Nothing is billed and no contract or review is created. When the AI is overloaded the job retries up to 3 attempts (status goes back to queued with an explanatory error) before failing. The contract text and the results are stored encrypted. A completed run whose prompts match the drafts allows publishing prompt changes.
@@ -6835,17 +6835,17 @@ paths:
           description: Queued
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/PlaybookTestRunSummary' }
+              schema: { $ref: '#/components/schemas/CriteriaSetTestRunSummary' }
         '400':
-          description: PLAYBOOK_TEST_RUN_SOURCE (send exactly one of file or sourceRunId), PLAYBOOK_CONTRACT_TYPE_UNKNOWN, PLAYBOOK_TEST_RUN_PARTY_UNKNOWN or PLAYBOOK_INVALID (meta.problems)
+          description: CRITERIA_SET_TEST_RUN_SOURCE (send exactly one of file or sourceRunId), CRITERIA_SET_CONTRACT_TYPE_UNKNOWN, CRITERIA_SET_TEST_RUN_PARTY_UNKNOWN or CRITERIA_SET_INVALID (meta.problems)
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
-        '429': { description: PLAYBOOK_TEST_RUN_LIMIT or the AI rate limit }
+        '429': { description: CRITERIA_SET_TEST_RUN_LIMIT or the AI rate limit }
 
-  /playbook/test-runs/{id}:
+  /criteria-set/test-runs/{id}:
     get:
-      tags: [Playbooks]
+      tags: [CriteriaSets]
       summary: Get a test run with its results
       parameters:
         - { in: path, name: id, required: true, schema: { type: string } }
@@ -6856,7 +6856,7 @@ paths:
             application/json:
               schema:
                 allOf:
-                  - $ref: '#/components/schemas/PlaybookTestRunSummary'
+                  - $ref: '#/components/schemas/CriteriaSetTestRunSummary'
                   - type: object
                     properties:
                       matchesCurrentDraft: { type: boolean, description: The run used exactly the current drafts }
@@ -6868,10 +6868,10 @@ paths:
                         nullable: true
                         description: Present when completed
                         properties:
-                          evidenceMode: { type: string, enum: [shared, separate], description: 'shared: the drafts change only checks, so the contract is read once and both sides are scored on the same evidence; every difference then comes from the drafts. separate: a field, fact or playbook prompt changed, so each side reads the contract itself and ai_variance differences can appear' }
+                          evidenceMode: { type: string, enum: [shared, separate], description: 'shared: the drafts change only checks, so the contract is read once and both sides are scored on the same evidence; every difference then comes from the drafts. separate: a field, fact or criteria set prompt changed, so each side reads the contract itself and ai_variance differences can appear' }
                           clauses: { type: array, items: { type: object, properties: { index: { type: integer }, title: { type: string, nullable: true }, category: { type: string } } } }
-                          candidate: { $ref: '#/components/schemas/PlaybookTestRunSide' }
-                          active: { $ref: '#/components/schemas/PlaybookTestRunSide' }
+                          candidate: { $ref: '#/components/schemas/CriteriaSetTestRunSide' }
+                          active: { $ref: '#/components/schemas/CriteriaSetTestRunSide' }
                           differences:
                             type: object
                             properties:
@@ -7000,7 +7000,7 @@ paths:
                             type: string
                     checkCodes:
                       type: array
-                      description: Review playbook checks that cite this source; they can only be verified once it is uploaded
+                      description: Review criteria set checks that cite this source; they can only be verified once it is uploaded
                       items:
                         type: string
                       example: [PV-05, TT-02]
@@ -7425,7 +7425,7 @@ paths:
       tags: [LegalKB]
       summary: Where a legal source is used
       description: |
-        Manager only. Lists the articles of this source that the active playbook cites (checks and required contract content), each checked against the stored text: verified, article_not_found, anchor_not_found (the article no longer contains the quoted phrase), or source_unavailable (the source is not in force). Also counts the review findings and chat answers that cited the source, and the contract drafts linked to it. Counts only; no contract or account details.
+        Manager only. Lists the articles of this source that the active criteria set cites (checks and required contract content), each checked against the stored text: verified, article_not_found, anchor_not_found (the article no longer contains the quoted phrase), or source_unavailable (the source is not in force). Also counts the review findings and chat answers that cited the source, and the contract drafts linked to it. Counts only; no contract or account details.
       parameters:
         - in: path
           name: id
@@ -7443,7 +7443,7 @@ paths:
                   data:
                     type: object
                     properties:
-                      playbook:
+                      criteriaSet:
                         type: object
                         properties:
                           version: { type: string }

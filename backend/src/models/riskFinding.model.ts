@@ -7,7 +7,7 @@ export const RISK_FINDING_TYPES = ['clause_risk', 'missing_clause', 'referral'] 
 
 export const RISK_FINDING_STATUSES = ['open', 'acknowledged', 'dismissed', 'resolved'] as const;
 
-export const RISK_DETECTED_BY = ['playbook', 'document_check', 'expert_referral', 'expert'] as const;
+export const RISK_DETECTED_BY = ['criteria_set', 'document_check', 'expert_referral', 'expert'] as const;
 
 export const FINDING_VERDICTS = ['confirmed', 'adjusted', 'rejected', 'added'] as const;
 
@@ -105,8 +105,8 @@ const riskFindingSchema = new Schema(
     checkGroup: { type: String, enum: FINDING_GROUPS, required: true },
     outcome: { type: String, enum: FINDING_OUTCOMES, required: true },
     label: { type: String, required: true },
-    playbookVersion: { type: String },
-    playbookReleaseId: { type: Types.ObjectId, ref: 'PlaybookRelease' },
+    criteriaSetVersion: { type: String },
+    criteriaSetReleaseId: { type: Types.ObjectId, ref: 'CriteriaSetRelease' },
     neutral: { type: Boolean },
     evidence: { type: [findingEvidenceSchema], default: undefined },
     observed: { type: Schema.Types.Mixed },

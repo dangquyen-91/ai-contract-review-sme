@@ -47,7 +47,7 @@ export function getDashboardNavigation(role: DashboardRole): NavigationItem[] {
     { key: "expert-feedback", href: "/management/expert-feedback", label: "Đánh giá chuyên gia", icon: "team", mobile: true },
     { key: "legal-sources", href: "/management/legal-sources", label: "Kho pháp lý", icon: "scales", mobile: true },
     { key: "contract-templates", href: "/management/contract-templates", label: "Mẫu hợp đồng", icon: "document", mobile: true },
-    { key: "playbooks", href: "/management/playbooks", label: "Bộ tiêu chí rà soát", icon: "shield", mobile: true },
+    { key: "criteria-sets", href: "/management/criteria-sets", label: "Bộ tiêu chí rà soát", icon: "shield", mobile: true },
     // Managers run the plan catalog from "Quản lý gói"; they do not buy plans themselves.
     ...reports,
   ];

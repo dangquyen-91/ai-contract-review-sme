@@ -49,7 +49,7 @@ import { isLlmConfigured } from '../ai/llm.service';
 import { logger } from '../../config/logger';
 import { ContractProfileModel } from '../../models/contractProfile.model';
 import { isCatalogLegalSourceCode, LEGAL_SOURCE_CATALOG, LegalSourceCode } from './legalSourceCatalog.data';
-import { getActivePlaybook, requestPlaybookRecheck } from '../playbook/playbookRelease.service';
+import { getActiveCriteriaSet, requestCriteriaSetRecheck } from '../criteria/criteriaSetRelease.service';
 import { fileHashOf } from '../contract/contractVersion.service';
 import {
   createFileDownloadLink,
@@ -731,10 +731,10 @@ export async function getLegalSourcePartFile(id: string, partIndex: number, prev
 
 export async function listLegalSourceCatalog() {
   const codes = Object.keys(LEGAL_SOURCE_CATALOG) as LegalSourceCode[];
-  const [sources, profiles, playbook] = await Promise.all([
+  const [sources, profiles, criteriaSet] = await Promise.all([
     LegalSourceModel.find({ code: { $in: codes } }).select('code title status ingestion.status'),
     ContractProfileModel.find({ legalSourceCodes: { $in: codes } }).select('code name legalSourceCodes'),
-    getActivePlaybook(),
+    getActiveCriteriaSet(),
   ]);
 
   return codes.map((code) => {
@@ -745,7 +745,7 @@ export async function listLegalSourceCatalog() {
       usedByProfiles: profiles
         .filter((p) => p.legalSourceCodes.includes(code))
         .map((p) => ({ code: p.code, name: p.name })),
-      checkCodes: playbook.checkCodesCitingSource(code),
+      checkCodes: criteriaSet.checkCodesCitingSource(code),
       legalSource: source
         ? { _id: source.id, title: source.title, status: source.status, ingestionStatus: source.ingestion?.status ?? null }
         : null,
@@ -810,7 +810,7 @@ export async function updateLegalSource(id: string, actor: LegalActor, input: Up
       actor,
       details: { changes },
     });
-    requestPlaybookRecheck('legal_source_updated');
+    requestCriteriaSetRecheck('legal_source_updated');
   }
   return getLegalSource(source.id);
 }
@@ -836,5 +836,5 @@ export async function deleteLegalSource(id: string, actor: LegalActor) {
       files: [...source.parts, ...source.previousParts].map((part) => ({ fileName: part.fileName, fileHash: part.fileHash })),
     },
   });
-  requestPlaybookRecheck('legal_source_deleted');
+  requestCriteriaSetRecheck('legal_source_deleted');
 }

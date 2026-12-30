@@ -2,8 +2,8 @@ import { Schema, Type } from '@google/genai';
 import { z } from 'zod';
 import { describeReviewContext, ReviewContext } from '../contract/contractProfile.service';
 import { placeholderInstruction, Redactor } from '../ai/redaction.service';
-import { askJson } from '../playbook/playbookEvidence.service';
-import { locateQuote } from '../playbook/quoteMatching';
+import { askJson } from '../criteria/criteriaSetEvidence.service';
+import { locateQuote } from '../criteria/quoteMatching';
 import { checkFaithfulness } from './summaryGrounding.service';
 
 export interface SummaryClause {

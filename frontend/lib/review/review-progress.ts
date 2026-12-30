@@ -1,14 +1,14 @@
 import type { ContractReviewRun } from "@/types/contracts";
 
-const playbookStages: Record<string, string> = {
+const criteriaSetStages: Record<string, string> = {
   collecting_evidence: "Đang thu thập và kiểm chứng bằng chứng…",
   evaluating_checks: "Đang đánh giá các tiêu chí rà soát…",
   preparing_suggestions: "Đang chuẩn bị đề xuất và câu hỏi cho chuyên gia…",
   saving_findings: "Đang lưu kết quả rà soát…",
 };
 
-export function playbookProgressLabel(detail?: string) {
-  return detail ? playbookStages[detail] : undefined;
+export function criteriaSetProgressLabel(detail?: string) {
+  return detail ? criteriaSetStages[detail] : undefined;
 }
 
 export function reviewProgressLabel(review: ContractReviewRun): string {
@@ -17,7 +17,7 @@ export function reviewProgressLabel(review: ContractReviewRun): string {
   if (review.status === "cancelled") return "Đã dừng rà soát.";
   if (review.status === "completed") return "Đang tải kết quả rà soát…";
   if (review.stageDetail === "Đang thử lại sau lỗi") return "Hệ thống đang thử lại bước xử lý gặp lỗi…";
-  const detail = playbookProgressLabel(review.stageDetail);
+  const detail = criteriaSetProgressLabel(review.stageDetail);
   if (detail) return detail;
   if (review.stages?.summary === "running" && review.stages.riskDetection === "running") return "Đang tóm tắt và đánh giá rủi ro song song…";
   switch (review.currentStage) {

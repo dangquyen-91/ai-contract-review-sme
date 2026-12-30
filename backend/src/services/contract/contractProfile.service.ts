@@ -9,8 +9,8 @@ import type { SensitiveDataType } from '../ai/redaction.service';
 import { DEFAULT_INDUSTRIES, DEFAULT_PROFILES, DefaultProfile } from './contractProfile.data';
 import { LEGAL_SOURCE_CATALOG, LegalSourceCode } from '../legal/legalSourceCatalog.data';
 import { inForceSourceFilter, legalSourceAvailability } from '../legal/legalSourceAvailability';
-import { applicableChecks } from '../playbook/playbook.service';
-import { getActivePlaybook } from '../playbook/playbookRelease.service';
+import { applicableChecks } from '../criteria/criteriaSet.service';
+import { getActiveCriteriaSet } from '../criteria/criteriaSetRelease.service';
 
 function assertProfileConsistency(profile: DefaultProfile) {
   const categories = new Set(profile.clauseCategories);
@@ -167,14 +167,14 @@ export function describeReviewContext(context: ReviewContext): string {
 }
 
 export async function listContractProfiles() {
-  const [profiles, playbook] = await Promise.all([
+  const [profiles, criteriaSet] = await Promise.all([
     ContractProfileModel.find().sort({ segment: 1, code: 1 }),
-    getActivePlaybook(),
+    getActiveCriteriaSet(),
   ]);
   const expectedByProfile = new Map(
     profiles.map((profile) => {
-      const contractPlaybook = playbook.getContractPlaybook(profile.code);
-      const checks = contractPlaybook ? applicableChecks(contractPlaybook.checks, profile.code, null) : [];
+      const contractCriteriaSet = criteriaSet.getContractCriteriaSet(profile.code);
+      const checks = contractCriteriaSet ? applicableChecks(contractCriteriaSet.checks, profile.code, null) : [];
       return [
         profile.code,
         checks.flatMap((check) =>

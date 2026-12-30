@@ -95,7 +95,7 @@ export type PolicyContractTypeOptions = {
 };
 
 export type ReviewPolicyOptions = {
-  playbookVersion: string;
+  criteriaSetVersion: string;
   industry: { code: string; name: string } | null;
   testKinds: { code: PolicyTestKind; label: string; needsField: boolean; fieldKind: "text" | "numeric" | "boolean" | null }[];
   clauseTypes: { code: string; name: string }[];

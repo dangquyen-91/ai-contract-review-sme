@@ -3,10 +3,10 @@ import { AppError } from '../../errors/AppError';
 import { ClauseModel } from '../../models/clause.model';
 import { ContractModel } from '../../models/contract.model';
 import { ContractVersionModel } from '../../models/contractVersion.model';
-import { PlaybookReleaseModel } from '../../models/playbookRelease.model';
+import { CriteriaSetReleaseModel } from '../../models/criteriaSetRelease.model';
 import { ReviewModel } from '../../models/review.model';
 import { decryptField } from '../../utils/fieldEncryption';
-import type { CriterionResult } from '../playbook/reviewCriteria';
+import type { CriterionResult } from '../criteria/reviewCriteria';
 
 export const COMPARE_STATUSES = [
   'resolved',
@@ -39,7 +39,7 @@ interface ComparedReview {
   versionNumber: number;
   reviewId: Types.ObjectId;
   finishedAt: Date | null;
-  playbookVersion: string | null;
+  criteriaSetVersion: string | null;
   policyRevision: number | null;
   industry: string | null;
   criteria: CriterionResult[];
@@ -65,7 +65,7 @@ function normalizeClause(text: string) {
 async function loadVersionReview(contractId: string, orgId: string, versionId: Types.ObjectId, versionNumber: number) {
   const review = await ReviewModel.findOne({ contractId, orgId, versionId, status: 'completed' })
     .sort({ finishedAt: -1 })
-    .select('+criteria +policySnapshot finishedAt playbookReleaseId industry')
+    .select('+criteria +policySnapshot finishedAt criteriaSetReleaseId industry')
     .lean();
   if (!review) {
     throw AppError.conflict(
@@ -84,8 +84,8 @@ async function loadVersionReview(contractId: string, orgId: string, versionId: T
   }
   const [clauses, release] = await Promise.all([
     ClauseModel.find({ reviewId: review._id }).select('index title text').lean(),
-    review.playbookReleaseId
-      ? PlaybookReleaseModel.findById(review.playbookReleaseId).select('version').lean()
+    review.criteriaSetReleaseId
+      ? CriteriaSetReleaseModel.findById(review.criteriaSetReleaseId).select('version').lean()
       : null,
   ]);
   const clauseText = new Map<number, string>();
@@ -102,7 +102,7 @@ async function loadVersionReview(contractId: string, orgId: string, versionId: T
     versionNumber,
     reviewId: review._id as Types.ObjectId,
     finishedAt: review.finishedAt ?? null,
-    playbookVersion: release?.version ?? null,
+    criteriaSetVersion: release?.version ?? null,
     policyRevision: review.policySnapshot?.revision ?? null,
     industry: review.industry ?? null,
     criteria,
@@ -172,7 +172,7 @@ function reviewView(review: ComparedReview) {
     versionNumber: review.versionNumber,
     reviewId: String(review.reviewId),
     finishedAt: review.finishedAt,
-    playbookVersion: review.playbookVersion,
+    criteriaSetVersion: review.criteriaSetVersion,
     policyRevision: review.policyRevision,
     industry: review.industry,
   };
@@ -213,11 +213,11 @@ export async function compareContractVersions(
   ]);
 
   const basisChanges = {
-    playbook: before.playbookVersion !== after.playbookVersion,
+    criteriaSet: before.criteriaSetVersion !== after.criteriaSetVersion,
     policy: before.policyRevision !== after.policyRevision,
     industry: before.industry !== after.industry,
   };
-  const sameBasis = !basisChanges.playbook && !basisChanges.policy && !basisChanges.industry;
+  const sameBasis = !basisChanges.criteriaSet && !basisChanges.policy && !basisChanges.industry;
 
   const beforeByKey = new Map(before.criteria.map((item) => [keyOf(item), item]));
   const afterByKey = new Map(after.criteria.map((item) => [keyOf(item), item]));

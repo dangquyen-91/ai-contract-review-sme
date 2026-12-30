@@ -8,7 +8,7 @@ export function analysisCoverageNotes(version?: { checkCoverage?: CheckCoverage 
   if (coverage.unverified) notes.push(`${coverage.unverified} phép kiểm chưa xác minh được căn cứ hoặc điều kiện áp dụng.`);
   const uncovered = coverage.uncoveredTopics?.map((topic) => topic.name) ?? [];
   if (uncovered.length) notes.push(`Chưa có bộ tiêu chí kiểm tra cho: ${uncovered.join(", ")}.`);
-  else if (coverage.clauseTypesWithoutPlaybook?.length) notes.push("Một số loại điều khoản chưa có bộ tiêu chí kiểm tra.");
+  else if (coverage.clauseTypesWithoutCriteriaSet?.length) notes.push("Một số loại điều khoản chưa có bộ tiêu chí kiểm tra.");
   return notes;
 }
 

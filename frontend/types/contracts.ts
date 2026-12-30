@@ -24,7 +24,7 @@ export type IssueCounts = {
   total: number;
 };
 export type CheckCoverage = {
-  playbookVersion?: string;
+  criteriaSetVersion?: string;
   checks: number;
   passed: number;
   failed: number;
@@ -32,7 +32,7 @@ export type CheckCoverage = {
   notChecked: number;
   unverified: number;
   documentChecks: number;
-  clauseTypesWithoutPlaybook: string[];
+  clauseTypesWithoutCriteriaSet: string[];
   notCheckedItems: { code: string; title: string; reason?: string }[];
   passedItems?: { code: string; title: string }[];
   uncoveredTopics?: { code: string; name: string }[];
@@ -218,7 +218,7 @@ export type RiskFinding = {
   checkGroup: FindingGroup;
   outcome: FindingOutcome;
   label?: string;
-  playbookVersion?: string;
+  criteriaSetVersion?: string;
   neutral?: boolean;
   evidence?: FindingEvidence[];
   observed?: unknown;
@@ -240,7 +240,7 @@ export type RiskFinding = {
   recommendations: string[];
   proposedRevision?: { originalText?: string; revisedText: string; reason?: string; isEdited: boolean };
   status?: "open" | "acknowledged" | "dismissed" | "resolved";
-  detectedBy?: "playbook" | "document_check" | "expert_referral" | "expert";
+  detectedBy?: "criteria_set" | "document_check" | "expert_referral" | "expert";
   verification?: FindingVerification | null;
   citations: ({
     legalKnowledgeChunkId: string;

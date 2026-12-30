@@ -2,7 +2,7 @@ import { Request, Response } from 'express';
 import { getContractUser } from '../middlewares/auth.middleware';
 import { asyncHandler } from '../utils/asyncHandler';
 import { ok } from '../utils/ApiResponse';
-import { describeCriteria, getReviewCriteria, getReviewScope } from '../services/playbook/criteria.service';
+import { describeCriteria, getReviewCriteria, getReviewScope } from '../services/criteria/criteria.service';
 import type { ContractTypeCriteriaQuery } from '../validations/criteria.validation';
 
 export const getContractTypeCriteriaHandler = asyncHandler(async (req: Request, res: Response) => {

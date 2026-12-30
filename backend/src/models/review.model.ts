@@ -43,7 +43,7 @@ const findingSnapshotSchema = new Schema(
 
 export const CRITERION_OUTCOMES = ['passed', 'failed', 'not_applicable', 'not_checked', 'unverified'] as const;
 
-export const CRITERION_SOURCES = ['playbook', 'document', 'company'] as const;
+export const CRITERION_SOURCES = ['criteria_set', 'document', 'company'] as const;
 
 const criterionResultSchema = new Schema(
   {
@@ -110,7 +110,7 @@ const reviewSchema = new Schema(
       riskDetection: stageStatus,
     },
     analysisFocus: { type: String },
-    playbookReleaseId: { type: Types.ObjectId, ref: 'PlaybookRelease' },
+    criteriaSetReleaseId: { type: Types.ObjectId, ref: 'CriteriaSetRelease' },
     policySnapshot: { type: policySnapshotSchema, default: undefined, select: false },
     industry: { type: String, default: undefined },
     aiModel: { type: String },

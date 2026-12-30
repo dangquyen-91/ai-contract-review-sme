@@ -8,7 +8,7 @@ import {
   listReviewPolicyHistory,
   REVIEW_POLICY_AUDIT_ACTION,
   saveReviewPolicy,
-} from '../services/playbook/companyPolicy.service';
+} from '../services/criteria/companyPolicy.service';
 import { asyncHandler } from '../utils/asyncHandler';
 import { ok, paginated } from '../utils/ApiResponse';
 import type {

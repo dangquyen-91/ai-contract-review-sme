@@ -37,7 +37,7 @@ export type ComparedReview = {
   versionNumber: number;
   reviewId: string;
   finishedAt: string | null;
-  playbookVersion: string | null;
+  criteriaSetVersion: string | null;
   policyRevision: number | null;
   industry: string | null;
 };
@@ -47,7 +47,7 @@ export type VersionComparison = {
   from: ComparedReview;
   to: ComparedReview;
   sameBasis: boolean;
-  basisChanges: { playbook: boolean; policy: boolean; industry: boolean };
+  basisChanges: { criteriaSet: boolean; policy: boolean; industry: boolean };
   summary: {
     resolved: number;
     remaining: number;

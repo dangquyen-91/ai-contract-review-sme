@@ -4,11 +4,11 @@ import type { ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { DashboardShell } from "./dashboard-shell";
 import { routes } from "@/config/routes";
-import { playbooksPath } from "@/config/playbooks";
+import { criteriaSetsPath } from "@/config/criteria-sets";
 
 const sections: { matches: (pathname: string) => boolean; key: string; label: string }[] = [
   { matches: (pathname) => pathname.startsWith("/management/contract-templates"), key: "contract-templates", label: "Mẫu hợp đồng" },
-  { matches: (pathname) => pathname.startsWith(playbooksPath), key: "playbooks", label: "Bộ tiêu chí rà soát" },
+  { matches: (pathname) => pathname.startsWith(criteriaSetsPath), key: "criteria-sets", label: "Bộ tiêu chí rà soát" },
   { matches: (pathname) => pathname.startsWith("/management/plans"), key: "plan-catalog", label: "Quản lý gói" },
   { matches: (pathname) => pathname.startsWith("/management/payments"), key: "payments", label: "Lịch sử giao dịch" },
   { matches: (pathname) => pathname.startsWith("/management/expert-feedback"), key: "expert-feedback", label: "Đánh giá chuyên gia" },

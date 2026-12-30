@@ -82,14 +82,14 @@ const actionLabels: Record<string, string> = {
   "draft.delete": "Xóa bản nháp",
   "verification.request": "Gửi chuyên gia xác minh",
   "plan.update_top_up": "Sửa gói mua thêm lượt",
-  "playbook.unit_create": "Thêm tiêu chí rà soát",
-  "playbook.unit_update": "Sửa tiêu chí rà soát",
-  "playbook.unit_delete": "Xóa tiêu chí rà soát",
-  "playbook.unit_retire": "Ngừng dùng tiêu chí rà soát",
-  "playbook.unit_restore": "Dùng lại tiêu chí rà soát",
-  "playbook.publish": "Phát hành bộ tiêu chí rà soát",
-  "playbook.activate": "Áp dụng phiên bản bộ tiêu chí",
-  "playbook.test_run": "Chạy thử bộ tiêu chí rà soát",
+  "criteria_set.unit_create": "Thêm tiêu chí rà soát",
+  "criteria_set.unit_update": "Sửa tiêu chí rà soát",
+  "criteria_set.unit_delete": "Xóa tiêu chí rà soát",
+  "criteria_set.unit_retire": "Ngừng dùng tiêu chí rà soát",
+  "criteria_set.unit_restore": "Dùng lại tiêu chí rà soát",
+  "criteria_set.publish": "Phát hành bộ tiêu chí rà soát",
+  "criteria_set.activate": "Áp dụng phiên bản bộ tiêu chí",
+  "criteria_set.test_run": "Chạy thử bộ tiêu chí rà soát",
 };
 
 export const auditActionLabel = (action: string) => actionLabels[action] ?? action;
@@ -108,9 +108,9 @@ const targetTypeLabels: Record<string, string> = {
   top_up_pack: "Gói mua thêm lượt",
   contract: "Hợp đồng",
   draft: "Bản nháp",
-  playbook_unit: "Tiêu chí rà soát",
-  playbook_release: "Phiên bản bộ tiêu chí",
-  playbook_test_run: "Lượt chạy thử",
+  criteria_set_unit: "Tiêu chí rà soát",
+  criteria_set_release: "Phiên bản bộ tiêu chí",
+  criteria_set_test_run: "Lượt chạy thử",
   ai_budget: "Ngân sách AI",
 };
 export const auditTargetTypeLabel = (type: string) => targetTypeLabels[type] ?? type;

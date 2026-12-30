@@ -7,7 +7,7 @@ import { LegalKnowledgeChunkModel } from '../../models/legalKnowledgeChunk.model
 import { LegalSourceModel } from '../../models/legalSource.model';
 import { getCurrentVersion, resolveResultReview } from '../contract/contractVersion.service';
 import { LegalSourceReference, provenanceOf, sourceReferenceOf } from '../legal/legalSourceAvailability';
-import { compareByContractOrder } from '../playbook/playbook.service';
+import { compareByContractOrder } from '../criteria/criteriaSet.service';
 import { clauseTypeView } from './clauseTypeTaxonomy.service';
 
 interface StoredCitation {

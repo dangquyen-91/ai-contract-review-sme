@@ -89,7 +89,7 @@ function BasisNotice({ data }: { data: VersionComparison }) {
   const industries = useIndustryOptions();
   const name = (code: string | null) => (code ? industries.find((item) => item.code === code)?.name ?? code : "không có ngành");
   const changes = [
-    data.basisChanges.playbook && `bộ tiêu chí chung (${data.from.playbookVersion ?? "?"} sang ${data.to.playbookVersion ?? "?"})`,
+    data.basisChanges.criteriaSet && `bộ tiêu chí chung (${data.from.criteriaSetVersion ?? "?"} sang ${data.to.criteriaSetVersion ?? "?"})`,
     data.basisChanges.policy && `chính sách công ty (bản ${data.from.policyRevision ?? 0} sang bản ${data.to.policyRevision ?? 0})`,
     data.basisChanges.industry && `ngành (${name(data.from.industry)} sang ${name(data.to.industry)})`,
   ].filter(Boolean);

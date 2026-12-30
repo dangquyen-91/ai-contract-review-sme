@@ -5,7 +5,7 @@ import { AppError } from '../../errors/AppError';
 import { createRedactor } from '../ai/redaction.service';
 import { findResultReviewId, getCurrentVersionWithText } from './contractVersion.service';
 import { resolveContractProfile } from './contractProfile.service';
-import { countIssues, groupRank, issueCountLine } from '../playbook/playbook.service';
+import { countIssues, groupRank, issueCountLine } from '../criteria/criteriaSet.service';
 
 type Finding = {
   checkGroup: string;

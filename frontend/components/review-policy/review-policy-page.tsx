@@ -134,7 +134,7 @@ function PolicyWorkspace({ orgId, canEdit }: { orgId: string; canEdit: boolean }
         <StatCard
           label="Số tiêu chí công ty"
           value={data.rules.length.toLocaleString("vi-VN")}
-          hint={`Chấm thêm bên cạnh bộ tiêu chí chung ${meta.playbookVersion}`}
+          hint={`Chấm thêm bên cạnh bộ tiêu chí chung ${meta.criteriaSetVersion}`}
           icon={ListChecks}
           tone="violet"
         />
@@ -175,7 +175,7 @@ function PolicyWorkspace({ orgId, canEdit }: { orgId: string; canEdit: boolean }
           <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
             <div>
               <h2 id="policy-type-heading" className="m-0 text-ui-card font-semibold">{current.contractType.name}</h2>
-              <p className="mb-0 mt-1 text-ui-meta text-muted-foreground">Tiêu chí được chấm thêm, bên cạnh bộ tiêu chí chung phiên bản {meta.playbookVersion}.</p>
+              <p className="mb-0 mt-1 text-ui-meta text-muted-foreground">Tiêu chí được chấm thêm, bên cạnh bộ tiêu chí chung phiên bản {meta.criteriaSetVersion}.</p>
             </div>
             {canEdit && (
               <Button size="sm" disabled={save.isPending} onClick={() => { save.reset(); setEditing({}); }}><Plus aria-hidden="true" />Thêm tiêu chí</Button>

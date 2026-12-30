@@ -13,8 +13,8 @@ import { withAiFeature } from '../ai/aiUsage.service';
 import { withStoredLlmResponses } from '../ai/llmResponseStore.service';
 import { segmentClauses } from '../analysis/clause.service';
 import { generateContractSummary } from '../analysis/summary.service';
-import { runPlaybookReview } from '../playbook/playbookReview.service';
-import { compareByContractOrder } from '../playbook/playbook.service';
+import { runCriteriaSetReview } from '../criteria/criteriaSetReview.service';
+import { compareByContractOrder } from '../criteria/criteriaSet.service';
 import { extendUsageLease, finishUsage, isUsageSucceeded, keepUsageLeaseAlive } from '../billing/usage.service';
 import { reviewErrorCodeOf, reviewFailure, ReviewErrorCode, withReviewErrorCode } from './reviewErrors';
 
@@ -357,7 +357,7 @@ async function runReview(job: Job<ReviewJobData>): Promise<void> {
   const versionId = review.versionId.toString();
   const { usageRunId } = job.data;
   const analysisFocus = review.analysisFocus ?? undefined;
-  const playbookReleaseId = review.playbookReleaseId?.toString();
+  const criteriaSetReleaseId = review.criteriaSetReleaseId?.toString();
 
   let result: Awaited<ReturnType<typeof buildReviewResult>>;
   if (await isUsageSucceeded(usageRunId)) {
@@ -377,7 +377,7 @@ async function runReview(job: Job<ReviewJobData>): Promise<void> {
         runStages(
           job,
           review.stages,
-          { reviewId: job.data.reviewId, orgId, contractId, analysisFocus, versionId, playbookReleaseId },
+          { reviewId: job.data.reviewId, orgId, contractId, analysisFocus, versionId, criteriaSetReleaseId },
           credit.signal,
         ),
       );
@@ -410,13 +410,13 @@ interface StageInput {
   contractId: string;
   versionId: string;
   analysisFocus?: string;
-  playbookReleaseId?: string;
+  criteriaSetReleaseId?: string;
 }
 
 async function runStages(
   job: Job<ReviewJobData>,
   stages: ReviewStages,
-  { reviewId, orgId, contractId, versionId, analysisFocus, playbookReleaseId }: StageInput,
+  { reviewId, orgId, contractId, versionId, analysisFocus, criteriaSetReleaseId }: StageInput,
   signal: AbortSignal,
 ) {
   await waitForExtraction(job, versionId, signal);
@@ -437,11 +437,11 @@ async function runStages(
   if (riskPending) {
     parallel.push(
       runStage(job, 'riskDetection', 'risk_detection', () =>
-        runPlaybookReview(
+        runCriteriaSetReview(
           orgId,
           contractId,
           reviewId,
-          playbookReleaseId,
+          criteriaSetReleaseId,
           analysisFocus,
           (detail) => {
             updateReview(job, { stageDetail: detail }).catch(() => undefined);

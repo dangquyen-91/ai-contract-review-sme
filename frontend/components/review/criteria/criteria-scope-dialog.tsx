@@ -56,7 +56,7 @@ function ScopeBody({ data, withoutPolicy }: { data: CriteriaScope; withoutPolicy
           data.contractType.name,
           data.party ? `bạn là ${data.party.name}` : "chưa chọn bên",
           data.industry ? `ngành ${data.industry.name}` : "không có tiêu chí ngành",
-          `bộ tiêu chí phiên bản ${data.playbookVersion}`,
+          `bộ tiêu chí phiên bản ${data.criteriaSetVersion}`,
         ].join(" · ")}
       </p>
       <dl className="m-0 grid grid-cols-3 gap-3">
